@@ -2,6 +2,7 @@
 // ReactiveUI Association Incorporated licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Async;
 
 namespace StockLevels;
@@ -18,11 +19,13 @@ internal static class ManifestRetry
         const int FreshStock = 18;
         const int CachedStock = 12;
         const int MaximumAttempts = 2;
-        var attempts = 0;
+
+        // The deferred read runs once per attempt, so the count lives in a box the lambda and the check both share.
+        var attempts = new StrongBox<int>();
         var read = SignalAsync.Defer(() =>
         {
-            attempts++;
-            return attempts == 1
+            attempts.Value++;
+            return attempts.Value == 1
                 ? SignalAsync.Fail<int>(new IOException("The manifest is temporarily unavailable."))
                 : SignalAsync.Emit(FreshStock);
         });
@@ -30,7 +33,7 @@ internal static class ManifestRetry
         var cached = await SignalAsync.Fail<int>(new IOException("The carrier is offline."))
             .Recover(static _ => SignalAsync.Emit(CachedStock))
             .ToListAsync(token);
-        if (attempts != MaximumAttempts || fresh is not [FreshStock] || cached is not [CachedStock])
+        if (attempts.Value != MaximumAttempts || fresh is not [FreshStock] || cached is not [CachedStock])
         {
             throw new InvalidOperationException("A transient failure should retry and an offline manifest should use the cached count.");
         }
