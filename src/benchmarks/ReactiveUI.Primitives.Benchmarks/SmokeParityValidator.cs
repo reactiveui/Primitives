@@ -52,9 +52,10 @@ internal static class SmokeParityValidator
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Validates the captured smoke output for parity across the participating libraries.</summary>
-    /// <param name="output">The captured smoke benchmark console output.</param>
+    /// <param name="output">The captured smoke benchmark output.</param>
+    /// <param name="report">The writer that receives the validation result line.</param>
     /// <exception cref="InvalidOperationException">One or more benchmark groups failed parity validation.</exception>
-    internal static void Validate(string output)
+    internal static void Validate(string output, TextWriter report)
     {
         var results = output.Split([Environment.NewLine], StringSplitOptions.RemoveEmptyEntries);
         List<string> failures = [];
@@ -94,7 +95,7 @@ internal static class SmokeParityValidator
                 $"Benchmark smoke parity validation failed:{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
         }
 
-        Console.WriteLine($"Smoke parity validation passed for {groupCount} benchmark groups.");
+        report.WriteLine($"Smoke parity validation passed for {groupCount} benchmark groups.");
     }
 
     /// <summary>Validates a group of consecutive smoke rows for one scenario, one row per participating library.</summary>

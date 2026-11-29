@@ -136,7 +136,7 @@ public class CoreRuntimeBenchmarks
     public int R3SafeWitness()
     {
         var value = 0;
-        IntR3ActionWitness observer = new(x => value = x);
+        using IntR3ActionWitness observer = new(x => value = x);
         observer.OnNext(ForwardedValue);
         observer.OnCompleted(R3.Result.Success);
         return value;

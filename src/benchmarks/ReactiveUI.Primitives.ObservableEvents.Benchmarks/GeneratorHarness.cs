@@ -90,11 +90,12 @@ internal static class GeneratorHarness
     }
 
     /// <summary>Runs every corpus size once and reports what came out, so a broken corpus fails loudly.</summary>
+    /// <param name="report">The writer that receives the validation report.</param>
     /// <exception cref="InvalidOperationException">A corpus does not compile, or the unservable requests report nothing, making the measurements worthless.</exception>
-    internal static void ValidateCorpus()
+    internal static void ValidateCorpus(TextWriter report)
     {
-        ExpectDiagnostics(CreateUnservableState(CorpusSize.Small, true), [NoEventsId, UnsupportedEventId], "with a provider");
-        ExpectDiagnostics(CreateUnservableState(CorpusSize.Small, false), [MissingProviderId], "without a provider");
+        ExpectDiagnostics(CreateUnservableState(CorpusSize.Small, true), [NoEventsId, UnsupportedEventId], "with a provider", report);
+        ExpectDiagnostics(CreateUnservableState(CorpusSize.Small, false), [MissingProviderId], "without a provider", report);
 
         foreach (var size in Enum.GetValues<CorpusSize>())
         {
@@ -111,14 +112,14 @@ internal static class GeneratorHarness
 
             var generated = ((CSharpGeneratorDriver)updated).GetRunResult().GeneratedTrees.Length;
 
-            Console.WriteLine(string.Create(
+            report.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
                 $"{size}: {EventCorpus.HostCountFor(size)} hosts in {EventCorpus.FilesFor(size).Count} files, "
                 + $"{generated} generated files, {errors.Count} errors"));
 
             foreach (var error in errors)
             {
-                Console.WriteLine(error.ToString());
+                report.WriteLine(error.ToString());
             }
 
             if (errors.Count > 0)
@@ -154,11 +155,13 @@ internal static class GeneratorHarness
     /// <param name="state">The compilation and fresh driver.</param>
     /// <param name="expectedIds">The diagnostic identifiers the run must report.</param>
     /// <param name="description">How the compilation differs, for the report.</param>
+    /// <param name="report">The writer that receives the validation report.</param>
     /// <exception cref="InvalidOperationException">An expected diagnostic was not reported.</exception>
     private static void ExpectDiagnostics(
         (Compilation Compilation, CSharpGeneratorDriver Driver) state,
         string[] expectedIds,
-        string description)
+        string description,
+        TextWriter report)
     {
         var result = state.Driver.RunGenerators(state.Compilation).GetRunResult();
         HashSet<string> reported = [with(StringComparer.Ordinal)];
@@ -167,7 +170,7 @@ internal static class GeneratorHarness
             _ = reported.Add(diagnostic.Id);
         }
 
-        Console.WriteLine($"Unservable requests {description}: {string.Join(", ", reported)}");
+        report.WriteLine($"Unservable requests {description}: {string.Join(", ", reported)}");
         foreach (var id in expectedIds)
         {
             if (!reported.Contains(id))
