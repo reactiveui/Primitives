@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Extensions.Operators;
@@ -41,8 +42,12 @@ public sealed class RetryForeverObservable<T>(IObservable<T> source) : IObservab
         /// <summary>Latches to <c>1</c> on the first dispose so teardown is idempotent.</summary>
         private int _disposed;
 
+        /// <summary>Counts the attempts started so far, to tell whether a newer attempt began during Subscribe.</summary>
+        private int _generation;
+
         /// <summary>Begins the first subscription.</summary>
-        public void Start() => _inner.Disposable = source.Subscribe(this);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Start() => Attach();
 
         /// <inheritdoc/>
         public void OnNext(T value)
@@ -64,7 +69,7 @@ public sealed class RetryForeverObservable<T>(IObservable<T> source) : IObservab
             }
 
             _ = error;
-            _inner.Disposable = source.Subscribe(this);
+            Attach();
         }
 
         /// <inheritdoc/>
@@ -87,6 +92,24 @@ public sealed class RetryForeverObservable<T>(IObservable<T> source) : IObservab
             }
 
             _inner.Dispose();
+        }
+
+        /// <summary>Subscribes the source and keeps the subscription unless a newer attempt replaced it before Subscribe returned.</summary>
+        private void Attach()
+        {
+            var generation = Interlocked.Increment(ref _generation);
+            var subscription = source.Subscribe(this);
+
+            // A source that fails inside Subscribe resubscribes re-entrantly before this call returns.
+            // That newer attempt owns the slot; storing this finished one would dispose it and stall the sequence.
+            if (generation == Volatile.Read(ref _generation))
+            {
+                _inner.Disposable = subscription;
+            }
+            else
+            {
+                subscription.Dispose();
+            }
         }
     }
 }

@@ -200,9 +200,10 @@ public static partial class Signal
     /// <param name="start">The first value to emit.</param>
     /// <param name="count">The number of values to emit.</param>
     /// <returns>An observable sequence that emits the requested range and completes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative or the last value exceeds <see cref="int.MaxValue"/>.</exception>
     public static IObservable<int> Range(int start, int count)
     {
-        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(count);
+        ValidateRange(start, count);
 
         return count == 0 ? ImmutableEmptySignal<int>.Instance : new RangeSignal(start, count);
     }
@@ -212,10 +213,10 @@ public static partial class Signal
     /// <param name="count">The number of values to emit.</param>
     /// <param name="scheduler">The scheduler used to emit the values.</param>
     /// <returns>An observable sequence that emits the requested range and completes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative or the last value exceeds <see cref="int.MaxValue"/>.</exception>
     public static IObservable<int> Range(int start, int count, ISequencer scheduler)
     {
-        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(count);
-
+        ValidateRange(start, count);
         ArgumentExceptionHelper.ThrowIfNull(scheduler);
 
         if (count == 0)

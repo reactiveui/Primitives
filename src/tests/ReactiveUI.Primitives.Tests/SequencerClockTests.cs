@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Concurrency;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests <see cref="SequencerClock"/> timestamp scaling, waiting and timer creation.</summary>
-public class SequencerClockTests
+public partial class SequencerClockTests
 {
     /// <summary>Timestamp ticks per second of a provider that differs from <see cref="Stopwatch.Frequency"/> and divides evenly into it.</summary>
     private const long MillisecondFrequency = 1000;

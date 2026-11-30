@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.ObservableEvents.Helpers;
 namespace ReactiveUI.Primitives.ObservableEvents.Tests;
 
 /// <summary>Verifies the source fragments symbols are rendered into.</summary>
-public sealed class SymbolHelpersTests
+public sealed partial class SymbolHelpersTests
 {
     /// <summary>Verifies an identifier that collides with a keyword is escaped.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

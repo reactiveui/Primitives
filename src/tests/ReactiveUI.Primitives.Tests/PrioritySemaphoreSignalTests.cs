@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests for <see cref="PrioritySemaphoreSignal{T}"/>.</summary>
-public sealed class PrioritySemaphoreSignalTests
+public sealed partial class PrioritySemaphoreSignalTests
 {
     /// <summary>The first emitted value.</summary>
     private const int FirstValue = 1;

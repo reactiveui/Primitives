@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// <summary>
 /// Tests for factory signals: Return, Empty, Throw, Never, Range, FromAsync, Defer, Create, Timer, Interval, ToAsyncSignal.
 /// </summary>
-public class FactorySignalTests
+public partial class FactorySignalTests
 {
     /// <summary>Sentinel value (42) used by tests.</summary>
     private const int SentinelValue = 42;

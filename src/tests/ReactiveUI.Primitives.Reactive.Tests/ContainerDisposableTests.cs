@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Reactive.Disposables;
 namespace ReactiveUI.Primitives.Reactive.Tests;
 
 /// <summary>Tests for the container that presents itself to System.Reactive as a composite.</summary>
-public class ContainerDisposableTests
+public partial class ContainerDisposableTests
 {
     /// <summary>The number of disposables seeded by the two-argument constructor.</summary>
     private const int PairCount = 2;

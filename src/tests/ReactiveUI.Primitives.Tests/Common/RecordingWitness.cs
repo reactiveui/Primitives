@@ -31,4 +31,19 @@ internal sealed class RecordingWitness<T> : IObserver<T>
     /// <param name="value">The value to record.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void OnNext(T value) => Values.Add(value);
+
+    /// <summary>Subscribes to a synchronous signal and records every notification.</summary>
+    /// <param name="signal">The signal to observe.</param>
+    /// <returns>The recorded values and terminal notifications.</returns>
+    internal static RecordingWitness<T> Run(IObservable<T> signal)
+    {
+        RecordingWitness<T> recording = new();
+        using var subscription = signal.Subscribe(recording);
+        return recording;
+    }
+
+    /// <summary>Checks the values and requires exactly one successful completion.</summary>
+    /// <param name="model">The expected values in order.</param>
+    /// <returns>Whether the recorded notifications match the model.</returns>
+    internal bool CompletedWith(IEnumerable<T> model) => Completed == 1 && Errors.Count == 0 && Values.SequenceEqual(model);
 }

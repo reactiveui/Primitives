@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Concurrency;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests current-thread scheduling recovery after an interrupted initial wait, and provider-driven timing.</summary>
-public class CurrentThreadSequencerTests
+public partial class CurrentThreadSequencerTests
 {
     /// <summary>The delay the blocking tests wait for.</summary>
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);

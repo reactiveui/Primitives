@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Concurrency;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests <see cref="VirtualClock"/> as a <see cref="TimeProvider"/>.</summary>
-public class VirtualClockTests
+public partial class VirtualClockTests
 {
     /// <summary>The delay of the first firing in the timer tests.</summary>
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);

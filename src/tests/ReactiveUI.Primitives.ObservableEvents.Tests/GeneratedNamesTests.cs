@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.ObservableEvents.CodeGeneration;
 namespace ReactiveUI.Primitives.ObservableEvents.Tests;
 
 /// <summary>Verifies the naming that keeps generated wrappers and files from colliding.</summary>
-public sealed class GeneratedNamesTests
+public sealed partial class GeneratedNamesTests
 {
     /// <summary>Verifies punctuation is folded to underscores and a hash keeps the identity.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

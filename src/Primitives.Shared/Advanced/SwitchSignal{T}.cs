@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using ReactiveUI.Primitives.Disposables;
 #if REACTIVE_SHIM
 using ReactiveUI.Primitives.Reactive.Internal;
 #else
@@ -55,8 +54,6 @@ public sealed class SwitchSignal<T> : IObservable<T>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        return SwitchRangeOptimizer.TrySubscribeRanges(Sources, observer)
-            ? EmptyDisposable.Instance
-            : new SwitchWitness<T>(observer).Run(Sources);
+        return SwitchRangeOptimizer.TrySubscribeRanges(Sources, observer) ?? new SwitchWitness<T>(observer).Run(Sources);
     }
 }

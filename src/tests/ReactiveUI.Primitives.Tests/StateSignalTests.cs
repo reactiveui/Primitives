@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="StateSignal{T}"/> read-only projection contracts.</summary>
-public class StateSignalTests
+public partial class StateSignalTests
 {
     /// <summary>The first expected value.</summary>
     private const int First = 1;

@@ -13,7 +13,7 @@ using CoreStateCallbackPair = ReactiveUI.Primitives.Core.Internal.StateCallbackP
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests for <see cref="DirectSequenceEmission"/> and its shared state records.</summary>
-public sealed class DirectSequenceEmissionTests
+public sealed partial class DirectSequenceEmissionTests
 {
     /// <summary>Second list element.</summary>
     private const int Two = 2;

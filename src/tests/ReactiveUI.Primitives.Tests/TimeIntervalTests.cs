@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Core;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="TimeInterval{T}"/> equality and hashing contracts.</summary>
-public class TimeIntervalTests
+public partial class TimeIntervalTests
 {
     /// <summary>A fixed non-zero interval shared by the time-interval tests.</summary>
     private static readonly TimeSpan SampleInterval = TimeSpan.FromMilliseconds(123);

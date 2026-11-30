@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests the cold signal that splits a source into windows of a fixed number of values.</summary>
-public class SliceCountSignalTests
+public partial class SliceCountSignalTests
 {
     /// <summary>Each subscription opens its own windows.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

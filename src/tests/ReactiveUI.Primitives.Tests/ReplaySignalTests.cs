@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests for the replay signal type.</summary>
-public class ReplaySignalTests
+public partial class ReplaySignalTests
 {
     /// <summary>Value emitted while checking observer state.</summary>
     private const int ReplayValue = 42;

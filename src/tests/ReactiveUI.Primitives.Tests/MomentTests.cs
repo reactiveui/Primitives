@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Core;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="Moment{T}"/> equality and hashing contracts.</summary>
-public class MomentTests
+public partial class MomentTests
 {
     /// <summary>A fixed timestamp shared by the moment tests.</summary>
     private static readonly DateTimeOffset SampleTimestamp = new(2026, 5, 24, 22, 52, 0, TimeSpan.Zero);

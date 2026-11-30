@@ -49,7 +49,8 @@ public static partial class Sequencer
             return timestamp;
         }
 
-        return long.MaxValue - timestamp < delta ? long.MaxValue : timestamp + delta;
+        // Compare against long.MaxValue - delta: long.MaxValue - timestamp overflows for negative timestamps.
+        return timestamp > long.MaxValue - delta ? long.MaxValue : timestamp + delta;
     }
 
     /// <summary>Calculates the remaining wall time until a monotonic timestamp.</summary>
@@ -64,10 +65,14 @@ public static partial class Sequencer
     /// <returns>The nonnegative remaining delay.</returns>
     internal static TimeSpan TimeUntil(long dueTimestamp, long timestamp)
     {
-        var delta = dueTimestamp - timestamp;
-        return delta <= 0
-            ? TimeSpan.Zero
-            : TimeSpan.FromSeconds(delta / (double)System.Diagnostics.Stopwatch.Frequency);
+        if (dueTimestamp <= timestamp)
+        {
+            return TimeSpan.Zero;
+        }
+
+        // Timestamps on opposite sides of zero can differ by more than long.MaxValue, so the subtraction wraps negative; saturate instead of reporting no delay.
+        var delta = unchecked(dueTimestamp - timestamp);
+        return ToTimeSpanDelta(delta < 0 ? long.MaxValue : delta);
     }
 
     /// <summary>Converts a monotonic timestamp delta to a relative duration.</summary>

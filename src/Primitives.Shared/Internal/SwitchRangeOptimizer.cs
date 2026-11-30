@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using ReactiveUI.Primitives.Disposables;
 #if REACTIVE_SHIM
 using ReactiveUI.Primitives.Reactive.Advanced;
 #else
@@ -22,8 +23,8 @@ internal static class SwitchRangeOptimizer
     /// <typeparam name="T">The inner element type.</typeparam>
     /// <param name="sources">The outer observable of inner observables.</param>
     /// <param name="observer">The downstream observer.</param>
-    /// <returns><see langword="true"/> when <paramref name="sources"/> was emitted directly; otherwise, <see langword="false"/>.</returns>
-    internal static bool TrySubscribeRanges<T>(
+    /// <returns>The subscription when this method starts delivery; otherwise, <see langword="null"/>.</returns>
+    internal static IDisposable? TrySubscribeRanges<T>(
         IObservable<IObservable<T>> sources,
         IObserver<T> observer)
     {
@@ -31,14 +32,14 @@ internal static class SwitchRangeOptimizer
             || sources is not FromEnumerableSignal<IObservable<T>> enumerable
             || !enumerable.TryGetReadOnlyValues(out var innerSources))
         {
-            return false;
+            return null;
         }
 
         for (var i = 0; i < innerSources.Count; i++)
         {
             if (innerSources[i] is not RangeSignal)
             {
-                return false;
+                return null;
             }
         }
 
@@ -47,7 +48,8 @@ internal static class SwitchRangeOptimizer
         {
             if (innerSources[rangeIndex] is not RangeSignal range)
             {
-                continue;
+                // A callback can replace a later range. Resume with that source without replaying the prefix.
+                return new SwitchWitness<T>(observer).Run(SkipSignal<IObservable<T>>.Create(sources, rangeIndex));
             }
 
             var start = range.Start;
@@ -59,6 +61,6 @@ internal static class SwitchRangeOptimizer
         }
 
         observer.OnCompleted();
-        return true;
+        return EmptyDisposable.Instance;
     }
 }
