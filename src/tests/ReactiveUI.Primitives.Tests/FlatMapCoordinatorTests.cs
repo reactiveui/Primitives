@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests for <see cref="FlatMapCoordinator{TSource, TResult}"/>.</summary>
-public sealed class FlatMapCoordinatorTests
+public sealed partial class FlatMapCoordinatorTests
 {
     /// <summary>Iteration count for deep synchronous stack-safety verification.</summary>
     private const int StackSafetyDepth = 10_000;
