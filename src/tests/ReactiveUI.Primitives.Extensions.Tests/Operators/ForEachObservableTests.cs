@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Extensions.Operators;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Tests for <see cref = "ForEachObservable{T}"/> - null batches, scheduled delivery, and error forwarding.</summary>
-public class ForEachObservableTests
+public partial class ForEachObservableTests
 {
     /// <summary>Sentinel batch element.</summary>
     private const int ValueOne = 1;
