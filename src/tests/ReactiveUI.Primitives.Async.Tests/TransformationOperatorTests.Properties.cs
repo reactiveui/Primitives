@@ -46,8 +46,8 @@ public partial class TransformationOperatorTests
                 }
 
                 await active.OnCompletedAsync(Result.Success);
-                await Assert.That(await pushed).IsCollectionEqualTo(model);
-                await Assert.That(await cold.ToListAsync(token)).IsCollectionEqualTo(model);
+                await Assert.That((await pushed).SequenceEqual(model)).IsTrue();
+                await Assert.That((await cold.ToListAsync(token)).SequenceEqual(model)).IsTrue();
             });
 
     /// <summary>Subsequence and distinct operators match their LINQ counterparts for small finite sources.</summary>
@@ -65,10 +65,10 @@ public partial class TransformationOperatorTests
                     .TakeWhile((value, _) => ValueTask.FromResult(value != threshold))
                     .Distinct();
 
-                await Assert.That(await actual.ToListAsync(token)).IsCollectionEqualTo(expected);
-                await Assert.That(await source.Take(count).ToListAsync(token)).IsCollectionEqualTo(values.Take(count));
-                await Assert.That(await source.SkipWhile(value => value != threshold).ToListAsync(token))
-                    .IsCollectionEqualTo(values.SkipWhile(value => value != threshold));
+                await Assert.That((await actual.ToListAsync(token)).SequenceEqual(expected)).IsTrue();
+                await Assert.That((await source.Take(count).ToListAsync(token)).SequenceEqual(values.Take(count))).IsTrue();
+                var skipped = await source.SkipWhile(value => value != threshold).ToListAsync(token);
+                await Assert.That(skipped.SequenceEqual(values.SkipWhile(value => value != threshold))).IsTrue();
             });
 
     /// <summary>Applies the generated sequence of projection and filter operators.</summary>

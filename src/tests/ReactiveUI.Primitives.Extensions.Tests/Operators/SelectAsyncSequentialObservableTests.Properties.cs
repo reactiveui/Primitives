@@ -41,6 +41,6 @@ public partial class SelectAsyncSequentialObservableTests
             }
 
             await completed.Task;
-            await Assert.That(results).IsCollectionEqualTo(input);
+            await Assert.That(results.SequenceEqual(input)).IsTrue();
         });
 }

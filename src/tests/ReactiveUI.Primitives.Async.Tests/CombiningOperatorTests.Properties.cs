@@ -35,6 +35,6 @@ public partial class CombiningOperatorTests
 
             var expected = script.Where(static step => step.Item1).Select(static step => step.Item2)
                 .Zip(script.Where(static step => !step.Item1).Select(static step => step.Item2));
-            await Assert.That(await values).IsCollectionEqualTo(expected);
+            await Assert.That((await values).SequenceEqual(expected)).IsTrue();
         });
 }
