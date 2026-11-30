@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Core;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="PriorityQueue{T}"/> indexed-item equality contracts.</summary>
-public class PriorityQueueTests
+public partial class PriorityQueueTests
 {
     /// <summary>The second test value enqueued.</summary>
     private const int SecondValue = 2;

@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Concurrency;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests the scheduled queue's debugger representation.</summary>
-public sealed class SequencerQueueTests
+public sealed partial class SequencerQueueTests
 {
     /// <summary>The debugger can render an empty queue without inspecting any scheduled items.</summary>
     /// <returns>The test operation.</returns>
