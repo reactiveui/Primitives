@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <Authors>ReactiveUI Association Inc</Authors>
-    <Company>ReactiveUI Association Inc</Company>
+    <Authors>ReactiveUI and Contributors</Authors>
+    <Company>ReactiveUI and Contributors</Company>
     <Copyright>Copyright (c) ReactiveUI and Contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/reactiveui/Primitives</PackageProjectUrl>
