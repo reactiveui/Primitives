@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Tests throttle termination and suppression of subsequent values.</summary>
-public class ThrottleFirstObservableTests
+public partial class ThrottleFirstObservableTests
 {
     /// <summary>Message attached to synthetic source errors.</summary>
     private const string SourceErrorMessage = "source error";
