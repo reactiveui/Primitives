@@ -10,7 +10,7 @@ using CoreMapSignal = ReactiveUI.Primitives.Signals.MapSignal<int, int>;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests for <c>MapSignal</c>, <c>KeepSignal</c>, and signal disposal idempotency.</summary>
-public sealed class MapSignalTests
+public sealed partial class MapSignalTests
 {
     /// <summary>Second element constant.</summary>
     private const int Two = 2;
