@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Reactive.Concurrency;
 namespace ReactiveUI.Primitives.Blazor.Reactive.Tests;
 
 /// <summary>Tests dispatch acceptance, rejection, reentrancy, and delayed delivery using explicit drain callbacks.</summary>
-public sealed class CoalescingDispatchStateTests
+public sealed partial class CoalescingDispatchStateTests
 {
     /// <summary>The scheduled state value the tests pass through the scheduler.</summary>
     private const int State = 0;
