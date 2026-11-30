@@ -226,8 +226,7 @@ public sealed class RetryWithBackoffObservable<T>(
 
             if (_retries < policy.MaxRetries)
             {
-                var delay = TimeSpan.FromTicks((long)(policy.InitialDelay.Ticks
-                                                      * Math.Pow(policy.BackoffFactor, _retries)));
+                var delay = ClampTicks(policy.InitialDelay.Ticks * Math.Pow(policy.BackoffFactor, _retries));
                 if (policy.MaxDelay.HasValue && delay > policy.MaxDelay.Value)
                 {
                     delay = policy.MaxDelay.Value;
@@ -275,6 +274,20 @@ public sealed class RetryWithBackoffObservable<T>(
             }
 
             _subscription.Disposable = source.Subscribe(this);
+        }
+
+        /// <summary>Converts a scaled tick count to a delay in [0, <see cref="TimeSpan.MaxValue"/>].</summary>
+        /// <param name="scaledTicks">The tick count, possibly negative, NaN or beyond the range of a long.</param>
+        /// <returns>A non-negative delay.</returns>
+        private static TimeSpan ClampTicks(double scaledTicks)
+        {
+            // Casting an out-of-range or NaN double to long wraps to a garbage or negative tick count, so clamp first.
+            if (scaledTicks >= long.MaxValue)
+            {
+                return TimeSpan.MaxValue;
+            }
+
+            return scaledTicks > 0 ? TimeSpan.FromTicks((long)scaledTicks) : TimeSpan.Zero;
         }
     }
 }
