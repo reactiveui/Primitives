@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Reactive.Concurrency;
 namespace ReactiveUI.Primitives.Reactive.Tests;
 
 /// <summary>Tests the run/cancel handshake in <see cref="DispatchWorkState{TState}"/>, which tears down work a cancelled action returned.</summary>
-public sealed class DispatchWorkStateTests
+public sealed partial class DispatchWorkStateTests
 {
     /// <summary>Verifies a cancel that races the running action disposes the work the action returned.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
