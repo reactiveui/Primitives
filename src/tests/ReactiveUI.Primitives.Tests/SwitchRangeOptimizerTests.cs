@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using CsCheck;
 using ReactiveUI.Primitives.Internal;
 using ReactiveUI.Primitives.Signals;
 
@@ -10,6 +11,9 @@ namespace ReactiveUI.Primitives.Tests;
 /// <summary>Tests for <see cref="SwitchRangeOptimizer"/> and <c>Switch</c> subscribe-time list evaluation.</summary>
 public sealed class SwitchRangeOptimizerTests
 {
+    /// <summary>The largest generated range length.</summary>
+    private const int RangeLimit = 20;
+
     /// <summary>Range length.</summary>
     private const int Two = 2;
 
@@ -22,32 +26,57 @@ public sealed class SwitchRangeOptimizerTests
     /// <summary>Replacement non-range element.</summary>
     private const int FortyTwo = 42;
 
+    /// <summary>Switch subscribes to a replacement made by an observer during enumeration.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task SwitchObservesReplacementDuringRangeDelivery() =>
+        await Assert.That(static () => Gen.Select(Gen.Int[1, RangeLimit], Gen.Int).Sample(static (count, value) =>
+        {
+            using Signal<int> replacement = new();
+            IObservable<int>[] sources = [Signal.Range(0, count), Signal.Range(count, count)];
+            RecordingWitness<int> actual = new();
+            using var subscription = Signal.FromEnumerable(sources).Switch().Subscribe(
+                item =>
+                {
+                    actual.OnNext(item);
+                    sources[1] = replacement;
+                },
+                actual.OnError,
+                actual.OnCompleted);
+
+            var waitsForReplacement = actual.Completed == 0;
+            replacement.OnNext(value);
+            replacement.OnCompleted();
+
+            return waitsForReplacement && actual.CompletedWith(Enumerable.Range(0, count).Append(value));
+        })).ThrowsNothing();
+
     /// <summary>Verifies <see cref="SwitchRangeOptimizer.TrySubscribeRanges{T}"/> emits range lists directly, completes empty lists, and rejects non-range inner sources.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public async Task TrySubscribeRanges_EmitsRangeListsAndRejectsNonRanges()
     {
         RecordingWitness<int> rangeObserver = new();
-        var ok = SwitchRangeOptimizer.TrySubscribeRanges(
+        using var rangeSubscription = SwitchRangeOptimizer.TrySubscribeRanges(
             Signal.FromEnumerable([Signal.Sequence(1, Two), Signal.Sequence(Ten, Two)]),
             rangeObserver);
-        await Assert.That(ok).IsTrue();
+        await Assert.That(rangeSubscription).IsNotNull();
         await Assert.That(rangeObserver.Values.SequenceEqual([1, Two, Ten, Eleven])).IsTrue();
         await Assert.That(rangeObserver.Completed).IsEqualTo(1);
 
         RecordingWitness<int> emptyObserver = new();
-        var okEmpty = SwitchRangeOptimizer.TrySubscribeRanges(
+        using var emptySubscription = SwitchRangeOptimizer.TrySubscribeRanges(
             Signal.FromEnumerable<IObservable<int>>([]),
             emptyObserver);
-        await Assert.That(okEmpty).IsTrue();
+        await Assert.That(emptySubscription).IsNotNull();
         await Assert.That(emptyObserver.Values).IsEmpty();
         await Assert.That(emptyObserver.Completed).IsEqualTo(1);
 
         RecordingWitness<int> nonRangeObserver = new();
-        var rejectedNonRange = SwitchRangeOptimizer.TrySubscribeRanges(
+        using var nonRangeSubscription = SwitchRangeOptimizer.TrySubscribeRanges(
             Signal.FromEnumerable([Signal.Sequence(1, Two), Signal.Return(FortyTwo)]),
             nonRangeObserver);
-        await Assert.That(rejectedNonRange).IsFalse();
+        await Assert.That(nonRangeSubscription).IsNull();
         await Assert.That(nonRangeObserver.Values).IsEmpty();
         await Assert.That(nonRangeObserver.Completed).IsEqualTo(0);
     }
