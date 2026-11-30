@@ -25,9 +25,11 @@ internal sealed class ManualTimeProvider : TimeProvider
     }
 
     /// <summary>Waits for the next timer registration without advancing it.</summary>
+    /// <param name="cancellationToken">Cancels the wait for a registration.</param>
     /// <returns>The registered timer.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ValueTask<ManualTimer> NextTimerAsync() => _timers.Reader.ReadAsync();
+    internal ValueTask<ManualTimer> NextTimerAsync(CancellationToken cancellationToken = default) =>
+        _timers.Reader.ReadAsync(cancellationToken);
 
     /// <summary>Fires the next registered timer.</summary>
     /// <returns>A task representing the callback invocation.</returns>
