@@ -7,7 +7,7 @@ using System.Reactive.Subjects;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Tests sampling without a source value and source or trigger termination.</summary>
-public class SampleLatestObservableTests
+public partial class SampleLatestObservableTests
 {
     /// <summary>Synthetic error message attached to source errors.</summary>
     private const string SourceErrorMessage = "source error";
