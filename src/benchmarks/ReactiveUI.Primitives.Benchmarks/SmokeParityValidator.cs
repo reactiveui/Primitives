@@ -2,7 +2,6 @@
 // ReactiveUI Association Incorporated licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Collections.Frozen;
 using System.Globalization;
 
 namespace ReactiveUI.Primitives.Benchmarks;
@@ -38,8 +37,8 @@ internal static class SmokeParityValidator
     private const string R3Prefix = "R3";
 
     /// <summary>Maps comparator benchmark method suffixes onto the matching Primitives smoke scenario.</summary>
-    private static readonly FrozenDictionary<string, string> SmokeScenarioAliases =
-        new Dictionary<string, string>(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> SmokeScenarioAliases =
+        new(StringComparer.Ordinal)
         {
             ["ToObservableSubscribe"] = "FromEnumerableSubscribe",
             ["RangeSelectWhere"] = "RangeMapKeep",
@@ -49,7 +48,7 @@ internal static class SmokeParityValidator
             ["BehaviorSubject1024"] = "StateSignal1024",
             ["ReplaySubscribe"] = "HistorySubscribe",
             ["CompositeDispose"] = "PocketDispose",
-        }.ToFrozenDictionary(StringComparer.Ordinal);
+        };
 
     /// <summary>Validates the captured smoke output for parity across the participating libraries.</summary>
     /// <param name="output">The captured smoke benchmark console output.</param>
