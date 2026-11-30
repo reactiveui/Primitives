@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Disposables;
 namespace ReactiveUI.Disposables.Tests;
 
 /// <summary>Tests the Primitives alias for a replaceable disposable slot.</summary>
-public class SlotTests
+public partial class SlotTests
 {
     /// <summary>Disposal runs the action once, and a value assigned afterwards does not run it again.</summary>
     private const int DisposeAndLateAssignment = 1;
