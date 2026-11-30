@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Extensions.Operators;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Tests sequential projection completion, errors, and disposal during projection.</summary>
-public class SelectAsyncSequentialObservableTests
+public partial class SelectAsyncSequentialObservableTests
 {
     /// <summary>Synthetic error message attached to a failing selector.</summary>
     private const string SelectorErrorMessage = "selector failed";
