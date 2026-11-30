@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="Result"/> success and failure contracts.</summary>
-public class ResultTests
+public partial class ResultTests
 {
     /// <summary>Failure message used by result tests.</summary>
     private const string FailureMessage = "boom";

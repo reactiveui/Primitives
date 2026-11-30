@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
+    <PackageReference Include="CsCheck"/>
     <PackageReference Include="System.Reactive"/>
     <PackageReference Include="Microsoft.Reactive.Testing"/>
   </ItemGroup>

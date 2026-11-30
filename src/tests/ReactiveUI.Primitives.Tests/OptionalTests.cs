@@ -5,7 +5,7 @@
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="Optional{T}"/> empty and value contracts.</summary>
-public class OptionalTests
+public partial class OptionalTests
 {
     /// <summary>The first expected value.</summary>
     private const int First = 1;
