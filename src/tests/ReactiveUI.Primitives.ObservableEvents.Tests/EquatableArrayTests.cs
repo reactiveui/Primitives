@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.ObservableEvents.Models;
 namespace ReactiveUI.Primitives.ObservableEvents.Tests;
 
 /// <summary>Verifies the value equality that the generator's per-target caching is built on.</summary>
-public sealed class EquatableArrayTests
+public sealed partial class EquatableArrayTests
 {
     /// <summary>Verifies a defaulted array reports itself empty and equal to another defaulted one.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

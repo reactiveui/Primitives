@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.ObservableEvents.CodeGeneration;
 namespace ReactiveUI.Primitives.ObservableEvents.Tests;
 
 /// <summary>Verifies the pooled builder the emitters accumulate generated source into.</summary>
-public sealed class PooledStringBuilderTests
+public sealed partial class PooledStringBuilderTests
 {
     /// <summary>The number of buffers the thread-local free list keeps.</summary>
     private const int PoolCapacity = 16;

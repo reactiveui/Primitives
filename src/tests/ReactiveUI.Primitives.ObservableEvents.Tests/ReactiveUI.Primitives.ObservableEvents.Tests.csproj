@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia"/>
+    <PackageReference Include="CsCheck"/>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
     <PackageReference Include="System.Reactive"/>
   </ItemGroup>
