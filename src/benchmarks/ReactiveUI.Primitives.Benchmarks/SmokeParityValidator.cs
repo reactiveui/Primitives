@@ -2,7 +2,6 @@
 // ReactiveUI Association Incorporated licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Collections.Frozen;
 using System.Globalization;
 
 namespace ReactiveUI.Primitives.Benchmarks;
@@ -37,24 +36,11 @@ internal static class SmokeParityValidator
     /// <summary>The benchmark method-name prefix identifying the R3 library row.</summary>
     private const string R3Prefix = "R3";
 
-    /// <summary>Maps comparator benchmark method suffixes onto the matching Primitives smoke scenario.</summary>
-    private static readonly FrozenDictionary<string, string> SmokeScenarioAliases =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["ToObservableSubscribe"] = "FromEnumerableSubscribe",
-            ["RangeSelectWhere"] = "RangeMapKeep",
-            ["SelectManyRange"] = "FlatMapRange",
-            ["PrependAppendDefaultIfEmpty"] = "StartWithAppendDefaultIfEmpty",
-            ["BehaviorSubject32"] = "StateSignal32",
-            ["BehaviorSubject1024"] = "StateSignal1024",
-            ["ReplaySubscribe"] = "HistorySubscribe",
-            ["CompositeDispose"] = "PocketDispose",
-        }.ToFrozenDictionary(StringComparer.Ordinal);
-
     /// <summary>Validates the captured smoke output for parity across the participating libraries.</summary>
-    /// <param name="output">The captured smoke benchmark console output.</param>
+    /// <param name="output">The captured smoke benchmark output.</param>
+    /// <param name="report">The writer that receives the validation result line.</param>
     /// <exception cref="InvalidOperationException">One or more benchmark groups failed parity validation.</exception>
-    internal static void Validate(string output)
+    internal static void Validate(string output, TextWriter report)
     {
         var results = output.Split([Environment.NewLine], StringSplitOptions.RemoveEmptyEntries);
         List<string> failures = [];
@@ -94,7 +80,7 @@ internal static class SmokeParityValidator
                 $"Benchmark smoke parity validation failed:{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
         }
 
-        Console.WriteLine($"Smoke parity validation passed for {groupCount} benchmark groups.");
+        report.WriteLine($"Smoke parity validation passed for {groupCount} benchmark groups.");
     }
 
     /// <summary>Validates a group of consecutive smoke rows for one scenario, one row per participating library.</summary>
@@ -182,7 +168,30 @@ internal static class SmokeParityValidator
             _ => name[R3Prefix.Length..]
         };
 
-        return SmokeScenarioAliases.TryGetValue(scenario, out var normalized) ? normalized : scenario;
+        return TryResolveAlias(scenario, out var normalized) ? normalized : scenario;
+    }
+
+    /// <summary>Maps a comparator benchmark method suffix onto the matching Primitives smoke scenario.</summary>
+    /// <param name="alias">The comparator scenario name without its library prefix.</param>
+    /// <param name="scenario">The matching Primitives scenario name when the alias is known.</param>
+    /// <returns><see langword="true"/> when the alias maps to a different scenario name; otherwise, <see langword="false"/>.</returns>
+    private static bool TryResolveAlias(string alias, out string scenario)
+    {
+        var resolved = alias switch
+        {
+            "ToObservableSubscribe" => "FromEnumerableSubscribe",
+            "RangeSelectWhere" => "RangeMapKeep",
+            "SelectManyRange" => "FlatMapRange",
+            "PrependAppendDefaultIfEmpty" => "StartWithAppendDefaultIfEmpty",
+            "BehaviorSubject32" => "StateSignal32",
+            "BehaviorSubject1024" => "StateSignal1024",
+            "ReplaySubscribe" => "HistorySubscribe",
+            "CompositeDispose" => "PocketDispose",
+            _ => null,
+        };
+
+        scenario = resolved ?? alias;
+        return resolved is not null;
     }
 
     /// <summary>Determines whether the named scenario has a documented, expected parity difference.</summary>

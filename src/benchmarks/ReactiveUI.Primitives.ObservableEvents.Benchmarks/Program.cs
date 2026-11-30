@@ -15,7 +15,8 @@ internal static class Program
     {
         if (HasSwitch(args, "--smoke"))
         {
-            GeneratorHarness.ValidateCorpus();
+            using StreamWriter report = new(Console.OpenStandardOutput()) { AutoFlush = true };
+            GeneratorHarness.ValidateCorpus(report);
             return;
         }
 
