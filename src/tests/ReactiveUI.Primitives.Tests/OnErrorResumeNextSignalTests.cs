@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests continuation after source errors.</summary>
-public sealed class OnErrorResumeNextSignalTests
+public sealed partial class OnErrorResumeNextSignalTests
 {
     /// <summary>The integer constant one.</summary>
     private const int One = 1;
