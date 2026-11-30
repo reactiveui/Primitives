@@ -81,6 +81,9 @@ public sealed class RetryWithDelayObservable<T>(
         /// <summary>The number of retries already attempted.</summary>
         private int _retries;
 
+        /// <summary>Counts the attempts started so far, to tell whether a newer attempt began during Subscribe.</summary>
+        private int _generation;
+
         /// <summary>Whether the sink has been disposed.</summary>
         private bool _disposed;
 
@@ -144,7 +147,19 @@ public sealed class RetryWithDelayObservable<T>(
                 return;
             }
 
-            _subscription.Disposable = source.Subscribe(this);
+            var generation = Interlocked.Increment(ref _generation);
+            var subscription = source.Subscribe(this);
+
+            // A source that fails inside Subscribe resubscribes re-entrantly before this call returns.
+            // That newer attempt owns the slot; storing this finished one would dispose it and stall the sequence.
+            if (generation == Volatile.Read(ref _generation))
+            {
+                _subscription.Disposable = subscription;
+            }
+            else
+            {
+                subscription.Dispose();
+            }
         }
     }
 }
