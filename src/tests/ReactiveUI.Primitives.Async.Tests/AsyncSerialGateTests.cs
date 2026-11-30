@@ -5,7 +5,7 @@
 namespace ReactiveUI.Primitives.Async.Tests;
 
 /// <summary>Tests gate acquisition, reentry, contention and idempotent disposal.</summary>
-public class AsyncSerialGateTests
+public partial class AsyncSerialGateTests
 {
     /// <summary>Verifies that an uncontended gate can be acquired again after release.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
