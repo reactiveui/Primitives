@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Disposables;
 namespace ReactiveUI.Disposables.Tests;
 
 /// <summary>Tests the embeddable group of disposables that are disposed together.</summary>
-public class DisposableSetTests
+public partial class DisposableSetTests
 {
     /// <summary>The number of disposables that forces the overflow storage to grow.</summary>
     private const int GrowthCount = 5;
