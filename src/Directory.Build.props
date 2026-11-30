@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Authors>ReactiveUI Association Inc</Authors>
     <Company>ReactiveUI Association Inc</Company>
-    <Copyright>Copyright (c) ReactiveUI Association Inc $([System.DateTime]::Now.ToString('yyyy'))</Copyright>
+    <Copyright>Copyright (c) ReactiveUI and Contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/reactiveui/Primitives</PackageProjectUrl>
     <PackageDescription>High-performance reactive primitives for building allocation-conscious ReactiveUI and Rx-style .NET applications without a production dependency on System.Reactive or R3.</PackageDescription>
