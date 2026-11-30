@@ -150,13 +150,13 @@ public partial class ReactiveExtensionsComparisonBenchmarks
         TupleWitness<int> observer = new();
         if (library == ExtensionsLibrary.Primitives)
         {
-            PrimitivesContinuation continuation = new();
+            using PrimitivesContinuation continuation = new();
             var task = continuation.Lock(Value, observer);
             EnsureCompleted(task);
             return observer.ItemCount;
         }
 
-        PackageContinuation packageContinuation = new();
+        using PackageContinuation packageContinuation = new();
         var packageTask = packageContinuation.Lock(Value, observer);
         EnsureCompleted(packageTask);
         return observer.ItemCount;
@@ -170,13 +170,13 @@ public partial class ReactiveExtensionsComparisonBenchmarks
         TupleWitness<int> observer = new();
         if (library == ExtensionsLibrary.Primitives)
         {
-            PrimitivesContinuation continuation = new();
+            using PrimitivesContinuation continuation = new();
             var task = continuation.LockValueTask(Value, observer);
             EnsureCompleted(task);
             return observer.ItemCount;
         }
 
-        PackageContinuation packageContinuation = new();
+        using PackageContinuation packageContinuation = new();
         var packageTask = packageContinuation.LockValueTask(Value, observer);
         EnsureCompleted(packageTask);
         return observer.ItemCount;

@@ -2,7 +2,6 @@
 // ReactiveUI Association Incorporated licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using System.Text;
 using ReactiveUI.Primitives.Benchmarks.Configs;
 
@@ -18,32 +17,26 @@ internal static class Program
     {
         if (HasSwitch(args, "--alloc"))
         {
-            AllocationProbe.Run();
+            await using var allocationReport = OpenReport();
+            new AllocationProbe(allocationReport).Run();
             return;
         }
 
         if (HasSwitch(args, "--smoke"))
         {
-            var originalOutput = Console.Out;
-            StringWriter capturedOutput = new(CultureInfo.InvariantCulture);
-            SmokeTeeTextWriter teeOutput = new(originalOutput, capturedOutput);
-            Console.SetOut(teeOutput);
-            try
-            {
-                await SmokeBenchmarkRunner.RunAsync();
-            }
-            finally
-            {
-                Console.SetOut(originalOutput);
-            }
-
-            SmokeParityValidator.Validate(capturedOutput.ToString());
+            await using var smokeReport = OpenReport();
+            StringBuilder capturedOutput = new();
+            await new SmokeBenchmarkRunner(capturedOutput).RunAsync();
+            var captured = capturedOutput.ToString();
+            await smokeReport.WriteAsync(captured);
+            SmokeParityValidator.Validate(captured, smokeReport);
             return;
         }
 
         if (HasSwitch(args, "--extensions-smoke"))
         {
-            RunExtensionComparisonSmoke();
+            await using var extensionsReport = OpenReport();
+            RunExtensionComparisonSmoke(extensionsReport);
             return;
         }
 
@@ -67,74 +60,46 @@ internal static class Program
         return false;
     }
 
+    /// <summary>Opens an auto-flushing writer over standard output for the smoke and allocation reports.</summary>
+    /// <returns>The report writer.</returns>
+    private static StreamWriter OpenReport() => new(Console.OpenStandardOutput()) { AutoFlush = true };
+
     /// <summary>Runs the extension comparison scenarios once to validate benchmark delegates.</summary>
-    private static void RunExtensionComparisonSmoke()
+    /// <param name="report">The writer that receives the progress lines.</param>
+    private static void RunExtensionComparisonSmoke(TextWriter report)
     {
         RunExtensionScenarioSet(
             nameof(ReactiveExtensionsComparisonBenchmarks.PrimitivesScenarios),
-            ReactiveExtensionsComparisonBenchmarks.PrimitivesScenarios);
+            ReactiveExtensionsComparisonBenchmarks.PrimitivesScenarios,
+            report);
         RunExtensionScenarioSet(
             nameof(ReactiveExtensionsComparisonBenchmarks.ReactiveUIExtensionsScenarios),
-            ReactiveExtensionsComparisonBenchmarks.ReactiveUIExtensionsScenarios);
+            ReactiveExtensionsComparisonBenchmarks.ReactiveUIExtensionsScenarios,
+            report);
         RunExtensionScenarioSet(
             nameof(ReactiveExtensionsComparisonBenchmarks.SystemReactiveScenarios),
-            ReactiveExtensionsComparisonBenchmarks.SystemReactiveScenarios);
+            ReactiveExtensionsComparisonBenchmarks.SystemReactiveScenarios,
+            report);
         RunExtensionScenarioSet(
             nameof(ReactiveExtensionsComparisonBenchmarks.R3Scenarios),
-            ReactiveExtensionsComparisonBenchmarks.R3Scenarios);
-        Console.WriteLine("Extensions scenario smoke validation passed.");
+            ReactiveExtensionsComparisonBenchmarks.R3Scenarios,
+            report);
+        report.WriteLine("Extensions scenario smoke validation passed.");
     }
 
     /// <summary>Runs a named extension scenario set.</summary>
     /// <param name="name">The scenario set name.</param>
     /// <param name="scenarios">The scenarios to run.</param>
+    /// <param name="report">The writer that receives the progress lines.</param>
     private static void RunExtensionScenarioSet(
         string name,
-        IEnumerable<ReactiveExtensionsComparisonBenchmarks.ExtensionScenario> scenarios)
+        IEnumerable<ReactiveExtensionsComparisonBenchmarks.ExtensionScenario> scenarios,
+        TextWriter report)
     {
         foreach (var scenario in scenarios)
         {
-            Console.WriteLine($"{name}:{scenario}");
+            report.WriteLine($"{name}:{scenario}");
             _ = scenario.Run();
-        }
-    }
-
-    /// <summary>A <see cref="TextWriter"/> that mirrors every write to a primary and a secondary writer.</summary>
-    /// <param name="primary">The primary writer to forward writes to.</param>
-    /// <param name="secondary">The secondary writer to forward writes to.</param>
-    private sealed class SmokeTeeTextWriter(TextWriter primary, TextWriter secondary) : TextWriter
-    {
-        /// <summary>Gets the character encoding of the primary writer.</summary>
-        public override Encoding Encoding => primary.Encoding;
-
-        /// <summary>Writes a character to both the primary and secondary writers.</summary>
-        /// <param name="value">The character to write.</param>
-        public override void Write(char value)
-        {
-            primary.Write(value);
-            secondary.Write(value);
-        }
-
-        /// <summary>Writes a string to both the primary and secondary writers.</summary>
-        /// <param name="value">The string to write.</param>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage(
-            "Design",
-            "SST2318:Members should not have identical bodies",
-            Justification =
-                "Write(char) and Write(string?) are distinct TextWriter overrides over different parameter types and "
-                + "cannot be collapsed into one.")]
-        public override void Write(string? value)
-        {
-            primary.Write(value);
-            secondary.Write(value);
-        }
-
-        /// <summary>Writes a string followed by a line terminator to both the primary and secondary writers.</summary>
-        /// <param name="value">The string to write.</param>
-        public override void WriteLine(string? value)
-        {
-            primary.WriteLine(value);
-            secondary.WriteLine(value);
         }
     }
 }
