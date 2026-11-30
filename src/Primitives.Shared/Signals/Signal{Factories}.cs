@@ -23,9 +23,10 @@ public static partial class Signal
     /// <param name="start">The first value to emit.</param>
     /// <param name="count">The number of values to emit.</param>
     /// <returns>A signal that emits <paramref name="count"/> consecutive integers and completes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative or the last value exceeds <see cref="int.MaxValue"/>.</exception>
     public static IObservable<int> Sequence(int start, int count)
     {
-        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(count);
+        ValidateRange(start, count);
 
         return count == 0 ? ImmutableEmptySignal<int>.Instance : new RangeSignal(start, count);
     }
@@ -35,9 +36,10 @@ public static partial class Signal
     /// <param name="count">The number of values to emit.</param>
     /// <param name="scheduler">The scheduler the values are emitted on.</param>
     /// <returns>A signal that emits <paramref name="count"/> consecutive integers and completes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative or the last value exceeds <see cref="int.MaxValue"/>.</exception>
     public static IObservable<int> Sequence(int start, int count, ISequencer scheduler)
     {
-        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(count);
+        ValidateRange(start, count);
 
         ArgumentExceptionHelper.ThrowIfNull(scheduler);
 
@@ -784,5 +786,20 @@ public static partial class Signal
         }
 
         return new(ranges);
+    }
+
+    /// <summary>Validates that the sequence can emit the requested range of integers.</summary>
+    /// <param name="start">The first value.</param>
+    /// <param name="count">The number of values.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The values would wrap past <see cref="int.MaxValue"/>.</exception>
+    private static void ValidateRange(int start, int count)
+    {
+        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(count);
+
+        // Widen the sum so the check sees an out-of-range last value before it can wrap.
+        if ((long)start + count - 1 > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
     }
 }
