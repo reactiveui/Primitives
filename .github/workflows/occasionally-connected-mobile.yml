@@ -1,0 +1,134 @@
+name: OccasionallyConnected native Mobile package
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ReactiveUI.Primitives.OccasionallyConnected*/**'
+      - 'src/tests/ReactiveUI.Primitives.OccasionallyConnected.Mobile.Tests/**'
+      - 'src/tests/ReactiveUI.Primitives.OccasionallyConnected.Storage.Sqlite.Tests/**'
+      - 'src/Directory.*'
+      - '.github/workflows/occasionally-connected-mobile.yml'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      sourceRef:
+        type: string
+        required: false
+        default: ''
+      packageVersion:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: occasionally-connected-mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            heads: 'net10.0-android;net10.0-windows10.0.19041.0;net11.0-android;net11.0-windows10.0.19041.0'
+            apple: ''
+            name: windows-android
+          - os: macos-latest
+            heads: 'net10.0-android;net10.0-ios;net10.0-maccatalyst;net11.0-android;net11.0-ios;net11.0-maccatalyst'
+            apple: 'net10.0-ios;net10.0-maccatalyst;net11.0-ios;net11.0-maccatalyst'
+            name: apple-android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      MOBILE_PACKAGE_VERSION: ${{ inputs.packageVersion || format('0.1.0-mobile.{0}', github.run_id) }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        id: source
+        with:
+          ref: ${{ inputs.sourceRef || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Restore native workloads
+        shell: bash
+        working-directory: src
+        run: dotnet workload restore ReactiveUI.Primitives.OccasionallyConnected.Mobile/ReactiveUI.Primitives.OccasionallyConnected.Mobile.csproj --from-previous-sdk --skip-manifest-update
+      - name: Build and pack real native libraries with API checks
+        shell: bash
+        working-directory: src
+        env:
+          MOBILE_HEADS: ${{ matrix.heads }}
+          APPLE_HEADS: ${{ matrix.apple }}
+        run: |
+          dotnet pack ReactiveUI.Primitives.OccasionallyConnected.Mobile/ReactiveUI.Primitives.OccasionallyConnected.Mobile.csproj \
+            -c Release -o ../artifacts/mobile-native \
+            "-p:MobilePlatformTargetFrameworks=${MOBILE_HEADS//;/%3B}" "-p:ApplePrimitivesTargetFrameworks=${APPLE_HEADS//;/%3B}" \
+            "-p:MinVerVersionOverride=$MOBILE_PACKAGE_VERSION"
+      - name: Test installation recovery, path aliases, and packed native API assets
+        shell: bash
+        working-directory: src
+        env:
+          RXUI_MOBILE_NATIVE_HEADS: ${{ matrix.heads }}
+          RXUI_MOBILE_NATIVE_PACKAGE: ${{ github.workspace }}/artifacts/mobile-native/ReactiveUI.Primitives.OccasionallyConnected.Mobile.${{ env.MOBILE_PACKAGE_VERSION }}.nupkg
+          RXUI_MOBILE_PACKAGE_VERSION: ${{ env.MOBILE_PACKAGE_VERSION }}
+          RXUI_MOBILE_PACKAGE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          dotnet test --project "$PWD/tests/ReactiveUI.Primitives.OccasionallyConnected.Mobile.Tests/ReactiveUI.Primitives.OccasionallyConnected.Mobile.Tests.csproj" \
+            -c Release -p:MobilePlatformTargetFrameworks= \
+            -p:AndroidPrimitivesTargetFrameworks= -p:ApplePrimitivesTargetFrameworks=
+          dotnet test --project "$PWD/tests/ReactiveUI.Primitives.OccasionallyConnected.Storage.Sqlite.Tests/ReactiveUI.Primitives.OccasionallyConnected.Storage.Sqlite.Tests.csproj" \
+            -c Release \
+            -p:AndroidPrimitivesTargetFrameworks= -p:ApplePrimitivesTargetFrameworks= \
+            -- --treenode-filter '/*/*/SqliteLocalStoreAdapterTests/*Ownership*'
+      - name: Retain native package and symbols
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mobile-${{ matrix.name }}
+          path: artifacts/mobile-native
+          if-no-files-found: error
+
+  complete-native-package:
+    needs: native-mobile
+    runs-on: ubuntu-latest
+    env:
+      MOBILE_PACKAGE_VERSION: ${{ inputs.packageVersion || format('0.1.0-mobile.{0}', github.run_id) }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        id: source
+        with:
+          ref: ${{ inputs.sourceRef || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: mobile-windows-android
+          path: artifacts/mobile-windows
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: mobile-apple-android
+          path: artifacts/mobile-apple
+      - name: Compose and verify all native assets before release signing
+        shell: bash
+        env:
+          MOBILE_PACKAGE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          dotnet run --project tools/OccasionallyConnected.Ci/OccasionallyConnected.Ci.csproj --framework net11.0 -- merge-mobile \
+            artifacts/mobile-windows artifacts/mobile-apple artifacts/mobile-complete "$MOBILE_PACKAGE_VERSION" "$MOBILE_PACKAGE_COMMIT"
+          dotnet run --file tools/OccasionallyConnectedPackageInspector.cs -- verify-native \
+            --feed artifacts/mobile-complete --version "$MOBILE_PACKAGE_VERSION" --commit "$MOBILE_PACKAGE_COMMIT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mobile-complete-native-package
+          path: artifacts/mobile-complete
+          if-no-files-found: error

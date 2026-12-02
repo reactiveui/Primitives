@@ -2,6 +2,21 @@
 
 Maintenance notes for the ReactiveUI.Primitives repository.
 
+## OccasionallyConnected CI gates
+
+Run the coverage, package, supply-chain, mutation and Native AOT gates with the .NET 11 SDK.
+
+```sh
+dotnet run --project tools/OccasionallyConnected.Ci --framework net11.0 -- coverage --framework net10.0 --run-id 123 --run-attempt 1 --runner-os Linux
+dotnet run --project tools/OccasionallyConnected.Ci --framework net11.0 -- packages --version 0.1.0-ocpkg.123.1 --skip-aot
+dotnet run --project tools/OccasionallyConnected.Ci --framework net11.0 -- supply-chain --version 0.1.0-ocscan.123
+dotnet run --project tools/OccasionallyConnected.Ci --framework net11.0 -- mutation --campaign Durability
+dotnet run --project tools/OccasionallyConnected.Ci --framework net11.0 -- aot --version 0.1.0-ocaot.123.1
+```
+
+Coverage checks .NET 10 and .NET 11. The package gate checks the complete local dependency graph and validates
+stable and prerelease packages for both targets.
+
 ## Regenerating the public API baselines
 
 Each shipped library tracks its public surface per target framework with PublicApiSharp:

@@ -1,0 +1,14 @@
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for full license information.
+
+namespace ReactiveUI.Primitives.OccasionallyConnected.Server;
+
+/// <summary>Provides bounded complete-group reads independently of operation processing.</summary>
+internal interface IServerReceiveJournal
+{
+    /// <summary>Reads a bounded page of complete operation groups for receive subscribers.</summary>
+    /// <param name="request">The receive page request.</param>
+    /// <returns>The receive page result.</returns>
+    ServerReceivePageResult ReadReceivePage(ServerReceivePageRequest request);
+}
