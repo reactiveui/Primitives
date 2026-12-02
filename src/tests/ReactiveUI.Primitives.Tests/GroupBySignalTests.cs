@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Advanced;
@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests the cold signal that splits a source into keyed groups.</summary>
-public class GroupBySignalTests
+public partial class GroupBySignalTests
 {
     /// <summary>Each subscription groups the source independently.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

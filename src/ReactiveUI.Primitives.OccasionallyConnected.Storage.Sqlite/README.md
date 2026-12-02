@@ -8,16 +8,14 @@ SQLite implementation of the local durable store contracts. `SqliteLocalStoreAda
 dotnet add package ReactiveUI.Primitives.OccasionallyConnected.Storage.Sqlite
 ```
 
-Source builds target `net8.0`, `net9.0`, `net10.0`, `net11.0`, `net462`, `net472`, `net48`, and `net481`.
+Source builds target `net10.0` and `net11.0`.
 It depends on the core contracts, `SQLitePCLRaw.core`, and `SQLite3MC.PCLRaw.bundle`.
 The bundle supplies the SQLite3 Multiple Ciphers native library. Do not add another SQLite native bundle.
 
 ## Release assets
 
 A package asset is a library built for one target framework.
-Stable package versions omit .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable version uses the compatible .NET 10 asset.
-Prerelease versions include .NET 11 preview assets from the source targets you build.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
 
 ## Use
 
@@ -29,7 +27,7 @@ var store = new SqliteLocalStoreAdapter("client.db");
 
 Pass the adapter to `OccasionallyConnectedBuilder` or register it for the dependency-injection integration. Dispose the adapter when its owning context is shut down. See the [Durable Outbox example](https://github.com/reactiveui/Primitives/blob/main/src/examples/OccasionallyConnected.DurableOutbox/README.md) for persistence and recovery, and the [collaboration client example](https://github.com/reactiveui/Primitives/blob/main/src/examples/OccasionallyConnected.Collaboration.Client/README.md) for end-to-end use.
 
-New stores use the complete schema version 1. The package has no older released database format to upgrade. When you provide an encryption key, the adapter protects stored records and rejects an invalid key or altered protected state. AES-GCM protection requires .NET 8 or later; the .NET Framework targets can use the plaintext store.
+New stores use the complete schema version 1. The package has no older released database format to upgrade. When you provide an encryption key, the adapter protects stored records and rejects an invalid key or altered protected state. AES-GCM protection is available on both targets.
 
 ## Native database access
 
@@ -51,7 +49,6 @@ The store uses WAL journaling and FULL synchronous writes for durable commits.
 Record encryption and key rotation keep their authenticated, atomic transaction boundaries.
 The adapter's public options do not accept a database passphrase.
 Modern .NET targets resolve directory aliases before binding database ownership.
-The .NET Framework targets reject directory aliases because their file APIs cannot safely resolve them.
 Database files and ownership sidecars cannot be symbolic links on any target.
 
 Native failures use `SqliteDatabaseException` from the core contracts.

@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -51,6 +51,26 @@ public sealed class MergeSignal<T> : IObservable<T>
 
     /// <summary>Gets the maximum number of active subscriptions, when bounded.</summary>
     private int? MaxConcurrent { get; }
+
+    /// <summary>Merges two sequences with empty identity reductions.</summary>
+    /// <param name="first">The first sequence.</param>
+    /// <param name="second">The second sequence.</param>
+    /// <returns>The merged observable sequence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="first"/> or <paramref name="second"/> is <see langword="null"/>.</exception>
+    public static IObservable<T> Create(IObservable<T> first, IObservable<T> second)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(first);
+        ArgumentExceptionHelper.ThrowIfNull(second);
+
+        if (first is ImmutableEmptySignal<T>)
+        {
+            return second;
+        }
+
+        return second is ImmutableEmptySignal<T>
+            ? first
+            : new MergeSignal<T>(first, second);
+    }
 
     /// <inheritdoc/>
     public IDisposable Subscribe(IObserver<T> observer)

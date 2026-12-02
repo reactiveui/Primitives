@@ -26,6 +26,7 @@
   <!-- RxVoid/ISequencer-aware source shared with the Reactive leaf. Compiled here with the lean
        identity (RxVoid, ISequencer); the Reactive leaf links the same files with its aliases. -->
   <ItemGroup>
+    <Compile Include="..\Primitives.Core.Shared\**\*.cs" Link="Primitives.Core.Shared\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\Primitives.Shared\**\*.cs" Link="Primitives.Shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
@@ -65,16 +66,6 @@
   <ItemGroup>
     <None Include="..\..\Skill.md" Pack="true" PackagePath="Skill.md" Visible="false" />
     <None Include="..\..\Skill.md" Pack="true" PackagePath=".agents/skills/reactiveui-primitives/SKILL.md" Visible="false" />
-  </ItemGroup>
-
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net4'))">
-    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
-    <PackageReference Include="System.Threading.Channels" />
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" />
-    <PackageReference Include="System.ComponentModel.Annotations" />
-    <PackageReference Include="System.Buffers" />
-    <PackageReference Include="System.Memory" />
-    <PackageReference Include="System.Collections.Immutable" />
   </ItemGroup>
 
 </Project>

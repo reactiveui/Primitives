@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Signals;
@@ -39,5 +39,19 @@ public class SignalGetAwaiterTests
         _ = Assert.Throws<OperationCanceledException>(() => awaiter.GetResult());
         _ = Assert.Throws<ArgumentNullException>(static () => ((IObservable<int>)null!).GetAwaiter());
         _ = Assert.Throws<ArgumentNullException>(static () => ((IObservable<int>)null!).GetAwaiter(CancellationToken.None));
+
+        var canceledTask = Signal.ToTaskOrDefault(Signal.Silent<int>(), First, canceledBeforeSubscribe.Token);
+        await Assert.That(canceledTask.IsCanceled).IsTrue();
+
+        var handled = await Task.FromResult(Second).HandleCancellation(null);
+        await Assert.That(handled).IsEqualTo(Second);
+
+        var completedSafe = 0;
+        using var safeSub = Signal.CreateSafe<int>(static o =>
+        {
+            o.OnCompleted();
+            return ReactiveUI.Primitives.Disposables.EmptyDisposable.Instance;
+        }).Subscribe(static _ => { }, () => completedSafe++);
+        await Assert.That(completedSafe).IsEqualTo(First);
     }
 }

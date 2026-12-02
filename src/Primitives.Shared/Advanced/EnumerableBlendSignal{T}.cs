@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -15,7 +15,13 @@ public sealed class EnumerableBlendSignal<T> : IObservable<T>
 {
     /// <summary>Initializes a new instance of the <see cref="EnumerableBlendSignal{T}"/> class.</summary>
     /// <param name="sources">The sources to merge.</param>
-    public EnumerableBlendSignal(IEnumerable<IObservable<T>> sources) => Sources = sources;
+    /// <exception cref="ArgumentNullException"><paramref name="sources"/> is <see langword="null"/>.</exception>
+    public EnumerableBlendSignal(IEnumerable<IObservable<T>> sources)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(sources);
+
+        Sources = sources;
+    }
 
     /// <summary>Gets the sources to merge.</summary>
     private IEnumerable<IObservable<T>> Sources { get; }

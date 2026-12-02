@@ -8,14 +8,12 @@ Core contracts and value types for applications that must keep working while a r
 dotnet add package ReactiveUI.Primitives.OccasionallyConnected.Core
 ```
 
-Source builds target `net8.0`, `net9.0`, `net10.0`, `net11.0`, `net462`, `net472`, `net48`, and `net481`. The package depends on `ReactiveUI.Primitives.Core`. It supplies contracts and algorithms; you must choose implementations for local storage and remote transport.
+Source builds target `net10.0` and `net11.0`. The package depends on `ReactiveUI.Primitives.Core`. It supplies contracts and algorithms; you must choose implementations for local storage and remote transport.
 
 ## Release assets
 
 A package asset is a library built for one target framework.
-Stable package versions omit .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable version uses the compatible .NET 10 asset.
-Prerelease versions include .NET 11 preview assets from the source targets you build.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
 
 ## Use
 
@@ -61,7 +59,7 @@ This is the first V1 release of the feature. There is no earlier OccasionallyCon
 ## Local store conformance kit
 
 The package includes `conformance/LocalStoreConformance.cs`.
-Copy that file into a .NET 8 or later TUnit test project that references this package.
+Copy that file into a .NET 10 or later TUnit test project that references this package.
 The kit uses composition. You supply a fresh initialized `ILocalStoreAdapter` to each check.
 It does not require a test base class or add testing dependencies to your app.
 

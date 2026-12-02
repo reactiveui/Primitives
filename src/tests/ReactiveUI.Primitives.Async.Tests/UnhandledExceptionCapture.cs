@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -29,6 +29,18 @@ internal sealed class UnhandledExceptionCapture : IDisposable
     {
         _previousHandler = UnhandledExceptionHandler.CurrentHandler;
         UnhandledExceptionHandler.Register(Capture);
+    }
+
+    /// <summary>Gets the number of captured unhandled exceptions.</summary>
+    internal int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _exceptions.Count;
+            }
+        }
     }
 
     /// <inheritdoc/>

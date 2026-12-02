@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <RootNamespace>ReactiveUI.Primitives.OccasionallyConnected</RootNamespace>
     <PackageDescription>Core contracts for durable, occasionally connected reactive streams.</PackageDescription>
   </PropertyGroup>

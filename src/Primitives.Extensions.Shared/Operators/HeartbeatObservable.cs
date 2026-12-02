@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -19,7 +19,7 @@ namespace ReactiveUI.Primitives.Extensions.Operators;
 /// <param name="source">The source observable.</param>
 /// <param name="heartbeatPeriod">The period between heartbeats.</param>
 /// <param name="scheduler">The scheduler to run the heartbeat timer on.</param>
-internal sealed class HeartbeatObservable<T>(
+public sealed class HeartbeatObservable<T>(
     IObservable<T> source,
     TimeSpan heartbeatPeriod,
     ISequencer scheduler) : IObservable<Heartbeat<T>>

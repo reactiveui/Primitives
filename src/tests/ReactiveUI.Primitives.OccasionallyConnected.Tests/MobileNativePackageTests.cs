@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.IO.Compression;
@@ -22,8 +22,14 @@ public sealed class MobileNativePackageTests
     /// <summary>The complete native package identity.</summary>
     private const string PackageId = "ReactiveUI.Primitives.OccasionallyConnected.Mobile";
 
-    /// <summary>The Windows asset folder.</summary>
+    /// <summary>The .NET 10 Windows asset folder.</summary>
     private const string WindowsFramework = "net10.0-windows10.0.19041";
+
+    /// <summary>The .NET 11 Windows asset folder.</summary>
+    private const string WindowsFramework11 = "net11.0-windows10.0.19041";
+
+    /// <summary>The framework attribute on a package dependency group.</summary>
+    private const string TargetFrameworkAttribute = "targetFramework";
 
     /// <summary>The package extension.</summary>
     private const string PackageExtension = "nupkg";
@@ -44,11 +50,13 @@ public sealed class MobileNativePackageTests
             var fileName = extension == SymbolsExtension ? "Mobile.pdb" : "Mobile.dll";
             var archive = ReadArchive(await File.ReadAllBytesAsync(MergeFiles.Package(files.Output, extension)));
             await Assert.That(archive.Assets).Contains($"lib/{WindowsFramework}/{fileName}");
+            await Assert.That(archive.Assets).Contains($"lib/{WindowsFramework11}/{fileName}");
             await Assert.That(archive.Assets).Contains($"lib/net10.0-ios/{fileName}");
             await Assert.That(archive.Assets).Contains($"lib/net10.0-maccatalyst/{fileName}");
             await Assert.That(archive.Assets).Contains($"lib/net10.0-android/{fileName}");
             var groups = archive.Manifest.Descendants("group").ToArray();
-            await Assert.That(Array.Exists(groups, static group => ((string?)group.Attribute("targetFramework")) == WindowsFramework)).IsTrue();
+            await Assert.That(Array.Exists(groups, static group => ((string?)group.Attribute(TargetFrameworkAttribute)) == WindowsFramework)).IsTrue();
+            await Assert.That(Array.Exists(groups, static group => ((string?)group.Attribute(TargetFrameworkAttribute)) == WindowsFramework11)).IsTrue();
             if (extension != PackageExtension)
             {
                 continue;
@@ -181,7 +189,7 @@ public sealed class MobileNativePackageTests
         {
             foreach (var extension in new[] { PackageExtension, SymbolsExtension })
             {
-                WriteArchive(Package(Windows, extension), Version, Commit, [WindowsFramework]);
+                WriteArchive(Package(Windows, extension), Version, Commit, [WindowsFramework, WindowsFramework11]);
                 WriteArchive(Package(Apple, extension), appleVersion, appleCommit, ["net10.0-android", "net10.0-ios", "net10.0-maccatalyst"]);
             }
         }
@@ -201,7 +209,7 @@ public sealed class MobileNativePackageTests
                     new XElement("id", PackageId),
                     new XElement(nameof(version), version),
                     new XElement("repository", new XAttribute(nameof(commit), commit)),
-                    new XElement("dependencies", frameworks.Select(static framework => new XElement("group", new XAttribute("targetFramework", framework))))));
+                    new XElement("dependencies", frameworks.Select(static framework => new XElement("group", new XAttribute(TargetFrameworkAttribute, framework))))));
             using (var stream = zip.CreateEntry($"{PackageId}.nuspec").Open())
             {
                 var bytes = Encoding.UTF8.GetBytes(manifest.ToString());

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <RootNamespace>ReactiveUI.Primitives.OccasionallyConnected.DependencyInjection</RootNamespace>
     <PackageDescription>Microsoft.Extensions.DependencyInjection adapters for ReactiveUI occasionally connected streams.</PackageDescription>
   </PropertyGroup>

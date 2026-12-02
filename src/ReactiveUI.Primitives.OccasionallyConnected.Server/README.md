@@ -27,16 +27,14 @@ At-least-once delivery requires application idempotency once the server has disc
 dotnet add package ReactiveUI.Primitives.OccasionallyConnected.Server
 ```
 
-Source builds target `net8.0`, `net9.0`, `net10.0`, `net11.0`, `net462`, `net472`, `net48`, and `net481`.
+Source builds target `net10.0` and `net11.0`.
 It depends on the core contracts, `SQLitePCLRaw.core`, and `SQLite3MC.PCLRaw.bundle`.
 The bundle supplies the SQLite3 Multiple Ciphers native library. Do not add another SQLite native bundle.
 
 ## Release assets
 
 A package asset is a library built for one target framework.
-Stable package versions omit .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable version uses the compatible .NET 10 asset.
-Prerelease versions include .NET 11 preview assets from the source targets you build.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
 
 ## Use
 

@@ -1310,14 +1310,11 @@ Storage and transport package names describe mechanisms; Web, Mobile, and IoT ar
 
 ### 15.2 Target frameworks
 
-Core library source builds follow the parent family and target `net8.0`, `net9.0`, `net10.0`, `net11.0`, `net462`, `net472`, `net48`, and `net481` where their dependencies permit. Compatibility assets use centrally managed `Microsoft.Bcl.AsyncInterfaces`, `Microsoft.Bcl.TimeProvider`, `System.Threading.Channels`, and `System.Text.Json` packages where required. Adapter projects may target a narrower platform-specific set and MUST document it in package metadata.
+The OccasionallyConnected libraries target `net10.0` and `net11.0`. Adapter projects can add platform-specific
+targets and MUST document them in package metadata.
 
 A package asset is a library built for one target framework.
-Stable package versions omit all .NET 11 preview assets and their dependency groups.
-This rule covers neutral and native .NET 11 targets.
-A .NET 11 app that installs a stable package uses its compatible .NET 10 asset.
-Prerelease package versions include the .NET 11 preview assets from the source targets you build.
-Source builds and tests keep the .NET 11 targets.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
 
 All targets enable nullable reference types. Modern targets enable trimming and NativeAOT compatibility analysis. Reflection-free serializers are required for AOT scenarios.
 

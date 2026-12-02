@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Core;
@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Core;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="Moment{T}"/> equality and hashing contracts.</summary>
-public class MomentTests
+public partial class MomentTests
 {
     /// <summary>A fixed timestamp shared by the moment tests.</summary>
     private static readonly DateTimeOffset SampleTimestamp = new(2026, 5, 24, 22, 52, 0, TimeSpan.Zero);

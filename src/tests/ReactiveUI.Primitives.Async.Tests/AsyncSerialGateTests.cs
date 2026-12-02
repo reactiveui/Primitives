@@ -1,11 +1,11 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 namespace ReactiveUI.Primitives.Async.Tests;
 
 /// <summary>Tests gate acquisition, reentry, contention and idempotent disposal.</summary>
-public class AsyncSerialGateTests
+public partial class AsyncSerialGateTests
 {
     /// <summary>Verifies that an uncontended gate can be acquired again after release.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
@@ -78,5 +78,37 @@ public class AsyncSerialGateTests
         gate.Dispose();
 
         await Assert.That(gate).IsNotNull();
+    }
+
+    /// <summary>Verifies <see cref="AsyncSerialGate.AdvanceRetainAttempt"/> updates the observed count when the compare-exchange loses a race.</summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenAdvanceRetainAttemptSeesStaleCount_ThenUpdatesCurrentAndReturnsFalse()
+    {
+        const int ActualRefs = 2;
+        const int ExpectedAfterRetain = 3;
+        var refs = ActualRefs;
+        var stale = 1;
+
+        var lost = AsyncSerialGate.AdvanceRetainAttempt(ref refs, ref stale);
+        await Assert.That(lost).IsFalse();
+        await Assert.That(stale).IsEqualTo(ActualRefs);
+
+        var won = AsyncSerialGate.AdvanceRetainAttempt(ref refs, ref stale);
+        await Assert.That(won).IsTrue();
+        await Assert.That(refs).IsEqualTo(ExpectedAfterRetain);
+    }
+
+    /// <summary>Verifies that a waiter arriving after the gate was disposed, while another thread still holds it, gets <see cref="ObjectDisposedException"/>.</summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenWaitingAfterDisposeWhileHeld_ThenThrowsObjectDisposed()
+    {
+        const int OtherThreadId = -1;
+        AsyncSerialGate gate = new();
+        using var held = await gate.EnterForThreadAsync(OtherThreadId, CancellationToken.None);
+        gate.Dispose();
+
+        await Assert.That(async () => await gate.EnterAsync(CancellationToken.None)).ThrowsExactly<ObjectDisposedException>();
     }
 }

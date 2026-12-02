@@ -21,7 +21,7 @@ jobs:
             code: ${{ steps.changes.outputs.code }}
         steps:
             - id: changes
-              uses: reactiveui/actions-common/.github/actions/detect-changes@main
+              uses: reactiveui/actions-common/.github/actions/detect-changes@05c70122d58534b5af6dc469862d62eb3cc18234 # main
 
     sonarcloud:
         name: sonarcloud / sonarcloud
@@ -40,11 +40,9 @@ jobs:
                   fetch-depth: 0
             - name: Setup .NET environment
               id: environment
-              uses: reactiveui/actions-common/.github/actions/dotnet-environment@main
+              uses: reactiveui/actions-common/.github/actions/dotnet-environment@05c70122d58534b5af6dc469862d62eb3cc18234 # main
               with:
                   dotnet-versions: |
-                      8.0.x
-                      9.0.x
                       10.0.x
                       11.0.x
                   src-folder: src
@@ -52,7 +50,7 @@ jobs:
                   install-workloads: true
                   minver-minimum-major-minor: '0.1'
             - name: SonarCloud begin
-              uses: reactiveui/actions-common/.github/actions/sonarcloud@main
+              uses: reactiveui/actions-common/.github/actions/sonarcloud@05c70122d58534b5af6dc469862d62eb3cc18234 # main
               with:
                   mode: begin
                   project-key: reactiveui_Primitives
@@ -68,14 +66,14 @@ jobs:
                   test-exclusions: '**/tests/**,**/tools/**,**/benchmarks/**'
             - name: Build all targets
               id: build
-              uses: reactiveui/actions-common/.github/actions/dotnet-build@main
+              uses: reactiveui/actions-common/.github/actions/dotnet-build@05c70122d58534b5af6dc469862d62eb3cc18234 # main
               with:
                   configuration: Release
                   src-folder: src
                   solution-file: ReactiveUI.Primitives.slnf
                   create-packages: 'false'
             - name: Test other suites on all supported targets
-              uses: reactiveui/actions-common/.github/actions/dotnet-test@main
+              uses: reactiveui/actions-common/.github/actions/dotnet-test@05c70122d58534b5af6dc469862d62eb3cc18234 # main
               with:
                   configuration: Release
                   src-folder: src
@@ -90,10 +88,10 @@ jobs:
             - name: Verify complete feature coverage
               if: '!cancelled() && steps.build.outcome == ''success'''
               shell: bash
-              run: dotnet run --project tools/OccasionallyConnected.Ci/OccasionallyConnected.Ci.csproj -- coverage --no-build --framework net10.0 --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --runner-os "$RUNNER_OS"
+              run: dotnet run --project tools/OccasionallyConnected.Ci/OccasionallyConnected.Ci.csproj --framework net11.0 -- coverage --no-build --framework net10.0 --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --runner-os "$RUNNER_OS"
             - name: SonarCloud end
               if: always()
-              uses: reactiveui/actions-common/.github/actions/sonarcloud@main
+              uses: reactiveui/actions-common/.github/actions/sonarcloud@05c70122d58534b5af6dc469862d62eb3cc18234 # main
               with:
                   mode: end
                   project-key: reactiveui_Primitives

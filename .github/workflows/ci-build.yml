@@ -1,39 +1,51 @@
 name: Build
 
 on:
-    push:
-        branches: [ main ]
-    pull_request:
-        branches: [ main ]
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
-env:
-    productNamespacePrefix: "ReactiveUI.Primitives"
-
-# Needed so the reusable workflow can optionally delete the temp per-OS artifacts it creates.
 permissions:
-    contents: read
-    actions: write
+  contents: read
 
 jobs:
-    build:
-        uses: reactiveui/actions-common/.github/workflows/workflow-common-setup-and-build.yml@main
-        with:
-            productNamespacePrefix: ReactiveUI.Primitives
-            # The Uno.Sdk projects need MSBuild, so they build in their own Windows job.
-            solutionFile: ReactiveUI.Primitives.slnf
-            msbuildSolutionFile: ReactiveUI.Primitives.Uno.slnf
-            # The Uno projects compile the WinUI sequencer source, which the WinUI tests cover; the filter has no tests.
-            msbuildPerformTests: false
-            installWorkloads: true
-            minverMinimumMajorMinor: '0.1'
-            # Synchronous trace logging adds substantial I/O to the complete test suite.
-            # Keep both normal runs and reruns free of synchronous per-event trace writes.
-            enableDetailedTestLogging: false
-            testTimeout: '15m'
-            # OccasionallyConnected runs in the required per-OS, per-TFM coverage matrix.
-            # Do not repeat its full matrix inside this job's single test-run deadline.
-            testProjects: |
-                tests/**/*.csproj
-                !tests/ReactiveUI.Primitives.OccasionallyConnected*/*.csproj
-        secrets:
-            CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+  build:
+    # Needed so the reusable workflow can optionally delete the temp per-OS artifacts it creates.
+    permissions:
+      contents: read
+      actions: write
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-setup-and-build.yml@05c70122d58534b5af6dc469862d62eb3cc18234 # main
+    with:
+      configuration: Release
+      productNamespacePrefix: ReactiveUI.Primitives
+      # The Uno.Sdk projects need MSBuild, so they build in their own Windows job.
+      solutionFile: ReactiveUI.Primitives.slnf
+      msbuildSolutionFile: ReactiveUI.Primitives.Uno.slnf
+      # The Uno projects compile the WinUI sequencer source, which the WinUI tests cover; the filter has no tests.
+      msbuildPerformTests: false
+      installWorkloads: true
+      enableDetailedTestLogging: false
+      # OccasionallyConnected has a dedicated per-OS, per-framework coverage matrix.
+      testProjects: |
+        tests/**/*.csproj
+        !tests/ReactiveUI.Primitives.OccasionallyConnected*/*.csproj
+      minverMinimumMajorMinor: '0.1'
+      testTimeout: '15m'
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      SNYK_ORG_ID: ${{ secrets.SNYK_ORG_ID }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  # The branch ruleset requires only this check. It waits for every other job and fails when any of them
+  # failed or was cancelled, so skipped jobs and matrix legs count correctly and a new job needs no ruleset change.
+  ci-result:
+    name: ci-result
+    if: always()
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

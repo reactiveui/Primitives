@@ -10,9 +10,7 @@ touch the local file system or native libraries.
 ## Release assets
 
 A package asset is a library built for one target framework.
-Stable package versions omit .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable version uses the compatible .NET 10 asset.
-Prerelease versions include .NET 11 preview assets from the source targets you build.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
 
 ## What it stores
 

@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -15,5 +15,5 @@ public static partial class SignalAsync
     /// <returns>An observable sequence that merges the sources.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static IObservableAsync<T> Blend<T>(params IObservableAsync<T>[] sources) =>
-        new SignalAsyncExtensions.BlendEnumerableSignal<T>(sources);
+        new BlendEnumerableSignal<T>(sources);
 }

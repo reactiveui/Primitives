@@ -9,14 +9,18 @@ on:
     - cron: '18 12 * * 3'
 
 permissions:
-  security-events: write
   contents: read
   packages: read
   actions: read
 
 jobs:
   codeql:
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-codeql.yml@main
+    permissions:
+      security-events: write
+      contents: read
+      packages: read
+      actions: read
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-codeql.yml@05c70122d58534b5af6dc469862d62eb3cc18234 # main
     with:
       srcFolder: src
       solutionFile: ReactiveUI.Primitives.slnf

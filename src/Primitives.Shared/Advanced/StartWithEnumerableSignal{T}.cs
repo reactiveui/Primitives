@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -30,6 +30,26 @@ public sealed class StartWithEnumerableSignal<T> : IInlineSignal<T>
 
         _source = source;
         _values = values;
+    }
+
+    /// <summary>Prepends <paramref name="values"/> before <paramref name="source"/>, simplifying 0- and 1-element arrays.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="values">The values to emit before <paramref name="source"/>.</param>
+    /// <returns>The prepended observable sequence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="values"/> is <see langword="null"/>.</exception>
+    public static IObservable<T> Create(IObservable<T> source, params T[] values)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(source);
+        ArgumentExceptionHelper.ThrowIfNull(values);
+
+        if (values.Length == 0)
+        {
+            return source;
+        }
+
+        return values.Length == 1
+            ? new PrependSignal<T>(source, values[0])
+            : new StartWithEnumerableSignal<T>(source, values);
     }
 
     /// <inheritdoc/>

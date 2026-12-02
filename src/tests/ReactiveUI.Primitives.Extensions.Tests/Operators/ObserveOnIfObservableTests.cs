@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Subjects;
@@ -161,6 +161,24 @@ public class ObserveOnIfObservableTests
         source.OnNext(1);
 
         await Assert.That(values).IsCollectionEqualTo([1]);
+    }
+
+    /// <summary>Verifies source completion disposes both the source and condition subscriptions.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSourceCompletes_ThenDisposesBothSourceAndConditionSubscriptions()
+    {
+        SyncDirectSource<int> source = new();
+        SyncDirectSource<bool> condition = new();
+        var completed = false;
+        using var sub = source.ObserveOnIf(condition, Sequencer.Immediate, Sequencer.Immediate)
+            .Subscribe(static _ => { }, () => completed = true);
+
+        source.Observer.OnCompleted();
+
+        await Assert.That(completed).IsTrue();
+        await Assert.That(source.DisposeCount).IsEqualTo(1);
+        await Assert.That(condition.DisposeCount).IsEqualTo(1);
     }
 
     /// <summary>Sequencer that delegates to the default thread-pool sequencer but records each scheduled work item.</summary>

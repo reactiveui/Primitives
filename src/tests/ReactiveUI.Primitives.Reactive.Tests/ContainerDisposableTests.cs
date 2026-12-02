@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Disposables;
@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Reactive.Disposables;
 namespace ReactiveUI.Primitives.Reactive.Tests;
 
 /// <summary>Tests for the container that presents itself to System.Reactive as a composite.</summary>
-public class ContainerDisposableTests
+public partial class ContainerDisposableTests
 {
     /// <summary>The number of disposables seeded by the two-argument constructor.</summary>
     private const int PairCount = 2;

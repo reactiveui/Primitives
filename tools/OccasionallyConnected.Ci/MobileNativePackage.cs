@@ -7,7 +7,6 @@ namespace OccasionallyConnected.Ci;
 internal static class MobileNativePackage
 {
     private const string PackageId = "ReactiveUI.Primitives.OccasionallyConnected.Mobile";
-    private const string WindowsFramework = "net10.0-windows10.0.19041";
     private const int MaximumEntries = 1_024;
     private const long MaximumUncompressedBytes = 64L * 1_024L * 1_024L;
 
@@ -81,14 +80,14 @@ internal static class MobileNativePackage
         {
             var source = windowsMetadata.Elements().SingleOrDefault(element => element.Name.LocalName == name);
             var target = metadata.Elements().SingleOrDefault(element => element.Name.LocalName == name);
+            if (target?.Elements().Any(IsWindowsGroup) == true)
+            {
+                throw new InvalidDataException("Apple package already contains a Windows dependency group.");
+            }
+
             foreach (var group in source?.Elements().Where(IsWindowsGroup) ?? [])
             {
                 target ??= AddCollection(metadata, source!.Name);
-                if (target.Elements().Any(IsWindowsGroup))
-                {
-                    throw new InvalidDataException("Apple package already contains a Windows dependency group.");
-                }
-
                 target.Add(new XElement(group));
             }
         }
@@ -232,8 +231,10 @@ internal static class MobileNativePackage
         ((string?)element.Attribute("targetFramework"))?.Contains("windows", StringComparison.OrdinalIgnoreCase) == true;
 
     private static bool IsWindowsAsset(string path) =>
-        path.StartsWith($"lib/{WindowsFramework}/", StringComparison.Ordinal)
-        || path.StartsWith($"ref/{WindowsFramework}/", StringComparison.Ordinal);
+        path.StartsWith("lib/net10.0-windows10.0.19041/", StringComparison.Ordinal)
+        || path.StartsWith("ref/net10.0-windows10.0.19041/", StringComparison.Ordinal)
+        || path.StartsWith("lib/net11.0-windows10.0.19041/", StringComparison.Ordinal)
+        || path.StartsWith("ref/net11.0-windows10.0.19041/", StringComparison.Ordinal);
 
     private static byte[] ReadEntry(ZipArchiveEntry entry)
     {

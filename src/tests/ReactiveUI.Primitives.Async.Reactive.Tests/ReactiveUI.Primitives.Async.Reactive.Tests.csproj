@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../examples/StockLevels.Reactive/StockLevels.Reactive.csproj" />
+    <Compile Include="../ReactiveUI.Primitives.Async.Tests/StockExampleTests.cs" Link="StockExampleTests.cs" />
     <PackageReference Include="System.Reactive"/>
     <PackageReference Include="Microsoft.Reactive.Testing"/>
   </ItemGroup>
@@ -17,6 +19,8 @@
     <Using Include="System.Threading"/>
     <Using Include="System.Threading.Tasks"/>
     <Using Include="TUnit.Assertions.Extensions"/>
+    <Using Include="ReactiveUI.Primitives.Async.Advanced"/>
+    <Using Include="ReactiveUI.Primitives.Async.Reactive.Advanced"/>
   </ItemGroup>
 
   <ItemGroup>

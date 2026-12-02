@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -139,6 +139,38 @@ public sealed partial class SwitchWitnessTests
 
         await Assert.That(downstream.Errors).HasSingleItem();
         await Assert.That(downstream.Errors[0]).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Concurrent outer completion and active inner completion never drop the terminal completion signal.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Run_ConcurrentOuterAndCurrentInnerCompletion_AlwaysDeliversCompletion()
+    {
+        const int RaceIterations = 150;
+        const int StressTimeoutSeconds = 5;
+
+        for (var i = 0; i < RaceIterations; i++)
+        {
+            using Signals.Signal<IObservable<int>> outer = new();
+            using Signals.Signal<int> inner = new();
+            TaskCompletionSource<bool> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var sub = new SwitchWitness<int>(new Signals.DelegateWitness<int>(
+                static _ => { },
+                static _ => { },
+                () => done.TrySetResult(true))).Run(outer);
+
+            outer.OnNext(inner);
+            var t1 = Task.Run(outer.OnCompleted);
+            var t2 = Task.Run(() =>
+            {
+                inner.OnNext(One);
+                inner.OnCompleted();
+            });
+
+            await Task.WhenAll(t1, t2);
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(StressTimeoutSeconds));
+            await Assert.That(await done.Task.WaitAsync(timeout.Token)).IsTrue();
+        }
     }
 
     /// <summary>Subscribes a switch witness over the outer source.</summary>

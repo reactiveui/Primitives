@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <RootNamespace>ReactiveUI.Primitives.OccasionallyConnected.Transport.WebSockets</RootNamespace>
     <PackageDescription>Bidirectional WebSocket transport for occasionally connected synchronization.</PackageDescription>
     <EnableSystemTextJsonSourceGenerator>true</EnableSystemTextJsonSourceGenerator>

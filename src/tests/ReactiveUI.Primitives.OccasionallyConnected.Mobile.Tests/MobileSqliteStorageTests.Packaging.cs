@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.IO.Compression;
@@ -22,7 +22,8 @@ public sealed partial class MobileSqliteStorageTests
     /// <summary>The supported native package heads.</summary>
     private static readonly string[] NativeHeads =
     [
-        "net10.0-android", "net10.0-windows10.0.19041.0", "net10.0-ios", "net10.0-maccatalyst",
+        "net10.0-android", "net10.0-windows10.0.19041.0", "net11.0-android", "net11.0-windows10.0.19041.0",
+        "net10.0-ios", "net10.0-maccatalyst", "net11.0-ios", "net11.0-maccatalyst",
     ];
 
     /// <summary>Checks supported hosts include stable native heads without an opt-in property.</summary>
@@ -31,7 +32,7 @@ public sealed partial class MobileSqliteStorageTests
     public async Task DefaultNativeHeadsHaveMatchingPublicApiBaselines()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CLAUDE.md")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "src", "ReactiveUI.Primitives.slnx")))
         {
             directory = directory.Parent;
         }
@@ -101,6 +102,8 @@ public sealed partial class MobileSqliteStorageTests
 
         await Assert.That(archive.Entries.Any(static entry =>
             entry.FullName == "lib/net10.0/ReactiveUI.Primitives.OccasionallyConnected.Mobile.dll")).IsTrue();
+        await Assert.That(archive.Entries.Any(static entry =>
+            entry.FullName == "lib/net11.0/ReactiveUI.Primitives.OccasionallyConnected.Mobile.dll")).IsTrue();
         await VerifyPackageIdentityAsync(archive);
     }
 

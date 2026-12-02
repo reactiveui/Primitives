@@ -38,13 +38,11 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
             11.0.x
       - name: Pack, publish, and run clean NativeAOT consumer
         shell: bash
-        run: dotnet run --project tools/OccasionallyConnected.Ci/OccasionallyConnected.Ci.csproj -- aot --version "0.1.0-ocaot.${{ github.run_id }}.${{ github.run_attempt }}"
+        run: dotnet run --project tools/OccasionallyConnected.Ci/OccasionallyConnected.Ci.csproj --framework net11.0 -- aot --version "0.1.0-ocaot.${{ github.run_id }}.${{ github.run_attempt }}"
       - name: Retain NativeAOT evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

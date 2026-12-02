@@ -1,8 +1,10 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Signals;
 
@@ -52,9 +54,12 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
     {
         get
         {
-            ThrowIfDisposed();
-            _lastError.Rethrow();
-            return _lastValue!;
+            lock (_gate)
+            {
+                ThrowIfDisposed();
+                _lastError.Rethrow();
+                return _lastValue!;
+            }
         }
     }
 
@@ -99,6 +104,7 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
             _isStopped = true;
         }
 
+        Interlocked.Exchange(ref _subscription, null)?.Dispose();
         _broadcaster.Completed();
         _broadcaster.Clear();
     }
@@ -120,6 +126,7 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
             _lastError = error;
         }
 
+        Interlocked.Exchange(ref _subscription, null)?.Dispose();
         _broadcaster.Error(error);
         _broadcaster.Clear();
     }
@@ -132,19 +139,23 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
         {
             result = _selector(value);
         }
-        catch (Exception error)
+        catch (Exception error) when (!CoreFatalExceptionHelper.IsFatal(error))
         {
             OnError(error);
             return;
         }
 
-        if (Volatile.Read(ref _isStopped))
+        lock (_gate)
         {
-            return;
+            if (_isStopped)
+            {
+                return;
+            }
+
+            _lastValue = result;
+            _hasValue = true;
         }
 
-        _lastValue = result;
-        Volatile.Write(ref _hasValue, true);
         _broadcaster.Next(result);
     }
 
@@ -155,16 +166,16 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
 
         Exception? error;
         TResult? value;
-        bool stopped;
+        DetachableObserver<ProjectedReadOnlyState<TSource, TResult>, TResult>? subscription = null;
         lock (_gate)
         {
             ThrowIfDisposed();
             error = _lastError;
             value = _lastValue;
-            stopped = _isStopped;
-            if (!stopped)
+            if (!_isStopped)
             {
-                _broadcaster.Add(observer);
+                subscription = new(this, observer, static (parent, target) => parent.Remove(target));
+                _broadcaster.Add(subscription);
             }
         }
 
@@ -175,32 +186,44 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
         }
 
         observer.OnNext(value!);
-        if (stopped)
+        if (subscription is null)
         {
             observer.OnCompleted();
             return EmptyDisposable.Instance;
         }
 
-        return new Subscription(this, observer);
+        return subscription;
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Volatile.Read(ref _isDisposed))
         {
             return;
         }
 
-        _subscription!.Dispose();
+        DisposeCore();
+    }
+
+    /// <summary>Marks the state disposed under <see cref="_gate"/> and releases the upstream subscription.</summary>
+    internal void DisposeCore()
+    {
         lock (_gate)
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            Volatile.Write(ref _isDisposed, true);
+            _isStopped = true;
             _broadcaster.Clear();
             _lastError = null;
             _lastValue = default;
-            _isStopped = true;
-            _isDisposed = true;
         }
+
+        Interlocked.Exchange(ref _subscription, null)?.Dispose();
     }
 
     /// <summary>Removes a subscriber.</summary>
@@ -223,31 +246,5 @@ public sealed class ProjectedReadOnlyState<TSource, TResult> : IObservable<TResu
         }
 
         throw new ObjectDisposedException(nameof(ProjectedReadOnlyState<,>));
-    }
-
-    /// <summary>Projection subscription.</summary>
-    /// <param name="parent">Parent projection.</param>
-    /// <param name="observer">Observer to remove.</param>
-    private sealed class Subscription(ProjectedReadOnlyState<TSource, TResult> parent, IObserver<TResult> observer) : IDisposable
-    {
-        /// <summary>Parent projection.</summary>
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Back-reference to the parent projection; unsubscribed, not owned.")]
-        private ProjectedReadOnlyState<TSource, TResult>? _parent = parent;
-
-        /// <summary>Observer to remove.</summary>
-        private IObserver<TResult>? _observer = observer;
-
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            var parentState = Interlocked.Exchange(ref _parent, null);
-            var observerState = Interlocked.Exchange(ref _observer, null);
-            if (parentState is null || observerState is null)
-            {
-                return;
-            }
-
-            parentState.Remove(observerState);
-        }
     }
 }

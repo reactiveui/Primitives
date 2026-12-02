@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
@@ -20,11 +20,7 @@ public static class OptionalExtensions
         /// default value for type <typeparamref name="T"/>. This parameter is passed uninitialized.</param>
         /// <returns><see langword="true"/> if the <see cref="Optional{T}"/> has a value; otherwise, <see langword="false"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool TryGetValue([NotNullWhen(true)] out T? value)
-        {
-            var hasValue = optional.HasValue;
-            value = hasValue ? optional.Value : default;
-            return hasValue;
-        }
+        public bool TryGetValue([NotNullWhen(true)] out T? value) =>
+            Optional.TryGetValue(optional, out value);
     }
 }

@@ -1,5 +1,5 @@
-﻿// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+﻿// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System;
@@ -28,7 +28,7 @@ public static partial class Packages
 
     private static readonly string[] OccasionallyConnectedProjects = OccasionallyConnectedPackageSet.Names;
 
-    private static readonly string[] LibraryTargetFrameworks = ["net8.0", "net9.0", "net10.0", "net11.0", "net462", "net472", "net48", "net481"];
+    private static readonly string[] LibraryTargetFrameworks = ["net10.0", "net11.0"];
 
     private static readonly string[] SkipSwitches = ["skip-determinism", "skip-sample", "skip-aot"];
 
@@ -84,16 +84,16 @@ public static partial class Packages
         var skipSample = flags.Contains("skip-sample");
         var skipAot = flags.Contains("skip-aot");
 
+        var sampleTargetFrameworks = options.TryGetValue("sample-target-frameworks", out var sampleTfmOption)
+            ? sampleTfmOption.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : LibraryTargetFrameworks;
         var (sdkExitCode, sdkOutput) = RunProcess("dotnet", ["--version"], repoRoot);
-        var sdkVersionText = sdkOutput.FirstOrDefault() ?? "";
-        if (sdkExitCode != 0 || !TryParseMajorVersion(sdkVersionText, out var sdkMajor))
+        if (sdkExitCode != 0)
         {
             throw new InvalidOperationException($"Could not determine .NET SDK version: {string.Join(Environment.NewLine, sdkOutput)}");
         }
 
-        var sampleTargetFrameworks = options.TryGetValue("sample-target-frameworks", out var sampleTfmOption)
-            ? sampleTfmOption.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            : BuildDefaultSampleTargetFrameworks(sdkMajor);
+        var sdkVersionText = sdkOutput.FirstOrDefault() ?? string.Empty;
         if (sampleTargetFrameworks.Length == 0 ||
             sampleTargetFrameworks.Any(tfm => !LibraryTargetFrameworks.Contains(tfm, StringComparer.Ordinal)))
         {
@@ -115,9 +115,6 @@ public static partial class Packages
 
         var results = new List<GateResult>();
         var releaseFilter = CreateReleaseFilter(src, Path.Combine(artifactsPath, "release.slnf"));
-        var packageFrameworks = version.Contains('-', StringComparison.Ordinal)
-            ? LibraryTargetFrameworks
-            : LibraryTargetFrameworks.Where(tfm => tfm != "net11.0").ToArray();
 
         var (commitExitCode, commitOutput) = RunProcess("git", ["-C", repoRoot, "rev-parse", "HEAD"], repoRoot);
         var commit = commitExitCode == 0 ? (commitOutput.FirstOrDefault() ?? string.Empty).Trim() : string.Empty;
@@ -211,26 +208,10 @@ public static partial class Packages
         }
 
         // 3. Symbol packages, portable PDBs, Source Link and lib/<tfm> folders.
-        var fullFrameworkPackages = OccasionallyConnectedProjects
-            .Where(project => project != OccasionallyConnectedPackageSet.WebSockets
-                && project is not ("ReactiveUI.Primitives.OccasionallyConnected.SignalR"
-                    or "ReactiveUI.Primitives.OccasionallyConnected.Mobile"
-                    or "ReactiveUI.Primitives.OccasionallyConnected.Web"
-                    or "ReactiveUI.Primitives.OccasionallyConnected.Storage.IndexedDB"
-                    or "ReactiveUI.Primitives.OccasionallyConnected.Storage.BliteDb"));
         InvokeInspector(
             "symbols-sourcelink-tfms",
-            ["verify", "--feed", feed, "--version", version, "--packages", string.Join(',', fullFrameworkPackages), "--tfms", string.Join(',', packageFrameworks), "--commit", commit]);
-        InvokeInspector(
-            "symbols-sourcelink-websockets",
-            ["verify", "--feed", feed, "--version", version, "--packages",
-                string.Join(',', OccasionallyConnectedPackageSet.WebSockets, "ReactiveUI.Primitives.OccasionallyConnected.SignalR", "ReactiveUI.Primitives.OccasionallyConnected.Storage.BliteDb"),
-                "--tfms", string.Join(',', packageFrameworks.Where(tfm => tfm.StartsWith("net", StringComparison.Ordinal) && tfm.Contains('.', StringComparison.Ordinal))), "--commit", commit]);
-        InvokeInspector(
-            "symbols-sourcelink-platform-compositions",
-            ["verify", "--feed", feed, "--version", version, "--packages",
-                "ReactiveUI.Primitives.OccasionallyConnected.Web,ReactiveUI.Primitives.OccasionallyConnected.Mobile,ReactiveUI.Primitives.OccasionallyConnected.Storage.IndexedDB",
-                "--tfms", string.Join(',', packageFrameworks.Where(tfm => tfm is "net10.0" or "net11.0")), "--commit", commit]);
+            ["verify", "--feed", feed, "--version", version, "--packages", string.Join(',', OccasionallyConnectedProjects),
+                "--tfms", string.Join(',', LibraryTargetFrameworks), "--commit", commit]);
 
         var sampleProject = "OccasionallyConnected.PackedSample.csproj";
         var sampleProperties = new[]
@@ -323,7 +304,7 @@ public static partial class Packages
             // TargetFrameworks is pinned so restore does not evaluate the .NET Framework legs, which cannot use AOT.
             var arguments = new List<string>
             {
-                "publish", sampleProject, "-p:TargetFrameworks=net10.0", "-f", "net10.0", "-r", rid, "-o", output,
+                "publish", sampleProject, "-p:TargetFrameworks=net11.0", "-f", "net11.0", "-r", rid, "-o", output,
                 "-c", "Release", "-nologo", $"-p:OccasionallyConnectedPackageVersion={version}", "-p:TreatWarningsAsErrors=false",
             };
             arguments.AddRange(publishProperties);
@@ -395,22 +376,6 @@ public static partial class Packages
         return 0;
     }
 
-    private static string[] BuildDefaultSampleTargetFrameworks(int sdkMajor)
-    {
-        var frameworks = new List<string> { "net8.0", "net9.0", "net10.0" };
-        if (sdkMajor >= 11)
-        {
-            frameworks.Add("net11.0");
-        }
-
-        if (OperatingSystem.IsWindows())
-        {
-            frameworks.AddRange(["net462", "net472", "net48", "net481"]);
-        }
-
-        return [.. frameworks];
-    }
-
     internal static void AddConsumerPackages(string projectPath)
     {
         var document = XDocument.Load(projectPath);
@@ -447,12 +412,6 @@ public static partial class Packages
         }
 
         document.Save(projectPath);
-    }
-
-    private static bool TryParseMajorVersion(string sdkVersionText, out int major)
-    {
-        var majorText = sdkVersionText.Split(['.', '-'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        return int.TryParse(majorText, NumberStyles.Integer, CultureInfo.InvariantCulture, out major);
     }
 
     private static string GetRepoRoot([CallerFilePath] string sourceFilePath = "")

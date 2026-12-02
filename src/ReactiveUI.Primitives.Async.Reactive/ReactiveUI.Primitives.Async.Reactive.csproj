@@ -10,25 +10,11 @@
   </PropertyGroup>
 
   <!-- Alias Lock to the dedicated System.Threading.Lock on .NET 9+, and to a plain object elsewhere. -->
-  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net9.0'))">
+  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <Using Include="System.Threading.Lock" Alias="Lock"/>
   </ItemGroup>
-  <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net9.0'))">
+  <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <Using Include="System.Object" Alias="Lock"/>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
-    <PackageReference Include="System.ValueTuple"/>
-  </ItemGroup>
-
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net4'))">
-    <PackageReference Include="Microsoft.Bcl.TimeProvider"/>
-    <PackageReference Include="System.Threading.Channels"/>
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe"/>
-    <PackageReference Include="System.ComponentModel.Annotations"/>
-    <PackageReference Include="System.Buffers"/>
-    <PackageReference Include="System.Memory"/>
-    <PackageReference Include="System.Collections.Immutable"/>
   </ItemGroup>
 
   <!-- The RxVoid/ISequencer-aware shared async source, compiled here under the .Reactive namespace (REACTIVE_SHIM). -->
@@ -42,6 +28,7 @@
     <Using Include="ReactiveUI.Primitives.Async"/>
     <Using Include="ReactiveUI.Primitives.Async.Reactive"/>
     <Using Include="ReactiveUI.Primitives.Async.Advanced"/>
+    <Using Include="ReactiveUI.Primitives.Async.Reactive.Advanced"/>
     <Using Include="ReactiveUI.Primitives.Async.Helpers"/>
     <!-- The IScheduler->ISequencer scheduling seam shim (Sequencer + Schedule extensions) lives here. -->
     <Using Include="ReactiveUI.Primitives.Reactive.Concurrency"/>

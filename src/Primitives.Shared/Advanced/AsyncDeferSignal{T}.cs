@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -58,7 +58,7 @@ public sealed class AsyncDeferSignal<T> : IObservable<T>
         {
             source = await observableFactory(subscription.Token).ConfigureAwait(false);
         }
-        catch (Exception error)
+        catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
         {
             try
             {
@@ -79,7 +79,7 @@ public sealed class AsyncDeferSignal<T> : IObservable<T>
                 ? EmptyDisposable.Instance
                 : source.Subscribe(observer));
         }
-        catch (Exception error)
+        catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
         {
             observer.OnError(error);
             subscription.SetSubscription(EmptyDisposable.Instance);

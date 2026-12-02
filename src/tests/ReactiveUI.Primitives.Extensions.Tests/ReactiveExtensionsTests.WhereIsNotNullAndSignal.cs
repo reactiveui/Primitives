@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Linq;
@@ -173,5 +173,23 @@ public partial class ReactiveExtensionsTests
         subject.OnNext(null);
         subject.OnNext("beta");
         await Assert.That(results).IsCollectionEqualTo(["alpha", null, "beta"]);
+    }
+
+    /// <summary>Tests AsSignal short-circuiting empty and silent signals.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task AsSignal_EmptyAndSilentSignals_ReturnCanonicalInstances()
+    {
+        var emptyCompleted = false;
+        using var emptySub = ReactiveUI.Primitives.Signals.Signal.Empty<int>().AsSignal().Subscribe(
+            static _ => { },
+            () => emptyCompleted = true);
+
+        var silentEmitted = false;
+        using var silentSub = ReactiveUI.Primitives.Signals.Signal.Silent<int>().AsSignal().Subscribe(
+            _ => silentEmitted = true);
+
+        await Assert.That(emptyCompleted).IsTrue();
+        await Assert.That(silentEmitted).IsFalse();
     }
 }

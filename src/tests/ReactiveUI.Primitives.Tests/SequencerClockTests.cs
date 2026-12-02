@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
@@ -8,7 +8,7 @@ using ReactiveUI.Primitives.Concurrency;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Tests <see cref="SequencerClock"/> timestamp scaling, waiting and timer creation.</summary>
-public class SequencerClockTests
+public partial class SequencerClockTests
 {
     /// <summary>Timestamp ticks per second of a provider that differs from <see cref="Stopwatch.Frequency"/> and divides evenly into it.</summary>
     private const long MillisecondFrequency = 1000;

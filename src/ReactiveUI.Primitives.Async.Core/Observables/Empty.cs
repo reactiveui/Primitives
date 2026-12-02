@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
@@ -30,6 +30,16 @@ public static partial class SignalAsync
         "SST2307:Generic method type parameters should be inferable from the parameters",
         Justification = "There are no parameters to infer from; the caller states the element type: SignalAsync.Empty<int>().")]
     public static IObservableAsync<T> Empty<T>() => EmptySignalAsync<T>.Instance;
+
+    /// <summary>Validates that <paramref name="source"/> is non-null and returns it unchanged.</summary>
+    /// <typeparam name="T">The element type of the sequence.</typeparam>
+    /// <param name="source">The asynchronous observable sequence.</param>
+    /// <returns>The validated <paramref name="source"/> sequence.</returns>
+    public static IObservableAsync<T> AsAsyncSignal<T>(IObservableAsync<T> source)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(source);
+        return source;
+    }
 
     /// <summary>Signals successful completion on subscribe and hands back <see cref="DisposableAsync.Empty"/>, from a cached instance per element type.</summary>
     /// <typeparam name="T">The element type of the empty sequence.</typeparam>

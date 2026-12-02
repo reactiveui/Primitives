@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Generic;
@@ -13,10 +13,19 @@ namespace ReactiveUI.Primitives.OccasionallyConnected.Tests;
 public sealed partial class OccasionallyConnectedBuilderTests
 {
     /// <summary>Records store initialization and disposal while delegating behavior to the in-memory store.</summary>
-    private sealed class RecordingStoreAdapter : ILocalStoreAdapter
+    /// <param name="timeProvider">The clock shared with the engine, when supplied.</param>
+    private sealed class RecordingStoreAdapter(TimeProvider? timeProvider = null) : ILocalStoreAdapter
     {
+        /// <summary>The record capacity used with a shared test clock.</summary>
+        private const int SharedClockRecordCapacity = 100;
+
+        /// <summary>The encoded capacity used with a shared test clock.</summary>
+        private const long SharedClockEncodedBytes = 1_048_576;
+
         /// <summary>Stores the inner in-memory adapter.</summary>
-        private readonly InMemoryLocalStoreAdapter _inner = new();
+        private readonly InMemoryLocalStoreAdapter _inner = timeProvider is null
+            ? new()
+            : new(timeProvider, SharedClockRecordCapacity, SharedClockEncodedBytes, new());
 
         /// <summary>Gets the last initialization request.</summary>
         public LocalStoreInitialization? Initialization { get; private set; }

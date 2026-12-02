@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <RootNamespace>ReactiveUI.Primitives.OccasionallyConnected.Storage.LiteDb</RootNamespace>
     <PackageDescription>LiteDB storage primitives for durable, occasionally connected reactive streams.</PackageDescription>
     <EnableSystemTextJsonSourceGenerator>true</EnableSystemTextJsonSourceGenerator>
@@ -14,10 +14,6 @@
     <PackageReference Include="LiteDB" />
   </ItemGroup>
 
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net4'))">
-    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
-    <PackageReference Include="System.Text.Json" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ReactiveUI.Primitives.OccasionallyConnected.Core\ReactiveUI.Primitives.OccasionallyConnected.Core.csproj" />

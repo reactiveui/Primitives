@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 // A file-based app (dotnet run OccasionallyConnectedPackageInspector.cs -- ...) used by
@@ -63,7 +63,11 @@ internal static class PackageInspector
     static int VerifyNative(string feed, string version, string commit)
     {
         const string id = "ReactiveUI.Primitives.OccasionallyConnected.Mobile";
-        string[] heads = ["net10.0-android", "net10.0-windows", "net10.0-ios", "net10.0-maccatalyst"];
+        string[] heads =
+        [
+            "net10.0", "net10.0-android", "net10.0-windows", "net10.0-ios", "net10.0-maccatalyst",
+            "net11.0", "net11.0-android", "net11.0-windows", "net11.0-ios", "net11.0-maccatalyst",
+        ];
         var path = Path.Combine(feed, $"{id}.{version}.nupkg");
         if (!File.Exists(path))
         {
@@ -77,10 +81,10 @@ internal static class PackageInspector
             .Select(entry => entry.FullName.Split('/')[1])
             .ToArray();
         var failures = Report(
-            tfms.Contains("net10.0", StringComparer.Ordinal)
-            && tfms.Length == heads.Length + 1
-            && heads.All(head => tfms.Any(tfm => tfm.StartsWith(head, StringComparison.Ordinal)))
-            && tfms.All(tfm => tfm == "net10.0" || heads.Any(head => tfm.StartsWith(head, StringComparison.Ordinal))),
+            tfms.Length == heads.Length
+            && heads.All(head => tfms.Any(tfm => head.Contains('-', StringComparison.Ordinal)
+                ? tfm.StartsWith(head, StringComparison.Ordinal)
+                : string.Equals(tfm, head, StringComparison.Ordinal))),
             "complete-native-tfms", id, $"actual=[{string.Join(",", tfms)}]");
         using var manifestStream = package.Entries.Single(entry => entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal)).Open();
         var manifest = XDocument.Load(manifestStream);

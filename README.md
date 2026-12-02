@@ -1,15 +1,17 @@
-[![NuGet Stats](https://img.shields.io/nuget/v/ReactiveUI.Primitives.svg)](https://www.nuget.org/packages/ReactiveUI.Primitives) [![Build](https://github.com/reactiveui/Primitives/actions/workflows/ci-build.yml/badge.svg)](https://github.com/reactiveui/Primitives/actions/workflows/ci-build.yml) [![Code Coverage](https://codecov.io/gh/reactiveui/Primitives/branch/main/graph/badge.svg)](https://codecov.io/gh/reactiveui/Primitives) [![#yourfirstpr](https://img.shields.io/badge/first--timers--only-friendly-blue.svg)](https://reactiveui.net/contribute)
-<br>
-<a href="https://www.nuget.org/packages/ReactiveUI.Primitives">
-<img src="https://img.shields.io/nuget/dt/ReactiveUI.Primitives.svg">
-</a>
-<a href="https://reactiveui.net/slack">
-<img src="https://img.shields.io/badge/chat-slack-blue.svg">
-</a>
+<div align="center">
 
-<img alt="ReactiveUI.Primitives" width="160" height="160" src="https://github.com/reactiveui/styleguide/blob/master/logo_primitives/logo.png?raw=true">
+<a href="https://github.com/reactiveui/Primitives"><img src="https://raw.githubusercontent.com/reactiveui/styleguide/master/logo_primitives/logo.png" alt="ReactiveUI.Primitives" width="128"></a>
 
 # ReactiveUI.Primitives
+
+[![Build](https://img.shields.io/github/actions/workflow/status/reactiveui/Primitives/ci-build.yml?branch=main&label=build&logo=githubactions&logoColor=white)](https://github.com/reactiveui/Primitives/actions/workflows/ci-build.yml)
+[![NuGet](https://img.shields.io/nuget/v/ReactiveUI.Primitives?label=nuget&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/ReactiveUI.Primitives)
+[![Downloads](https://img.shields.io/nuget/dt/ReactiveUI.Primitives?label=downloads&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/ReactiveUI.Primitives)
+[![Coverage](https://img.shields.io/codecov/c/github/reactiveui/Primitives?label=coverage&logo=codecov&logoColor=white)](https://codecov.io/gh/reactiveui/Primitives)
+[![License](https://img.shields.io/github/license/reactiveui/Primitives?color=blue)](https://github.com/reactiveui/Primitives/blob/main/LICENSE)
+[![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-8A2BE2?logo=github&logoColor=white)](https://github.com/reactiveui/Primitives/discussions)
+
+</div>
 
 ReactiveUI.Primitives is a small, fast library for values that arrive over time. A button click, a timer tick and a
 network reply are all values that arrive over time. You subscribe to a source, and the source pushes each value to you
@@ -105,6 +107,8 @@ the whole cleanup.
 > `Throttle`, or add `ObserveOn`, when the subscriber needs the UI thread.
 
 ## Your first signal
+
+Run the [stock level example](src/examples/README.md) to see a live display catch up with the latest value and an async stream total a delivery manifest.
 
 **1. Install the package.**
 
@@ -341,29 +345,25 @@ R3Async types.
 
 ## Target frameworks
 
-A target framework (TFM) is the .NET version and platform a build targets, such as `net8.0`. Most packages share one
-list: `net8.0`, `net9.0`, `net10.0`, `net11.0`, `net462`, `net472`, `net48` and `net481`. The repository calls that list
+A target framework (TFM) is the .NET version and platform a build targets, such as `net10.0`. Most packages share one
+list: `net10.0`, `net11.0`, `net47`, `net471`, `net472`, `net48` and `net481`. The repository calls that list
 `$(LibraryTargetFrameworks)` and sets it in `src/Directory.Build.props`.
 
-The list below describes source builds and tests. A package asset is a library built for one target framework.
-Stable package versions omit .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable OccasionallyConnected package uses its compatible .NET 10 asset.
-Prerelease package versions include the .NET 11 preview assets from the source targets you build.
-Source builds and tests still include .NET 11.
+The list below describes source builds, tests and package assets. Stable and prerelease packages include the
+.NET 10 and .NET 11 assets built from source.
 
 | Package | Target frameworks |
 |---------|-------------------|
 | `ReactiveUI.Disposables`, `ReactiveUI.Primitives.Core`, `ReactiveUI.Primitives.Async.Core`, `ReactiveUI.Primitives.Async`, `ReactiveUI.Primitives.Async.Reactive` | The shared list above. |
 | `ReactiveUI.Primitives`, `ReactiveUI.Primitives.Reactive` | The shared list, plus `net10.0-android` and `net11.0-android`, plus the Apple TFMs `net10.0-ios`, `net11.0-ios`, `net10.0-tvos`, `net11.0-tvos`, `net10.0-macos`, `net11.0-macos`, `net10.0-maccatalyst` and `net11.0-maccatalyst`. The mobile and Apple TFMs build on Windows or macOS. |
-| `ReactiveUI.Primitives.Wpf`, `ReactiveUI.Primitives.Wpf.Reactive`, `ReactiveUI.Primitives.WinForms`, `ReactiveUI.Primitives.WinForms.Reactive` | `net8.0-windows`, `net9.0-windows`, `net10.0-windows`, `net11.0-windows`, `net462`, `net472`, `net48`, `net481`. |
-| `ReactiveUI.Primitives.WinUI`, `ReactiveUI.Primitives.WinUI.Reactive` | `net8.0-windows10.0.19041.0`, `net9.0-windows10.0.19041.0`, `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0`. |
-| `ReactiveUI.Primitives.Blazor`, `ReactiveUI.Primitives.Blazor.Reactive`, `ReactiveUI.Primitives.Avalonia`, `ReactiveUI.Primitives.Avalonia.Reactive` | `net8.0`, `net9.0`, `net10.0`, `net11.0`. |
+| `ReactiveUI.Primitives.Wpf`, `ReactiveUI.Primitives.Wpf.Reactive`, `ReactiveUI.Primitives.WinForms`, `ReactiveUI.Primitives.WinForms.Reactive` | `net10.0-windows`, `net11.0-windows`, `net47`, `net471`, `net472`, `net48`, `net481`. |
+| `ReactiveUI.Primitives.WinUI`, `ReactiveUI.Primitives.WinUI.Reactive` | `net10.0-windows10.0.19041.0`, `net11.0-windows10.0.19041.0`. |
+| `ReactiveUI.Primitives.Blazor`, `ReactiveUI.Primitives.Blazor.Reactive`, `ReactiveUI.Primitives.Avalonia`, `ReactiveUI.Primitives.Avalonia.Reactive` | `net10.0`, `net11.0`. |
 | `ReactiveUI.Primitives.Maui`, `ReactiveUI.Primitives.Maui.Reactive` | `net10.0`, `net11.0`. |
 | `ReactiveUI.Primitives.ObservableEvents`, `ReactiveUI.Primitives.R3Bridge.Generator` | `netstandard2.0`. |
 
 The dependency list is short by design. `ReactiveUI.Primitives` references `ReactiveUI.Disposables` and
-`ReactiveUI.Primitives.Core`. `ReactiveUI.Disposables` references `System.ValueTuple`, and only for `net462`. The
-`.Reactive` packages reference `System.Reactive`. The .NET Framework TFMs pull in
+`ReactiveUI.Primitives.Core`. `.Reactive` packages reference `System.Reactive`. The .NET Framework TFMs pull in
 support packages such as `System.ValueTuple`, `Microsoft.Bcl.TimeProvider`, `System.Threading.Channels`,
 `System.Runtime.CompilerServices.Unsafe`, `System.ComponentModel.Annotations`, `System.Buffers`, `System.Memory` and
 `System.Collections.Immutable`.
@@ -3385,16 +3385,28 @@ package, compiled against System.Reactive `Unit` and `IScheduler`.
 
 ## Contribute
 
-ReactiveUI.Primitives is developed under an OSI-approved open source license, making it freely usable and distributable,
-even for commercial use. We love the people who are involved in this project, and we would love to have you on board,
-especially if you are just getting started or have never contributed to open-source before.
+ReactiveUI.Primitives is part of [ReactiveUI](https://github.com/reactiveui) and is released under the [MIT license](https://github.com/reactiveui/Primitives/blob/main/LICENSE). We welcome contributions of every size, from bug reports and documentation to features and tests.
 
-So here is to you, lovely person who wants to join us. This is how you can support us:
+- **Questions:** ask in [GitHub Discussions](https://github.com/reactiveui/Primitives/discussions).
+- **Bugs and feature requests:** open a [GitHub issue](https://github.com/reactiveui/Primitives/issues/new/choose).
+- **Larger changes:** open an issue or discussion first, so we can agree on the approach before you start.
+- **Contributor guide:** read [reactiveui.net/contribute](https://www.reactiveui.net/contribute/) for [building and testing](https://www.reactiveui.net/contribute/building-and-testing/) and [pull requests](https://www.reactiveui.net/contribute/pull-requests/).
 
-- [Answering questions on GitHub Discussions](https://github.com/reactiveui/Primitives/discussions)
-- [Passing on knowledge and teaching the next generation of developers](https://ericsink.com/entries/dont_use_rxui.html)
-- Submitting documentation updates where you see fit or lacking.
-- Making contributions to the code base.
+### Coding standards
+
+Every pull request must meet these standards. The build checks most of them.
+
+- Follow the [ReactiveUI C# style guide](https://www.reactiveui.net/contribute/software-style-guide/code-style/).
+- The repository's `.editorconfig` and the StyleSharp, PerformanceSharp and SecuritySharp analyzers run on every build. Fix each finding in the code. Do not suppress it or relax the `.editorconfig`.
+- Add tests for every bug fix and new feature.
+- Document public APIs with XML documentation comments.
+- Write commit messages in the [Conventional Commits](https://www.reactiveui.net/contribute/software-style-guide/commit-message-convention/) format.
+- Follow the [Code of Conduct](https://github.com/reactiveui/.github/blob/main/CODE_OF_CONDUCT.md).
+
+### Support the project
+
+- Sponsor the maintainers on GitHub Sponsors: [reactivemarbles](https://github.com/sponsors/reactivemarbles), [glennawatson](https://github.com/sponsors/glennawatson) and [chrispulman](https://github.com/sponsors/chrispulman).
+- Ask your employer to support open source, for example with the [balanced employee IP agreement](https://github.com/github/balanced-employee-ip-agreement).
 
 ## Code of Conduct
 
@@ -3409,13 +3421,17 @@ our [Code of Conduct](CODE_OF_CONDUCT.md).
 [Claude for Open Source](https://claude.com/contact-sales/claude-for-oss).
 [OpenAI](https://openai.com/) supports them with [Codex](https://openai.com/codex/) through
 [Codex for Open Source](https://developers.openai.com/community/codex-for-oss).
+[Snyk](https://snyk.io/) gives the maintainers access to security tools through its
+[Secure Developer Program](https://snyk.io/open-source/).
 
 [![JetBrains](https://raw.githubusercontent.com/reactiveui/website/main/docs/images/sponsors/jetbrains.svg)](https://www.jetbrains.com/)
 [![Claude by Anthropic](https://raw.githubusercontent.com/reactiveui/website/main/docs/images/sponsors/claude.svg)](https://claude.com/)
 [![OpenAI](https://raw.githubusercontent.com/reactiveui/website/main/docs/images/sponsors/openai.svg)](https://openai.com/codex/)
+[![Sponsored by Snyk](https://raw.githubusercontent.com/reactiveui/website/e37a112f97ea2e9ea54b21bb7ed9e56df034d618/docs/images/sponsors/snyk.svg)](https://snyk.io/)
 
 See [our sponsors](https://www.reactiveui.net/sponsors/) for more information.
 JetBrains, Claude, Anthropic, OpenAI and Codex names and logos are trademarks of their respective owners.
+Snyk and the Snyk logo are trademarks of Snyk Ltd.
 
 ## License
 

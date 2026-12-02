@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -36,6 +36,28 @@ public sealed class AutoShareSignal<T> : IObservable<T>
 
     /// <summary>Gets the connectable signal being reference-counted.</summary>
     private ConnectableSignal<T> Source { get; }
+
+    /// <summary>Creates a connectable live signal backed by a <see cref="Signal{T}"/> hub.</summary>
+    /// <param name="source">The source sequence to multicast.</param>
+    /// <returns>A connectable live signal.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+    public static ConnectableSignal<T> CreateConnectable(IObservable<T> source)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(source);
+
+        return new(source, new Signal<T>());
+    }
+
+    /// <summary>Creates a reference-counted live sequence over <paramref name="source"/>.</summary>
+    /// <param name="source">The source sequence to share.</param>
+    /// <returns>A reference-counted live sequence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+    public static AutoShareSignal<T> CreateShareLatest(IObservable<T> source)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(source);
+
+        return new(new(source, new Signal<T>()));
+    }
 
     /// <summary>Subscribes an observer and manages the shared connection lifetime.</summary>
     /// <param name="observer">Observer to subscribe.</param>

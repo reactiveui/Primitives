@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Extensions.Internal;
@@ -41,6 +41,38 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
 
     /// <summary>Whether the sink has been disposed.</summary>
     private bool _disposed;
+
+    /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="onNext">The asynchronous element handler.</param>
+    public SubscribeAsyncObservable(IObservable<T> source, Func<T, ValueTask> onNext)
+        : this(source, onNext, null, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="onNext">The asynchronous element handler.</param>
+    /// <param name="onError">The error handler.</param>
+    public SubscribeAsyncObservable(
+        IObservable<T> source,
+        Func<T, ValueTask> onNext,
+        Action<Exception> onError)
+        : this(source, onNext, onError, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="onNext">The asynchronous element handler.</param>
+    /// <param name="onCompleted">The completion handler.</param>
+    public SubscribeAsyncObservable(
+        IObservable<T> source,
+        Func<T, ValueTask> onNext,
+        Action onCompleted)
+        : this(source, onNext, null, onCompleted)
+    {
+    }
 
     /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
     /// <param name="source">The source observable.</param>

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <RootNamespace>ReactiveUI.Primitives.OccasionallyConnected.Hosting</RootNamespace>
     <PackageDescription>Microsoft.Extensions.Hosting lifecycle and health check integration for ReactiveUI occasionally connected contexts.</PackageDescription>
   </PropertyGroup>

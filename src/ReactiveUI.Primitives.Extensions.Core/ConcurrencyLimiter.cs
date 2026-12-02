@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
@@ -44,6 +44,16 @@ public sealed class ConcurrencyLimiter<T>(IEnumerable<Task<T>> taskFunctions, in
     {
         get => Volatile.Read(ref _disposed) != 0;
         set => Interlocked.Exchange(ref _disposed, value ? 1 : 0);
+    }
+
+    /// <summary>Creates a <see cref="ConcurrencyLimiter{T}"/> over <paramref name="taskFunctions"/>, validating <paramref name="taskFunctions"/> eagerly.</summary>
+    /// <param name="taskFunctions">The task functions to drain.</param>
+    /// <param name="maxConcurrency">The maximum concurrency.</param>
+    /// <returns>A concurrency-limited observable sequence.</returns>
+    public static ConcurrencyLimiter<T> Create(IEnumerable<Task<T>> taskFunctions, int maxConcurrency)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(taskFunctions);
+        return new(taskFunctions, maxConcurrency);
     }
 
     /// <inheritdoc/>

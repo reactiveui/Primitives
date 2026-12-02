@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Async.Disposables;
@@ -32,6 +32,14 @@ public sealed class SyncLatestEnumerableSignal<TSource, TResult> : IObservableAs
 
     /// <summary>Gets the result selector.</summary>
     private Func<IReadOnlyList<TSource>, TResult> ResultSelector { get; }
+
+    /// <summary>Creates a <see cref="SyncLatestEnumerableSignal{TSource, TResult}"/> that emits snapshots directly.</summary>
+    /// <param name="sources">The source sequences to combine.</param>
+    /// <returns>A configured snapshot signal.</returns>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public static SyncLatestEnumerableSignal<TSource, IReadOnlyList<TSource>> CreateSnapshot(
+        IEnumerable<IObservableAsync<TSource>> sources) =>
+        new(sources, static values => values);
 
     /// <inheritdoc/>
     async ValueTask<IAsyncDisposable> IObservableAsync<TResult>.SubscribeAsync(

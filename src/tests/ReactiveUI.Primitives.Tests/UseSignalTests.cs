@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -142,6 +142,23 @@ public class UseSignalTests
 
         await Assert.That(observer.Values.SequenceEqual([FirstValue])).IsTrue();
         await Assert.That(observer.Completed).IsEqualTo(1);
+    }
+
+    /// <summary>When both the observable factory and resource disposal throw non-fatal exceptions, an <see cref="AggregateException"/> is forwarded.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task Subscribe_FactoryAndResourceDisposeBothThrow_ForwardsAggregateException()
+    {
+        InvalidOperationException factoryError = new("factory");
+        InvalidOperationException disposeError = new("dispose");
+        Recorder<int> observer = new();
+
+        using var sub = Signal.Use<IDisposable, int>(
+            () => new ActionDisposable(() => throw disposeError),
+            _ => throw factoryError).Subscribe(observer);
+
+        var aggregate = await Assert.That(observer.Errors.Single()).IsTypeOf<AggregateException>();
+        await Assert.That(aggregate!.InnerExceptions.SequenceEqual([factoryError, disposeError])).IsTrue();
     }
 
     /// <summary>Observable that hands back the observer it was subscribed with and counts its own disposals.</summary>

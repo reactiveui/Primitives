@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -11,7 +11,8 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Benchmarks;
 
 /// <summary>Measures per-operation allocation with a shared observer for the <c>--alloc</c> command.</summary>
-internal static class AllocationProbe
+/// <param name="report">The writer that receives the allocation table.</param>
+internal sealed class AllocationProbe(TextWriter report)
 {
     /// <summary>Shared single-character payload reused by reference/type-coercion probes.</summary>
     private const string ProbeShared = "x";
@@ -70,8 +71,19 @@ internal static class AllocationProbe
     /// <summary>Right-padding width applied to the bytes-per-op column.</summary>
     private const int ValueColumnWidth = 6;
 
+    /// <summary>Subscribes, emits a single value, then tears the subscription and subject down.</summary>
+    /// <param name="subject">The signal under test.</param>
+    /// <param name="observer">The reused observer to subscribe.</param>
+    internal static void EmitOnce(ISignal<int> subject, IObserver<int> observer)
+    {
+        var subscription = subject.Subscribe(observer);
+        subject.OnNext(1);
+        subscription.Dispose();
+        subject.Dispose();
+    }
+
     /// <summary>Runs the probe and prints a per-operator allocation table.</summary>
-    internal static void Run()
+    internal void Run()
     {
         // Shared, reused observer: allocated once here, never inside a measured op, so its bytes
         // are excluded from every measurement.
@@ -85,8 +97,8 @@ internal static class AllocationProbe
         var failSource = Signal.Fail<int>(error, Sequencer.Immediate);
         var handles = new IDisposable[FanOut];
 
-        Console.WriteLine("Operator allocation - bytes/op, observer excluded (GC.GetAllocatedBytesForCurrentThread)");
-        Console.WriteLine(new string('-', SeparatorWidth));
+        report.WriteLine("Operator allocation - bytes/op, observer excluded (GC.GetAllocatedBytesForCurrentThread)");
+        report.WriteLine(new string('-', SeparatorWidth));
 
         Section("Factories / sources");
         ProbeFactories(observer);
@@ -96,6 +108,9 @@ internal static class AllocationProbe
 
         Section("Projection / combination");
         ProbeProjection(observer);
+
+        Section("Operator chain fusions");
+        ProbeFusions(observer);
 
         Section("Pass-through / terminal (Tranche B-D)");
         ProbePassThroughTerminal(observer, sparkObserver, intervalObserver, listObserver, arrayObserver);
@@ -117,7 +132,7 @@ internal static class AllocationProbe
 
     /// <summary>Probes factory and source allocation.</summary>
     /// <param name="observer">The reused observer.</param>
-    private static void ProbeFactories(IntSignalWitness observer)
+    private void ProbeFactories(IntSignalWitness observer)
     {
         Row("RangeSubscribe (baseline)", () => Signal.Sequence(0, Count).Subscribe(observer).Dispose());
         Row("Return", () => Signal.Emit(ReturnValue).Subscribe(observer).Dispose());
@@ -126,7 +141,7 @@ internal static class AllocationProbe
 
     /// <summary>Probes stateful single-source operator allocation.</summary>
     /// <param name="observer">The reused observer.</param>
-    private static void ProbeStatefulOperators(IntSignalWitness observer)
+    private void ProbeStatefulOperators(IntSignalWitness observer)
     {
         Row("Skip", () => Signal.Sequence(0, Count).Skip(Window).Subscribe(observer).Dispose());
         Row("Distinct", () => Signal.Sequence(0, Count).Distinct().Subscribe(observer).Dispose());
@@ -146,7 +161,7 @@ internal static class AllocationProbe
 
     /// <summary>Probes projection and combination operator allocation.</summary>
     /// <param name="observer">The reused observer.</param>
-    private static void ProbeProjection(IntSignalWitness observer)
+    private void ProbeProjection(IntSignalWitness observer)
     {
         Row("Map", () => Signal.Sequence(0, Count).Map(static x => x + 1).Subscribe(observer).Dispose());
         Row("Keep", () => Signal.Sequence(0, Count).Keep(static x => (x & 1) == 0).Subscribe(observer).Dispose());
@@ -176,13 +191,44 @@ internal static class AllocationProbe
                 .FlatMap(static x => Signal.Sequence(x * FlatMapMultiplier, InnerCount)).Subscribe(observer).Dispose());
     }
 
+    /// <summary>Probes fused multi-operator chains and reductions.</summary>
+    /// <param name="observer">The reused integer observer.</param>
+    private void ProbeFusions(IntSignalWitness observer)
+    {
+        CountingSignalWitness<bool> boolObserver = new();
+        Row(
+            "Map+Map",
+            () => Signal.Sequence(0, Count).Map(static x => x + 1).Map(static x => x * KeyDivisor).Subscribe(observer)
+                .Dispose());
+        Row(
+            "Keep+Keep",
+            () => Signal.Sequence(0, Count).Keep(static x => (x & 1) == 0).Keep(static x => x > Window)
+                .Subscribe(observer).Dispose());
+        Row(
+            "Keep+Map",
+            () => Signal.Sequence(0, Count).Keep(static x => (x & 1) == 0).Map(static x => x + 1).Subscribe(observer)
+                .Dispose());
+        Row(
+            "Skip+Skip (Range)",
+            () => Signal.Sequence(0, Count).Skip(RetryCount).Skip(RetryCount).Subscribe(observer).Dispose());
+        Row(
+            "Take+Take (Range)",
+            () => Signal.Sequence(0, Count).Take(TakeWhileBound).Take(Window).Subscribe(observer).Dispose());
+        Row(
+            "Keep+Count",
+            () => Signal.Sequence(0, Count).Where(static x => (x & 1) == 0).Count().Subscribe(observer).Dispose());
+        Row(
+            "Keep+Any",
+            () => Signal.Sequence(0, Count).Where(static x => x == Window).Any().Subscribe(boolObserver).Dispose());
+    }
+
     /// <summary>Probes pass-through and terminal operator allocation.</summary>
     /// <param name="observer">The reused integer observer.</param>
     /// <param name="sparkObserver">The reused spark observer.</param>
     /// <param name="intervalObserver">The reused time-interval observer.</param>
     /// <param name="listObserver">The reused list observer.</param>
     /// <param name="arrayObserver">The reused array observer.</param>
-    private static void ProbePassThroughTerminal(
+    private void ProbePassThroughTerminal(
         IntSignalWitness observer,
         CountingSignalWitness<Spark<int>> sparkObserver,
         CountingSignalWitness<TimeInterval<int>> intervalObserver,
@@ -211,7 +257,7 @@ internal static class AllocationProbe
     /// <param name="listObserver">The reused list observer.</param>
     /// <param name="stringObserver">The reused string observer.</param>
     /// <param name="failSource">The shared failing source.</param>
-    private static void ProbeOperatorsAndFactories(
+    private void ProbeOperatorsAndFactories(
         IntSignalWitness observer,
         CountingSignalWitness<IList<int>> listObserver,
         CountingSignalWitness<string> stringObserver,
@@ -271,7 +317,7 @@ internal static class AllocationProbe
 
     /// <summary>Probes subject construction, subscription, and single-emit allocation.</summary>
     /// <param name="observer">The reused observer.</param>
-    private static void ProbeSubjects(IntSignalWitness observer)
+    private void ProbeSubjects(IntSignalWitness observer)
     {
         Row("Signal", () => EmitOnce(new Signal<int>(), observer));
         Row("StateSignal", () => EmitOnce(new StateSignal<int>(0), observer));
@@ -280,7 +326,7 @@ internal static class AllocationProbe
 
     /// <summary>Probes connectable operator allocation.</summary>
     /// <param name="observer">The reused observer.</param>
-    private static void ProbeConnectable(IntSignalWitness observer)
+    private void ProbeConnectable(IntSignalWitness observer)
     {
         Row("Publish", () =>
         {
@@ -297,7 +343,7 @@ internal static class AllocationProbe
     /// <param name="observer">The reused observer.</param>
     /// <param name="handles">The reused subscription-handle buffer.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void ProbeChurn(IntSignalWitness observer, IDisposable[] handles) =>
+    private void ProbeChurn(IntSignalWitness observer, IDisposable[] handles) =>
         Row("Signal fan-out churn", () =>
         {
             using Signal<int> subject = new();
@@ -312,29 +358,18 @@ internal static class AllocationProbe
             }
         });
 
-    /// <summary>Subscribes, emits a single value, then tears the subscription and subject down.</summary>
-    /// <param name="subject">The signal under test.</param>
-    /// <param name="observer">The reused observer to subscribe.</param>
-    private static void EmitOnce(ISignal<int> subject, IObserver<int> observer)
-    {
-        var subscription = subject.Subscribe(observer);
-        subject.OnNext(1);
-        subscription.Dispose();
-        subject.Dispose();
-    }
-
     /// <summary>Prints a blank line and a section heading.</summary>
     /// <param name="name">The section heading to print.</param>
-    private static void Section(string name)
+    private void Section(string name)
     {
-        Console.WriteLine();
-        Console.WriteLine(name);
+        report.WriteLine();
+        report.WriteLine(name);
     }
 
     /// <summary>Warms up, measures, and prints the per-operation allocation for a single probe row.</summary>
     /// <param name="label">The operator label to print.</param>
     /// <param name="op">The operation to measure.</param>
-    private static void Row(string label, Action op)
+    private void Row(string label, Action op)
     {
         for (var i = 0; i < Warmup; i++)
         {
@@ -352,6 +387,6 @@ internal static class AllocationProbe
         }
 
         var perOp = (GC.GetAllocatedBytesForCurrentThread() - before) / Iterations;
-        Console.WriteLine($"  {label, NameColumnWidth} {perOp, ValueColumnWidth} B");
+        report.WriteLine($"  {label, NameColumnWidth} {perOp, ValueColumnWidth} B");
     }
 }

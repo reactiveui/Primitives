@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Xml.Linq;
@@ -37,21 +37,20 @@ public sealed class PackagesTests
     public async Task ReleaseFilterRejectsMissingProductionPackages() =>
         await Assert.That(static () => Packages.SelectReleaseProjects([])).Throws<InvalidOperationException>();
 
-    /// <summary>Checks stable packages cannot carry preview binary assets.</summary>
-    /// <param name="asset">The preview binary asset.</param>
+    /// <summary>Checks packages do not carry .NET 8 or .NET 9 assets.</summary>
+    /// <param name="asset">The unsupported binary asset.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    [Arguments("lib/net11.0/Example.dll")]
-    [Arguments("ref/net11.0-android/Example.dll")]
-    public async Task StablePackageRejectsPreviewAssets(string asset) =>
+    [Arguments("lib/net8.0/Example.dll")]
+    [Arguments("ref/net9.0-android/Example.dll")]
+    public async Task PackageRejectsUnsupportedAssets(string asset) =>
         await Assert.That(() => Packages.ValidateReleasePackage(PackageName, StableVersion, [asset], XDocument.Parse("<package/>"), "."))
             .Throws<InvalidOperationException>();
 
-    /// <summary>Checks stable packages cannot carry preview dependency groups or versions.</summary>
+    /// <summary>Checks stable packages cannot carry preview dependencies.</summary>
     /// <param name="xml">The package manifest.</param>
     /// <returns>The assertion task.</returns>
     [Test]
-    [Arguments("<package><dependencies><group targetFramework=\"net11.0\"/></dependencies></package>")]
     [Arguments("<package><dependencies><dependency id=\"Microsoft.Extensions.Options\" version=\"11.0.0-rc.1\"/></dependencies></package>")]
     public async Task StablePackageRejectsPreviewDependencies(string xml) =>
         await Assert.That(() => Packages.ValidateReleasePackage(PackageName, StableVersion, [], XDocument.Parse(xml), "."))
@@ -76,8 +75,8 @@ public sealed class PackagesTests
         await Assert.That(static () => Packages.ValidateReleasePackage(
             PackageName,
             StableVersion,
-            ["lib/net10.0/Example.dll"],
-            XDocument.Parse("<package><dependencies><dependency id=\"Microsoft.Extensions.Options\" version=\"10.0.12\"/></dependencies></package>"),
+            ["lib/net10.0/Example.dll", "lib/net11.0/Example.dll"],
+            XDocument.Parse("<package><dependencies><group targetFramework=\"net11.0\"><dependency id=\"Microsoft.Extensions.Options\" version=\"11.0.0\"/></group></dependencies></package>"),
             "."))
             .ThrowsNothing();
 

@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Disposables;
@@ -115,6 +115,20 @@ public class ObserveOnObservableTests
             ex => caught = ex);
         await Assert.That(caught).IsSameReferenceAs(expected);
         await Assert.That(source.Subscription.IsDisposed).IsTrue();
+    }
+
+    /// <summary>Verifies an unhandled downstream exception during scheduled delivery disposes upstream.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenDownstreamOnNextThrows_ThenDisposesUpstream()
+    {
+        SyncDirectSource<int> source = new();
+        using var sub = source.ObserveOnSafe(Sequencer.CurrentThread).Subscribe(
+            static _ => throw new InvalidOperationException("downstream failure"));
+
+        _ = Assert.Throws<InvalidOperationException>(() => source.Observer.OnNext(1));
+
+        await Assert.That(source.DisposeCount).IsEqualTo(1);
     }
 
     /// <summary>Observable that errors during <c>Subscribe</c> and exposes the handle it returned.</summary>

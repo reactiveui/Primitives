@@ -1,7 +1,8 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Components;
 
 namespace ReactiveUI.Primitives.Blazor.Concurrency;
@@ -16,11 +17,7 @@ public static class BlazorRendererSequencerExtensions
         /// <summary>Adapts a Blazor renderer dispatcher to a sequencer.</summary>
         /// <returns>A sequencer that schedules through <paramref name="dispatcher"/>.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-        public BlazorRendererSequencer ToSequencer()
-        {
-            ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-            return new(dispatcher);
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public BlazorRendererSequencer ToSequencer() => new(dispatcher);
     }
 }

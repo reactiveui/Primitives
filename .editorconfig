@@ -289,6 +289,7 @@ dotnet_diagnostic.CA1819.severity = none # Properties should not return arrays -
 dotnet_diagnostic.CA1820.severity = error # Test for empty strings using string length
 dotnet_diagnostic.CA1821.severity = error # Remove empty finalizers
 dotnet_diagnostic.CA1822.severity = error # Mark members as static
+dotnet_code_quality.CA1822.api_surface = private, internal # Mark members as static applies to private and internal members only; making a public member static breaks callers
 dotnet_diagnostic.CA1823.severity = error # Avoid unused private fields
 dotnet_diagnostic.CA1824.severity = error # Mark assemblies with NeutralResourcesLanguageAttribute
 dotnet_diagnostic.CA1825.severity = error # Avoid zero-length array allocations
@@ -842,7 +843,7 @@ dotnet_diagnostic.IDE3000.severity = none # Disabled per project convention - no
 ###################
 # StyleSharp Analyzers (SST)
 ###################
-file_header_template = Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.\nReactiveUI Association Incorporated licenses this file to you under the MIT license.\nSee the LICENSE file in the project root for full license information.
+file_header_template = Copyright (c) ReactiveUI and Contributors. All rights reserved.\nReactiveUI and Contributors licenses this file to you under the MIT license.\nSee the LICENSE file in the project root for full license information.
 stylesharp.summary_single_line_max_length = 120
 
 stylesharp.SST2313.allowed_enum_storage = int, uint, long, ulong # deliberately widened enums stay legal
@@ -1596,7 +1597,7 @@ dotnet_diagnostic.PSH1110.severity = error # Use the collection's own predicate 
 dotnet_diagnostic.PSH1111.severity = error # Use Contains for membership tests
 dotnet_diagnostic.PSH1112.severity = error # Seed the collection through its constructor
 dotnet_diagnostic.PSH1113.severity = error # Sort naturally instead of ordering by the element itself
-dotnet_diagnostic.PSH1114.severity = error # Freeze static lookup collections that are never mutated
+dotnet_diagnostic.PSH1114.severity = none # Freeze static lookup collections - Frozen collections are not used in these projects; their construction cost is not repaid in libraries or short-lived hosts
 dotnet_diagnostic.PSH1115.severity = error # Insert-if-absent should probe the dictionary once
 dotnet_diagnostic.PSH1116.severity = error # Probe string-keyed collections with a span through GetAlternateLookup
 dotnet_diagnostic.PSH1117.severity = error # Ask the collection whether it is empty
@@ -2558,7 +2559,7 @@ indent_size = 2
 [*.builds]
 indent_size = 2
 
-[*.{xml,resx,ruleset}]
+[*.{xml,stylecop,resx,ruleset}]
 indent_size = 2
 
 [*.{props,targets,config,nuspec}]

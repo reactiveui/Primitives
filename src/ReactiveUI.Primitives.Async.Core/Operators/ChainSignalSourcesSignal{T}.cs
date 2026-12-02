@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Collections.Concurrent;
@@ -50,7 +50,7 @@ public sealed class ChainSignalSourcesSignal<T>(IObservableAsync<IObservableAsyn
         private readonly IObserverAsync<T> _observer;
 
         /// <summary>Async gate that serializes observer callbacks to ensure thread-safe emission.</summary>
-        private readonly AsyncSerialGate _observerOnSomethingGate = new();
+        private readonly ReactiveUI.Primitives.Async.Internal.AsyncFlowGate _observerOnSomethingGate = new();
 
         /// <summary>Indicates whether the outer observable sequence has completed.</summary>
         private bool _outerCompleted;
@@ -198,7 +198,6 @@ public sealed class ChainSignalSourcesSignal<T>(IObservableAsync<IObservableAsyn
             }
 
             _disposeCts.Dispose();
-            _observerOnSomethingGate.Dispose();
         }
 
         /// <summary>A witness for the outer observable sequence that delegates to the parent <see cref="ChainCoordinator"/>.</summary>

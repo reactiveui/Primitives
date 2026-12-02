@@ -10,6 +10,8 @@
         <Project Path="examples/OccasionallyConnected.Collaboration.Server/OccasionallyConnected.Collaboration.Server.csproj" />
         <Project Path="examples/OccasionallyConnected.DurableOutbox/OccasionallyConnected.DurableOutbox.csproj" />
         <Project Path="examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj" />
+        <Project Path="examples/StockLevels/StockLevels.csproj" />
+        <Project Path="examples/StockLevels.Reactive/StockLevels.Reactive.csproj" />
     </Folder>
     <Folder Name="/SolutionConfig/">
         <File Path="../.editorconfig" />
@@ -17,7 +19,6 @@
         <File Path="../.github/workflows/ci-build.yml" />
         <File Path="../.gitignore" />
         <File Path="../AGENTS.md" />
-        <File Path="../CLAUDE.md" />
         <File Path="../LICENSE" />
         <File Path="../README.md" />
         <File Path="../Skill.md" />

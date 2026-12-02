@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
+    <TargetFrameworks>$(NetTargetFrameworks)</TargetFrameworks>
     <PackageDescription>ReactiveUI.Primitives.OccasionallyConnected recompiled against System.Reactive's Unit and IScheduler for System.Reactive consumers.</PackageDescription>
     <PackageTags>system.reactive;rx;reactive;occasionally-connected;offline-first;durable-streams</PackageTags>
   </PropertyGroup>
@@ -22,16 +22,5 @@
     <None Include="README.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net4'))">
-    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" />
-    <PackageReference Include="System.Text.Json" />
-    <PackageReference Include="System.Threading.Channels" />
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" />
-    <PackageReference Include="System.ComponentModel.Annotations" />
-    <PackageReference Include="System.Buffers" />
-    <PackageReference Include="System.Memory" />
-    <PackageReference Include="System.Collections.Immutable" />
-  </ItemGroup>
 
 </Project>

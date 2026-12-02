@@ -22,18 +22,18 @@ This lets empty polls and receive retries wake after the host releases parked HT
 
 ## Run a scenario
 
-Run from the repository root with the .NET 8 SDK or later:
+Run from the repository root with the .NET 11 SDK:
 
 ```powershell
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario crdt-loopback
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario durable-http-lost-ack
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario retry-backoff
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario duplicate-reordered-delivery
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario capability-downgrade
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario backpressure
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario slow-observers
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario corruption-quarantine
-dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net8.0 -- --scenario retention-gap-recovery
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario crdt-loopback
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario durable-http-lost-ack
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario retry-backoff
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario duplicate-reordered-delivery
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario capability-downgrade
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario backpressure
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario slow-observers
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario corruption-quarantine
+dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.csproj --framework net10.0 -- --scenario retention-gap-recovery
 ```
 
 ## Test the lab
@@ -41,7 +41,7 @@ dotnet run --project src/examples/OccasionallyConnected.ResilienceLab/ReactiveUI
 Run from `src`:
 
 ```powershell
-dotnet test tests/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.Tests/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.Tests.csproj -c Release -f net8.0
+dotnet test tests/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.Tests/ReactiveUI.Primitives.OccasionallyConnected.ResilienceLab.Tests.csproj -c Release -f net10.0
 ```
 
-The project targets `net8.0`, `net9.0`, and `net10.0`, and also `net11.0` when using the .NET 11 SDK. Replace `net8.0` in the commands with another installed target framework to use it.
+The project targets `net10.0` and `net11.0`.

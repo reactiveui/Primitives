@@ -8,12 +8,12 @@ These examples accompany the first v1 release of OccasionallyConnected. The feat
 
 ## Run the server
 
-Run these commands from `src` with the .NET 8 SDK or later:
+Run these commands from `src` with the .NET 11 SDK:
 
 ```powershell
 $env:OC_DEMO_CREDENTIALS = "token-a:tenant-a:client-a;token-b:tenant-a:client-b"
 $env:OC_SERVER_DATABASE = "$PWD\.local\oc-server\journal.db"
-dotnet run --project examples/OccasionallyConnected.Collaboration.Server/OccasionallyConnected.Collaboration.Server.csproj --framework net8.0
+dotnet run --project examples/OccasionallyConnected.Collaboration.Server/OccasionallyConnected.Collaboration.Server.csproj --framework net10.0
 ```
 
 The server listens at `http://127.0.0.1:5088`. The parent directory for the database is created as needed. The database is persistent and the application does not delete it. The host also accepts `--url`, `--database`, `--credentials`, and `--path-base`; each switch takes a value. The URL must remain a loopback HTTP address for this development host.
@@ -37,5 +37,5 @@ The host sets finite request, payload, receive, concurrency, journal, and retent
 Run from `src`:
 
 ```powershell
-dotnet test tests/ReactiveUI.Primitives.OccasionallyConnected.Collaboration.Server.Tests/ReactiveUI.Primitives.OccasionallyConnected.Collaboration.Server.Tests.csproj -c Release -f net8.0
+dotnet test tests/ReactiveUI.Primitives.OccasionallyConnected.Collaboration.Server.Tests/ReactiveUI.Primitives.OccasionallyConnected.Collaboration.Server.Tests.csproj -c Release -f net10.0
 ```

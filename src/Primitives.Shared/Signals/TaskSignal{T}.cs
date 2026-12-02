@@ -1,15 +1,17 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
 
 #if REACTIVE_SHIM
 using ReactiveUI.Primitives.Reactive.Advanced;
+using ReactiveUI.Primitives.Reactive.Internal;
 
 namespace ReactiveUI.Primitives.Reactive.Signals;
 #else
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Signals;
 #endif
@@ -95,15 +97,7 @@ internal sealed class TaskSignal<T> : ITaskSignal<T>
             return;
         }
 
-        try
-        {
-            CancellationTokenSource.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // Cancellation remains harmless after task completion.
-        }
-
+        _ = CancellationRaceHelper.TryCancel(CancellationTokenSource);
         _cleanUp.Dispose();
         CancellationTokenSource.Dispose();
     }

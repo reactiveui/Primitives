@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
@@ -89,6 +89,10 @@ public sealed class SerializedWitness<T> : IObserver<T>
     /// <param name="values">The values, delivered first to last.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void DeliverClaimed(T[] values) => _delivery.DeliverClaimed(_observer, values, new PendingDrain(this));
+
+    /// <summary>Stops delivery and drops any queued notifications.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Stop() => _delivery.Stop();
 
     /// <summary>Drains this witness's queued notifications for the delivery gate.</summary>
     /// <param name="Owner">The witness.</param>

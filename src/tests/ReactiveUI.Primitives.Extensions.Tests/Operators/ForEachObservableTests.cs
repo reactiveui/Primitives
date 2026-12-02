@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Subjects;
@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Extensions.Operators;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Tests for <see cref = "ForEachObservable{T}"/> - null batches, scheduled delivery, and error forwarding.</summary>
-public class ForEachObservableTests
+public partial class ForEachObservableTests
 {
     /// <summary>Sentinel batch element.</summary>
     private const int ValueOne = 1;

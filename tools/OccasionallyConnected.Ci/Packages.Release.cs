@@ -56,13 +56,17 @@ public static partial class Packages
     {
         var stable = !version.Contains('-', StringComparison.Ordinal);
         var dependencies = nuspec.Descendants().Where(element => element.Name.LocalName == "dependency").ToArray();
-        if (stable && (entries.Any(entry => entry.StartsWith("lib/net11.0", StringComparison.Ordinal)
-                || entry.StartsWith("ref/net11.0", StringComparison.Ordinal))
-            || nuspec.Descendants().Any(element => element.Name.LocalName == "group"
-                && (element.Attribute("targetFramework")?.Value.StartsWith("net11.0", StringComparison.OrdinalIgnoreCase) ?? false))
-            || dependencies.Any(element => element.Attribute("version")?.Value.Contains('-', StringComparison.Ordinal) ?? false)))
+        if (entries.Any(static entry => entry.StartsWith("lib/net8.0", StringComparison.Ordinal)
+            || entry.StartsWith("lib/net9.0", StringComparison.Ordinal)
+            || entry.StartsWith("ref/net8.0", StringComparison.Ordinal)
+            || entry.StartsWith("ref/net9.0", StringComparison.Ordinal)))
         {
-            throw new InvalidOperationException($"Stable package {name} contains preview assets or dependencies.");
+            throw new InvalidOperationException($"Package {name} contains .NET 8 or .NET 9 assets.");
+        }
+
+        if (stable && dependencies.Any(static element => element.Attribute("version")?.Value.Contains('-', StringComparison.Ordinal) ?? false))
+        {
+            throw new InvalidOperationException($"Stable package {name} contains preview dependencies.");
         }
 
         foreach (var dependency in dependencies)

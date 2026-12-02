@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -31,6 +31,12 @@ public static partial class Sequencer
     /// <returns>The specified TimeSpan value if it is zero or positive; otherwise, <see cref="TimeSpan.Zero"/>.</returns>
     public static TimeSpan Normalize(TimeSpan timeSpan) => timeSpan.Ticks < 0 ? TimeSpan.Zero : timeSpan;
 
+    /// <summary>Determines whether <paramref name="sequencer"/> executes work immediately on the calling thread.</summary>
+    /// <param name="sequencer">The sequencer to test; may be <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="sequencer"/> is an <see cref="ImmediateSequencer"/>; otherwise, <see langword="false"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsImmediate(ISequencer? sequencer) => sequencer is ImmediateSequencer;
+
     /// <summary>Adds a relative duration to an absolute monotonic timestamp.</summary>
     /// <param name="timestamp">Absolute monotonic timestamp.</param>
     /// <param name="dueTime">Relative duration.</param>
@@ -43,7 +49,8 @@ public static partial class Sequencer
             return timestamp;
         }
 
-        return long.MaxValue - timestamp < delta ? long.MaxValue : timestamp + delta;
+        // Compare against long.MaxValue - delta: long.MaxValue - timestamp overflows for negative timestamps.
+        return timestamp > long.MaxValue - delta ? long.MaxValue : timestamp + delta;
     }
 
     /// <summary>Calculates the remaining wall time until a monotonic timestamp.</summary>
@@ -58,10 +65,14 @@ public static partial class Sequencer
     /// <returns>The nonnegative remaining delay.</returns>
     internal static TimeSpan TimeUntil(long dueTimestamp, long timestamp)
     {
-        var delta = dueTimestamp - timestamp;
-        return delta <= 0
-            ? TimeSpan.Zero
-            : TimeSpan.FromSeconds(delta / (double)System.Diagnostics.Stopwatch.Frequency);
+        if (dueTimestamp <= timestamp)
+        {
+            return TimeSpan.Zero;
+        }
+
+        // Timestamps on opposite sides of zero can differ by more than long.MaxValue, so the subtraction wraps negative; saturate instead of reporting no delay.
+        var delta = unchecked(dueTimestamp - timestamp);
+        return ToTimeSpanDelta(delta < 0 ? long.MaxValue : delta);
     }
 
     /// <summary>Converts a monotonic timestamp delta to a relative duration.</summary>

@@ -1,6 +1,8 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
 
 namespace ReactiveUI.Primitives.Async;
 
@@ -17,11 +19,8 @@ public static partial class SignalAsyncExtensions
         /// <param name="selector">The projection producing an inner sequence for each value.</param>
         /// <returns>An observable sequence of merged inner values.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="selector"/> is <see langword="null"/>.</exception>
-        public IObservableAsync<TResult> Bind<TResult>(Func<T, IObservableAsync<TResult>> selector)
-        {
-            ArgumentExceptionHelper.ThrowIfNull(selector);
-
-            return new FlatMapSignal<T, TResult>(source, selector);
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservableAsync<TResult> Bind<TResult>(Func<T, IObservableAsync<TResult>> selector) =>
+            new FlatMapSignal<T, TResult>(source, selector);
     }
 }

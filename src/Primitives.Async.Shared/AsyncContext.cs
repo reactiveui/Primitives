@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
@@ -85,6 +85,33 @@ public sealed record AsyncContext
     {
         var currentSc = SynchronizationContext.Current;
         return currentSc is not null ? From(currentSc) : From(TaskScheduler.Current);
+    }
+
+    /// <summary>Determines whether <paramref name="context"/> represents the current asynchronous context.</summary>
+    /// <param name="context">The <see cref="AsyncContext"/> instance to compare with the current context.</param>
+    /// <returns>
+    /// <see langword="true"/> if <paramref name="context"/> matches the current
+    /// <see cref="SynchronizationContext"/>, sequencer, or <see cref="TaskScheduler"/>; otherwise, <see langword="false"/>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    public static bool IsSameAsCurrent(AsyncContext context)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(context);
+
+        if (context.SynchronizationContext is not null)
+        {
+            return context.SynchronizationContext == SynchronizationContext.Current;
+        }
+
+        if (context.Sequencer is not null)
+        {
+            return TaskScheduler.Current is SequencerTaskScheduler adapter
+                   && ReferenceEquals(adapter.Sequencer, context.Sequencer);
+        }
+
+        return context.TaskScheduler is not null
+            ? context.TaskScheduler == TaskScheduler.Current
+            : TaskScheduler.Current == TaskScheduler.Default;
     }
 
     /// <summary>Creates an awaitable that switches execution to the associated asynchronous context.</summary>

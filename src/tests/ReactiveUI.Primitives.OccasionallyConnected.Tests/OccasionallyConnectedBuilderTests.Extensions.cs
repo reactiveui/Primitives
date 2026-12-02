@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 namespace ReactiveUI.Primitives.OccasionallyConnected.Tests;
@@ -16,7 +16,7 @@ public sealed partial class OccasionallyConnectedBuilderTests
     public async Task ContextPairedHelpersAdvanceAfterEngineAcknowledgement()
     {
         var clock = new RecoveredUploadTimeProvider(RecoveredUploadTimestamp);
-        await using var store = new RecordingStoreAdapter();
+        await using var store = new RecordingStoreAdapter(clock);
         await using var transport = new RecoveredUploadTransportAdapter();
         await using var context = CreateReadyBuilder(store, transport).UseTimeProvider(clock).Build();
         var stream = context.GetOrCreateStream(CreateDefinition());

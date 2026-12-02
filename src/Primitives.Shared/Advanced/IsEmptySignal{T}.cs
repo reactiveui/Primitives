@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 #if REACTIVE_SHIM
@@ -48,20 +48,11 @@ public sealed class IsEmptySignal<T> : IRequireCurrentThread<bool>
             return EmptyDisposable.Instance;
         }
 
-        if (!IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired)
-        {
-            return SubscribeCore(observer);
-        }
-
-        SingleDisposable subscription = new();
-        _ = Sequencer.CurrentThread.Schedule(
-            (Self: this, subscription, observer),
-            static (_, s) =>
-            {
-                s.subscription.Create(s.Self.SubscribeCore(s.observer));
-                return EmptyDisposable.Instance;
-            });
-        return subscription;
+        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
+            ? SubscribeCore(observer)
+            : CurrentThreadSequencer.RunTrampoline(
+                (Self: this, observer),
+                static s => s.Self.SubscribeCore(s.observer));
     }
 
     /// <summary>Subscribes the emptiness sink to the source.</summary>

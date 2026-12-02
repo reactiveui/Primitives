@@ -1,12 +1,15 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
-
 #if REACTIVE_SHIM
+using ReactiveUI.Primitives.Reactive.Internal;
+
 namespace ReactiveUI.Primitives.Reactive.Signals;
 #else
+using ReactiveUI.Primitives.Internal;
+
 namespace ReactiveUI.Primitives.Signals;
 #endif
 
@@ -86,7 +89,7 @@ public static partial class Signal
                 return;
             }
 
-            Cancel(source);
+            _ = CancellationRaceHelper.TryCancel(source);
         });
 
     /// <summary>Delivers task completion only if the subscription has not claimed disposal.</summary>
@@ -120,7 +123,7 @@ public static partial class Signal
                 observer.OnError(new OperationCanceledException());
             }
         }
-        catch (Exception error)
+        catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
         {
             if (gate.TryStop())
             {
@@ -166,7 +169,7 @@ public static partial class Signal
         {
             task = execution(source) ?? throw new InvalidOperationException("The task factory returned null.");
         }
-        catch (Exception error)
+        catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
         {
             observer.OnError(error);
             return EmptyDisposable.Instance;
@@ -178,7 +181,7 @@ public static partial class Signal
         }
 
         TaskStopGate gate = new();
-        _ = ObserveTask(task.WhenCancelled(token), observer, gate, token);
+        _ = ObserveTask(TaskFaultObservation.WhenCancelledAsync(task, token), observer, gate, token);
 
         return CancelOnDispose(gate, source);
     }
@@ -218,20 +221,6 @@ public static partial class Signal
 
         observer.OnError(task.Exception!.InnerException!);
         return true;
-    }
-
-    /// <summary>Cancels the source, tolerating a source another completion path disposed.</summary>
-    /// <param name="source">The cancellation source to cancel.</param>
-    private static void Cancel(CancellationTokenSource source)
-    {
-        try
-        {
-            source.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // Cancellation remains harmless after task completion.
-        }
     }
 
     /// <summary>Claims completion before notifying the observer, excluding disposed subscriptions.</summary>
@@ -307,7 +296,7 @@ public static partial class Signal
             {
                 task = _execution(SourceCore) ?? throw new InvalidOperationException("The task factory returned null.");
             }
-            catch (Exception error)
+            catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
             {
                 observer.OnError(error);
                 return EmptyDisposable.Instance;
@@ -319,7 +308,7 @@ public static partial class Signal
             }
 
             TaskStopGate gate = new();
-            _ = ObserveTask(task.WhenCancelled(token), observer, gate, token);
+            _ = ObserveTask(TaskFaultObservation.WhenCancelledAsync(task, token), observer, gate, token);
 
             return CancelOnDispose(gate, SourceCore);
         }
@@ -332,7 +321,7 @@ public static partial class Signal
                 return;
             }
 
-            Cancel(SourceCore);
+            _ = CancellationRaceHelper.TryCancel(SourceCore);
             SourceCore.Dispose();
         }
 

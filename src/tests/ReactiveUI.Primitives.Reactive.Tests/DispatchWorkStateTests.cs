@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive.Concurrency;
@@ -10,7 +10,7 @@ using ReactiveUI.Primitives.Reactive.Concurrency;
 namespace ReactiveUI.Primitives.Reactive.Tests;
 
 /// <summary>Tests the run/cancel handshake in <see cref="DispatchWorkState{TState}"/>, which tears down work a cancelled action returned.</summary>
-public sealed class DispatchWorkStateTests
+public sealed partial class DispatchWorkStateTests
 {
     /// <summary>Verifies a cancel that races the running action disposes the work the action returned.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

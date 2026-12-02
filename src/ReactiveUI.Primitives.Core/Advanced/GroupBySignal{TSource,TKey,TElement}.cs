@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Signals;
@@ -28,6 +28,50 @@ public sealed class GroupBySignal<TSource, TKey, TElement> : IObservable<Grouped
 
     /// <summary>The initial capacity of the group table.</summary>
     private readonly int _capacity;
+
+    /// <summary>Initializes a new instance of the <see cref="GroupBySignal{TSource, TKey, TElement}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="keySelector">The selector that extracts the key of a value.</param>
+    /// <param name="elementSelector">The selector that extracts the value stored in a group.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="keySelector"/> or <paramref name="elementSelector"/> is <see langword="null"/>.</exception>
+    public GroupBySignal(
+        IObservable<TSource> source,
+        Func<TSource, TKey> keySelector,
+        Func<TSource, TElement> elementSelector)
+        : this(source, keySelector, elementSelector, null, 0)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="GroupBySignal{TSource, TKey, TElement}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="keySelector">The selector that extracts the key of a value.</param>
+    /// <param name="elementSelector">The selector that extracts the value stored in a group.</param>
+    /// <param name="comparer">The key comparer, or <see langword="null"/> for the default comparer.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="keySelector"/> or <paramref name="elementSelector"/> is <see langword="null"/>.</exception>
+    public GroupBySignal(
+        IObservable<TSource> source,
+        Func<TSource, TKey> keySelector,
+        Func<TSource, TElement> elementSelector,
+        IEqualityComparer<TKey>? comparer)
+        : this(source, keySelector, elementSelector, comparer, 0)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="GroupBySignal{TSource, TKey, TElement}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="keySelector">The selector that extracts the key of a value.</param>
+    /// <param name="elementSelector">The selector that extracts the value stored in a group.</param>
+    /// <param name="capacity">The initial capacity of the group table; zero uses the default.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="keySelector"/> or <paramref name="elementSelector"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is negative.</exception>
+    public GroupBySignal(
+        IObservable<TSource> source,
+        Func<TSource, TKey> keySelector,
+        Func<TSource, TElement> elementSelector,
+        int capacity)
+        : this(source, keySelector, elementSelector, null, capacity)
+    {
+    }
 
     /// <summary>Initializes a new instance of the <see cref="GroupBySignal{TSource, TKey, TElement}"/> class.</summary>
     /// <param name="source">The source observable.</param>

@@ -12,6 +12,12 @@ on:
           - minor
           - major
 
+      version:
+        description: 'Optional exact version to release, for example 10.4.0. When set it is used instead of the release level.'
+        required: false
+        type: string
+        default: ''
+
       sourceRef:
         description: 'Optional git ref (tag/branch/SHA) to release from. Leave blank to release from this branch (normally main).'
         required: false
@@ -19,8 +25,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
   packages: read
 
 jobs:
@@ -41,18 +46,21 @@ jobs:
 
   release:
     needs: [check-occasionally-connected-packages, check-occasionally-connected-aot, scan-occasionally-connected]
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-release.yml@main
+    permissions:
+      contents: write
+      id-token: write
+      packages: read
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-release.yml@05c70122d58534b5af6dc469862d62eb3cc18234 # main
     with:
       dotnetVersions: |
-        8.0.x
-        9.0.x
         10.0.x
         11.0.x
       solutionFile: ReactiveUI.Primitives.slnf
       msbuildSolutionFile: ReactiveUI.Primitives.Uno.slnf
       installWorkloads: true
       minverMinimumMajorMinor: '0.1'
-      bump: ${{ inputs.bump }}
+      bump: ${{ inputs.version == '' && inputs.bump || '' }}
+      versionOverride: ${{ inputs.version }}
       sourceRef: ${{ inputs.sourceRef }}
     secrets:
       CERTUM_USER_ID: ${{ secrets.CERTUM_USER_ID }}
@@ -118,7 +126,7 @@ jobs:
             --feed signed-complete --version "$MOBILE_VERSION" --commit "$RELEASE_SHA"
 
       - name: Sign the complete release package set
-        uses: reactiveui/actions-common/.github/actions/certum-sign@main
+        uses: reactiveui/actions-common/.github/actions/certum-sign@05c70122d58534b5af6dc469862d62eb3cc18234 # main
         with:
           packages-glob: 'signed-complete/*.nupkg'
           timestamp-url: 'http://time.certum.pl'
@@ -141,12 +149,14 @@ jobs:
       id-token: write
     steps:
       - name: Download signed complete release packages
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: signed-release-complete
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 11.0.x
 
       - name: NuGet login (OIDC trusted publishing)
         id: nuget-login
@@ -156,14 +166,14 @@ jobs:
 
       - name: Push to NuGet
         shell: bash
-        run: |
-          for pkg in *.nupkg; do
-            dotnet nuget push "$pkg" --source https://api.nuget.org/v3/index.json --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
-          done
-
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
   create-release:
+    permissions:
+      contents: write
     needs: [release, publish-nuget]
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-create-release.yml@main
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-create-release.yml@05c70122d58534b5af6dc469862d62eb3cc18234 # main
     with:
       version: ${{ needs.release.outputs.semver2 }}
       tag: ${{ needs.release.outputs.tag }}

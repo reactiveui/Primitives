@@ -1,5 +1,5 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive;
@@ -136,4 +136,36 @@ public class SelectAsyncConcurrentObservableTests
         SerializedDeliveryAssertions.ObserverMarshallingCompletionDoesNotDeadlock<int>(
             static (source, observer) => source.SelectAsyncConcurrent(Task.FromResult, MaxConcurrencyTwo).Subscribe(observer),
             static observer => observer.OnNext(1));
+
+    /// <summary>Verifies a faulted async selector disposes the upstream subscription.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSelectorFaults_ThenDisposesUpstreamSubscription()
+    {
+        SyncDirectSource<int> source = new();
+        TaskCompletionSource<Exception> faulted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        InvalidOperationException expected = new(SelectorErrorMessage);
+        using var sub = source.SelectAsyncConcurrent(_ => Task.FromException<int>(expected), MaxConcurrencyTwo)
+            .Subscribe(static _ => { }, ex => faulted.TrySetResult(ex));
+
+        source.Observer.OnNext(1);
+
+        var caught = await faulted.Task;
+        await Assert.That(caught).IsSameReferenceAs(expected);
+        await Assert.That(source.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies a throwing downstream completion handler disposes the sink and rethrows.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenDownstreamOnCompletedThrows_ThenDisposesAndRethrows()
+    {
+        SyncDirectSource<int> source = new();
+        InvalidOperationException expected = new("complete");
+        using var sub = source.SelectAsyncConcurrent(Task.FromResult, MaxConcurrencyTwo).Subscribe(
+            ReactiveUI.Primitives.Advanced.Witness.Create<int>(static _ => { }, static _ => { }, () => throw expected));
+
+        _ = Assert.Throws<InvalidOperationException>(() => source.Observer.OnCompleted());
+        await Assert.That(source.DisposeCount).IsEqualTo(1);
+    }
 }

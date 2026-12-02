@@ -27,13 +27,10 @@ Native builds add `MauiMobileServices`, which uses `SecureStorage.Default`,
 `FileSystem.Current` and `Connectivity.Current`. Apple heads require their supported build host.
 You do not need to set a build property when consuming a native package.
 For a neutral-only source build, pass `-p:MobilePlatformTargetFrameworks=` to MSBuild.
-Source builds keep the neutral .NET 10 and .NET 11 preview targets.
+Source builds include neutral .NET 10 and .NET 11 targets.
 A package asset is a library built for one target framework.
-Stable package versions omit all .NET 11 preview assets and their dependency groups.
-A .NET 11 app that installs a stable version uses the compatible .NET 10 asset.
-Prerelease versions include .NET 11 preview assets from the source targets you build.
-Override `MobilePlatformTargetFrameworks` to build native preview heads with their matching workloads.
-The native package workflow builds supported .NET 10 heads. The shared CI test matrix still includes .NET 11.
+Stable and prerelease packages include the .NET 10 and .NET 11 assets built from source.
+The native package workflow builds the supported .NET 10 and .NET 11 platform targets with their matching workloads.
 CI builds libraries and runs host-based tests. It does not run a device app or prove device permissions work.
 
 ### Neutral validation without native workloads

@@ -1,6 +1,9 @@
-// Copyright (c) 2019-2026 ReactiveUI Association Incorporated. All rights reserved.
-// ReactiveUI Association Incorporated licenses this file to you under the MIT license.
+// Copyright (c) ReactiveUI and Contributors. All rights reserved.
+// ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
+
+using System.Runtime.CompilerServices;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Async.Signals;
 
@@ -16,38 +19,23 @@ internal sealed class StatelessReplayLatestSignalAsyncStateObserverLease<T>(
     private int _disposed;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ValueTask DisposeAsync() =>
-        Interlocked.Exchange(ref _disposed, 1) != 0
+        Interlocked.Exchange(ref _disposed, 1) != 0 || state.IsDisposed
             ? default
-            : RemoveObserverAndResetAsync();
+            : ConcurrencyRaceHelpers.RunUnderGateIgnoringTeardownAsync(
+                state.Gate,
+                this,
+                static self => self.RemoveAndResetCore(),
+                state.DisposedCancellationToken);
 
     /// <summary>Removes the observer and restores the initial value when the last observer leaves.</summary>
-    /// <returns>A task that represents the asynchronous removal operation.</returns>
-    private async ValueTask RemoveObserverAndResetAsync()
+    private void RemoveAndResetCore()
     {
-        if (state.IsDisposed)
+        state.Observers = state.Observers.Remove(observer);
+        if (state.Observers.IsEmpty)
         {
-            return;
-        }
-
-        try
-        {
-            using (await state.Gate.EnterAsync(state.DisposedCancellationToken).ConfigureAwait(false))
-            {
-                state.Observers = state.Observers.Remove(observer);
-                if (state.Observers.IsEmpty)
-                {
-                    state.Value = state.InitialValue;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Unsubscription is harmless after signal disposal.
-        }
-        catch (ObjectDisposedException)
-        {
-            // Unsubscription is harmless after signal disposal.
+            state.Value = state.InitialValue;
         }
     }
 }
