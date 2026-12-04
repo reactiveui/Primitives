@@ -316,7 +316,7 @@ public sealed class DispatcherQueueSequencerTests
 
             await allRan.Task.WaitAsync(TimerWaitLimit);
 
-            // Every tick handler has returned once a later queue item runs.
+            // Every posted work item has returned once a later queue item runs.
             _ = await RunOnQueue(controller.DispatcherQueue, static () => true);
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -329,6 +329,81 @@ public sealed class DispatcherQueueSequencerTests
             await controller.ShutdownQueueAsync();
         }
     }
+
+    /// <summary>Chains of delayed work keep running while other threads add and remove WinRT event handlers.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DelayedScheduleKeepsRunningWhileOtherThreadsChangeEventHandlers()
+    {
+        const int Chains = 50;
+        const int Rounds = 20;
+        const int ChurnThreads = 4;
+        var controller = DispatcherQueueController.CreateOnDedicatedThread();
+        using CancellationTokenSource churn = new();
+        var churners = new Task[ChurnThreads];
+        for (var i = 0; i < churners.Length; i++)
+        {
+            churners[i] = Task.Run(() => ChurnTimerHandlers(controller.DispatcherQueue, churn.Token), CancellationToken.None);
+        }
+
+        try
+        {
+            DispatcherQueueSequencer sequencer = new(controller.DispatcherQueue);
+            TaskCompletionSource allDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var remaining = Chains;
+            for (var i = 0; i < Chains; i++)
+            {
+                ScheduleChain(sequencer, Rounds, () =>
+                {
+                    if (Interlocked.Decrement(ref remaining) == 0)
+                    {
+                        allDone.SetResult();
+                    }
+                });
+            }
+
+            await allDone.Task.WaitAsync(TimerWaitLimit);
+        }
+        finally
+        {
+            await churn.CancelAsync();
+            await Task.WhenAll(churners);
+            await controller.ShutdownQueueAsync();
+        }
+    }
+
+    /// <summary>Adds and removes a dispatcher queue timer handler in a loop, which takes CsWinRT's shared event lock.</summary>
+    /// <param name="queue">The dispatcher queue that creates the timer.</param>
+    /// <param name="cancellationToken">Stops the loop.</param>
+    private static void ChurnTimerHandlers(DispatcherQueue queue, CancellationToken cancellationToken)
+    {
+        var timer = queue.CreateTimer();
+        Windows.Foundation.TypedEventHandler<DispatcherQueueTimer, object> handler = static (_, _) => { };
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            timer.Tick += handler;
+            timer.Tick -= handler;
+        }
+    }
+
+    /// <summary>Schedules delayed work one millisecond ahead that schedules the next round when it runs.</summary>
+    /// <param name="sequencer">The sequencer to schedule on.</param>
+    /// <param name="rounds">The number of rounds left, including this one.</param>
+    /// <param name="done">Called when the last round runs.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ScheduleChain(DispatcherQueueSequencer sequencer, int rounds, Action done) =>
+        sequencer.Schedule(
+            new RecordingWorkItem(() =>
+            {
+                if (rounds == 1)
+                {
+                    done();
+                    return;
+                }
+
+                ScheduleChain(sequencer, rounds - 1, done);
+            }),
+            sequencer.Timestamp + (System.Diagnostics.Stopwatch.Frequency / MillisecondsPerSecond));
 
     /// <summary>Schedules delayed work items that each hold a payload, and tracks the payloads weakly.</summary>
     /// <param name="sequencer">The sequencer to schedule on.</param>
