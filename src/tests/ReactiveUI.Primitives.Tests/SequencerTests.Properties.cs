@@ -81,6 +81,17 @@ public partial class SequencerTests
                 && MatchesModel(high, frequency, highSpan);
         })).ThrowsNothing();
 
+    /// <summary>A sub-second remainder that overflows a long once scaled to ticks still converts to the rounded-up duration.</summary>
+    /// <param name="delta">The timestamp delta.</param>
+    /// <param name="frequency">The timestamp ticks per second.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    [Arguments(135_302_944_479_086_764L, MaximumFrequency)]
+    [Arguments(MaximumFrequency - 1, MaximumFrequency)]
+    [Arguments(long.MaxValue - 1, long.MaxValue)]
+    public async Task ToTimeSpanDelta_WhenTheScaledRemainderOverflowsALong_ThenMatchesTheRoundedUpModel(long delta, long frequency) =>
+        await Assert.That(MatchesModel(delta, frequency, Sequencer.ToTimeSpanDelta(delta, frequency))).IsTrue();
+
     /// <summary>A duration survives the trip to timestamp ticks and back, only ever rounding up by at most one timestamp unit.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

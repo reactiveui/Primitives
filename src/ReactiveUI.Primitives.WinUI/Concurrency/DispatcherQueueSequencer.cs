@@ -185,38 +185,55 @@ public sealed class DispatcherQueueSequencer : ISequencer, IThreadAffineSequence
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool TryEnqueue(DispatcherQueueHandler handler) => DispatcherQueue.TryEnqueue(Priority, handler);
 
-    /// <summary>Runs delayed work on a dispatcher queue timer so it executes directly on the dispatcher thread.</summary>
+    /// <summary>Runs delayed work on the dispatcher thread once its due time passes.</summary>
     /// <param name="item">Work item to execute at the due time.</param>
     /// <param name="dueTimestamp">Absolute monotonic timestamp at which to execute the item.</param>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private void ScheduleDelayed(IWorkItem item, long dueTimestamp)
-    {
-        var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = DispatchSequencerState.DelayUntil(dueTimestamp);
-        timer.IsRepeating = false;
-        timer.Tick += new DelayedWorkTimer(item).OnTick;
-        timer.Start();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ScheduleDelayed(IWorkItem item, long dueTimestamp) =>
+        new DelayedWorkTimer(this, item).Start(DispatchSequencerState.DelayUntil(dueTimestamp));
 
     /// <summary>Runs one queued batch on the coalescing engine.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void RunDrain() => _state.RunDrain();
 
-    /// <summary>Runs one delayed work item when its dispatcher queue timer fires, then detaches from the timer.</summary>
+    /// <summary>Waits on a thread pool timer, then posts one delayed work item to the dispatcher queue.</summary>
+    /// <param name="owner">The sequencer whose dispatcher queue runs the work item.</param>
     /// <param name="item">The work item to run.</param>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private sealed class DelayedWorkTimer(IWorkItem item)
+    private sealed class DelayedWorkTimer(DispatcherQueueSequencer owner, IWorkItem item) : IDisposable
     {
-        /// <summary>Detaches from the timer and runs the work item.</summary>
-        /// <param name="sender">The timer that fired.</param>
-        /// <param name="args">Unused event data.</param>
-        internal void OnTick(DispatcherQueueTimer sender, object args)
+        /// <summary>The timer that waits for the due time, or <see langword="null"/> before it starts.</summary>
+        private Timer? _timer;
+
+        /// <inheritdoc/>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Dispose() => Volatile.Read(ref _timer)?.Dispose();
+
+        /// <summary>Starts waiting to post the work item.</summary>
+        /// <param name="delay">The time to wait.</param>
+        internal void Start(TimeSpan delay)
         {
-            // The native timer holds this handler and the handler is reachable from the timer, so the GC cannot
-            // collect either while the handler stays attached. Stop alone does not detach it.
-            sender.Tick -= OnTick;
-            sender.Stop();
-            DispatchSequencerState.RunIfActive(item);
+            // Not a DispatcherQueueTimer: adding or removing its Tick handler takes the one process-wide lock CsWinRT
+            // uses for every WinRT event. The UI thread pumps messages while it waits for that lock, and a nested tick
+            // that needs the same lock then deadlocks the thread.
+            // Created disarmed and stored before it is armed, so the callback always sees the timer it must release.
+            Timer timer = new(static state => ((DelayedWorkTimer)state!).OnElapsed(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            Volatile.Write(ref _timer, timer);
+            _ = timer.Change(delay, Timeout.InfiniteTimeSpan);
         }
+
+        /// <summary>Releases the timer and posts the work item to the dispatcher queue.</summary>
+        private void OnElapsed()
+        {
+            Dispose();
+
+            // A queue that has shut down rejects the post, and its thread can no longer run the work.
+            _ = owner.DispatcherQueue.TryEnqueue(owner.Priority, Run);
+        }
+
+        /// <summary>Runs the work item unless it was cancelled.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void Run() => DispatchSequencerState.RunIfActive(item);
     }
 }

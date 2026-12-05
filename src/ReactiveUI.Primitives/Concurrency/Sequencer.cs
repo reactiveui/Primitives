@@ -100,8 +100,13 @@ public static partial class Sequencer
         }
 
         // Integer arithmetic: scaling through double rounds a representable duration up to the next tick.
-        var ticks = (seconds * TimeSpan.TicksPerSecond)
-                    + ((((timestampDelta % frequency) * TimeSpan.TicksPerSecond) + frequency - 1) / frequency);
+        var remainder = timestampDelta % frequency;
+
+        // Above this frequency the scaled remainder can pass long.MaxValue, so decimal holds it exactly instead.
+        var fraction = frequency <= long.MaxValue / (TimeSpan.TicksPerSecond + 1)
+            ? ((remainder * TimeSpan.TicksPerSecond) + frequency - 1) / frequency
+            : (long)decimal.Ceiling((decimal)remainder * TimeSpan.TicksPerSecond / frequency);
+        var ticks = (seconds * TimeSpan.TicksPerSecond) + fraction;
         return TimeSpan.FromTicks(Math.Max(1, ticks));
     }
 

@@ -191,18 +191,15 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void RunDrain() => _dispatch.RunDrain(new DispatchHost(this));
 
-    /// <summary>Schedules a cancellable native dispatcher timer.</summary>
+    /// <summary>Schedules cancellable delayed work that runs on the dispatcher thread.</summary>
     /// <param name="work">The callback to run.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private DelayedWorkTimer StartDispatcherTimer(Action work, TimeSpan dueTime)
     {
-        var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = dueTime;
-        timer.IsRepeating = false;
-        DelayedWorkTimer delayed = new(timer, work);
-        timer.Start();
+        DelayedWorkTimer delayed = new(this, work);
+        delayed.Start(dueTime);
         return delayed;
     }
 
@@ -226,59 +223,57 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
         public IDisposable ScheduleOnDispatcher(Action work, TimeSpan dueTime) => Owner.ScheduleOnDispatcher(work, dueTime);
     }
 
-    /// <summary>Runs delayed work once when its dispatcher queue timer fires, and detaches from the timer on fire or dispose.</summary>
+    /// <summary>Waits on a thread pool timer, then posts delayed work to the dispatcher queue unless it was disposed first.</summary>
+    /// <param name="owner">The scheduler whose dispatcher queue runs the work.</param>
+    /// <param name="work">The work to run.</param>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private sealed class DelayedWorkTimer : IDisposable
+    private sealed class DelayedWorkTimer(DispatcherQueueSequencer owner, Action work) : IDisposable
     {
-        /// <summary>The work to run.</summary>
-        private readonly Action _work;
+        /// <summary>The work to run, or <see langword="null"/> once it has run or been disposed.</summary>
+        private Action? _work = work;
 
-        /// <summary>The attached timer, or <see langword="null"/> once fired or disposed.</summary>
-        private DispatcherQueueTimer? _timer;
-
-        /// <summary>Initializes a new instance of the <see cref="DelayedWorkTimer"/> class and attaches it to <paramref name="timer"/>.</summary>
-        /// <param name="timer">The timer that triggers the work.</param>
-        /// <param name="work">The work to run.</param>
-        internal DelayedWorkTimer(DispatcherQueueTimer timer, Action work)
-        {
-            _work = work;
-            _timer = timer;
-            timer.Tick += OnTick;
-        }
+        /// <summary>The timer that waits for the due time, or <see langword="null"/> before it starts.</summary>
+        private Timer? _timer;
 
         /// <inheritdoc/>
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _timer, null) is { } timer)
-            {
-                Detach(timer);
-            }
+            Volatile.Write(ref _work, null);
+            ReleaseTimer();
         }
 
-        /// <summary>Detaches from the timer and runs the work, unless it was already disposed.</summary>
-        /// <param name="sender">The timer that fired.</param>
-        /// <param name="args">Unused event data.</param>
-        private void OnTick(DispatcherQueueTimer sender, object args)
+        /// <summary>Starts waiting to post the work.</summary>
+        /// <param name="dueTime">The time to wait.</param>
+        internal void Start(TimeSpan dueTime)
         {
-            if (Interlocked.Exchange(ref _timer, null) is null)
+            // Not a DispatcherQueueTimer: adding or removing its Tick handler takes the one process-wide lock CsWinRT
+            // uses for every WinRT event. The UI thread pumps messages while it waits for that lock, and a nested tick
+            // that needs the same lock then deadlocks the thread.
+            // Created disarmed and stored before it is armed, so the callback always sees the timer it must release.
+            Timer timer = new(static state => ((DelayedWorkTimer)state!).OnElapsed(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            Volatile.Write(ref _timer, timer);
+            _ = timer.Change(dueTime, Timeout.InfiniteTimeSpan);
+        }
+
+        /// <summary>Releases the timer and posts the work to the dispatcher queue, unless it was already disposed.</summary>
+        private void OnElapsed()
+        {
+            ReleaseTimer();
+            if (Volatile.Read(ref _work) is null)
             {
                 return;
             }
 
-            Detach(sender);
-            _work();
+            // A queue that has shut down rejects the post, and its thread can no longer run the work.
+            _ = owner.DispatcherQueue.TryEnqueue(owner.Priority, Run);
         }
 
-        /// <summary>Stops the timer and removes the tick handler.</summary>
-        /// <param name="timer">The timer to detach from.</param>
-        /// <remarks>
-        /// The native timer holds the handler and the handler is reachable from the timer, so the GC cannot collect
-        /// either while the handler stays attached. Stop alone does not detach it.
-        /// </remarks>
-        private void Detach(DispatcherQueueTimer timer)
-        {
-            timer.Tick -= OnTick;
-            timer.Stop();
-        }
+        /// <summary>Disposes the timer once it has started.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ReleaseTimer() => Volatile.Read(ref _timer)?.Dispose();
+
+        /// <summary>Runs the work once, unless it was disposed after the post.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void Run() => Interlocked.Exchange(ref _work, null)?.Invoke();
     }
 }
