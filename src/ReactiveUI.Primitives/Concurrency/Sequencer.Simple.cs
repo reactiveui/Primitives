@@ -51,7 +51,7 @@ public static partial class Sequencer
         /// <summary>Scheduled state.</summary>
         private TState _state = state;
 
-        /// <summary>Scheduled action.</summary>
+        /// <summary>The scheduled action. Taking it grants exclusive access to the state.</summary>
         private Action<TState>? _action = action;
 
         /// <summary>Tracks cancellation.</summary>
@@ -68,23 +68,27 @@ public static partial class Sequencer
                 return;
             }
 
-            _state = default!;
-            Volatile.Write(ref _action, null);
+            if (Interlocked.Exchange(ref _action, null) is not null)
+            {
+                _state = default!;
+            }
         }
 
         /// <inheritdoc/>
         public void Execute()
         {
-            var action = Volatile.Read(ref _action);
-            if (action is null || IsDisposed)
+            var action = Interlocked.Exchange(ref _action, null);
+            if (action is null)
             {
                 return;
             }
 
             var state = _state;
             _state = default!;
-            Volatile.Write(ref _action, null);
-            action(state);
+            if (!IsDisposed)
+            {
+                action(state);
+            }
         }
     }
 
@@ -101,8 +105,8 @@ public static partial class Sequencer
         /// <summary>The sequencer passed back to the scheduled action.</summary>
         private readonly ISequencer _scheduler = scheduler;
 
-        /// <summary>Scheduled action.</summary>
-        private readonly Func<ISequencer, TState, IDisposable> _action = action;
+        /// <summary>The scheduled action. Taking it grants exclusive access to the state.</summary>
+        private Func<ISequencer, TState, IDisposable>? _action = action;
 
         /// <summary>Scheduled state, cleared once executed or disposed.</summary>
         private TState _state = state;
@@ -124,19 +128,31 @@ public static partial class Sequencer
                 return;
             }
 
-            _state = default!;
+            if (Interlocked.Exchange(ref _action, null) is not null)
+            {
+                _state = default!;
+            }
+
             ReleaseResult();
         }
 
         /// <inheritdoc/>
         public void Execute()
         {
+            var action = Interlocked.Exchange(ref _action, null);
+            if (action is null)
+            {
+                return;
+            }
+
+            var state = _state;
+            _state = default!;
             if (IsDisposed)
             {
                 return;
             }
 
-            var disposable = _action(_scheduler, _state) ?? EmptyDisposable.Instance;
+            var disposable = action(_scheduler, state) ?? EmptyDisposable.Instance;
             var previous = Interlocked.CompareExchange(ref _disposable, disposable, null);
             if (previous is not null)
             {
