@@ -13,6 +13,12 @@ public partial class SequencerTests
     /// <summary>A monotonic timestamp delta that drives the delay conversions.</summary>
     private const long DueTimestamp = 1000;
 
+    /// <summary>The number of work items raced in each callback test.</summary>
+    private const int WorkItemRaceIterations = 1_000;
+
+    /// <summary>The limit for reaching a work-item synchronization point.</summary>
+    private const int WorkItemWaitSeconds = 10;
+
     /// <summary>Verifies a monotonic delta at or before the current instant converts to no delay at all.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -63,8 +69,13 @@ public partial class SequencerTests
         item.Dispose();
         item.Execute();
 
+        Sequencer.ActionWorkItem<int> canceledItem = new(One, _ => ran++);
+        canceledItem.Dispose();
+        canceledItem.Execute();
+
         await Assert.That(ran).IsEqualTo(1);
         await Assert.That(item.IsDisposed).IsTrue();
+        await Assert.That(canceledItem.IsDisposed).IsTrue();
     }
 
     /// <summary>Verifies a delegate work item cancelled before it started never invokes its action.</summary>
@@ -84,6 +95,102 @@ public partial class SequencerTests
 
         await Assert.That(ran).IsEqualTo(0);
         await Assert.That(item.IsDisposed).IsTrue();
+    }
+
+    /// <summary>Overlapping execution invokes a delegate once and disposes a result returned after cancellation.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task DelegateWorkItemExecutesOnceAndReleasesLateResultAfterDisposal()
+    {
+        var timeout = TimeSpan.FromSeconds(WorkItemWaitSeconds);
+        using ManualResetEventSlim release = new();
+        TaskCompletionSource<bool> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var invocations = 0;
+        RecordingDisposable result = new();
+        var observedState = 0;
+        Sequencer.DelegateWorkItem<int> item = new(Sequencer.Immediate, One, (scheduler, state) =>
+        {
+            if (Interlocked.Increment(ref invocations) == 1)
+            {
+                observedState = state;
+                _ = started.TrySetResult(true);
+                release.Wait();
+            }
+
+            return result;
+        });
+
+        var first = Task.Run(item.Execute);
+        try
+        {
+            _ = await started.Task.WaitAsync(timeout);
+            await Task.Run(item.Execute).WaitAsync(timeout);
+            item.Dispose();
+        }
+        finally
+        {
+            release.Set();
+            await first;
+        }
+
+        item.Dispose();
+        item.Execute();
+        await Assert.That(invocations).IsEqualTo(1);
+        await Assert.That(observedState).IsEqualTo(One);
+        await Assert.That(result.DisposeCount).IsEqualTo(1);
+        await Assert.That(item.IsDisposed).IsTrue();
+    }
+
+    /// <summary>Verifies concurrent cancellation preserves the complete state and disposes each returned result.</summary>
+    /// <param name="returnsDisposable">Whether the scheduled callback returns a disposable.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task WorkItemCancellationRacePreservesStateAndResultOwnership(bool returnsDisposable)
+    {
+        var invalidStates = 0;
+        var duplicateInvocations = 0;
+        var resultOwnershipFailures = 0;
+        (long, long, long, long) expected = (One, Two, long.MinValue, long.MaxValue);
+
+        _ = Parallel.For(0, WorkItemRaceIterations, iteration =>
+        {
+            var calls = 0;
+            RecordingDisposable result = new();
+
+            void ObserveState((long, long, long, long) state)
+            {
+                if (state != expected)
+                {
+                    _ = Interlocked.Increment(ref invalidStates);
+                }
+
+                _ = Interlocked.Increment(ref calls);
+            }
+
+            IWorkItem item = returnsDisposable
+                ? new Sequencer.DelegateWorkItem<(long, long, long, long)>(Sequencer.Immediate, expected, (_, state) =>
+                {
+                    ObserveState(state);
+                    return result;
+                })
+                : new Sequencer.ActionWorkItem<(long, long, long, long)>(expected, ObserveState);
+            Parallel.Invoke(item.Execute, item.Execute, ((IDisposable)item).Dispose);
+            if (calls > 1)
+            {
+                _ = Interlocked.Increment(ref duplicateInvocations);
+            }
+
+            if (returnsDisposable && result.DisposeCount != calls)
+            {
+                _ = Interlocked.Increment(ref resultOwnershipFailures);
+            }
+        });
+
+        await Assert.That(invalidStates).IsEqualTo(0);
+        await Assert.That(duplicateInvocations).IsEqualTo(0);
+        await Assert.That(resultOwnershipFailures).IsEqualTo(0);
     }
 
     /// <summary>Verifies a thread-pool work item holds the disposable its action returned until it is cancelled.</summary>
