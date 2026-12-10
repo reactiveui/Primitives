@@ -80,18 +80,7 @@ public sealed class SelectManyThenCoordinator<TSource, TMid, TResult> : IObserve
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void OnNext(TSource value) =>
-        SelectManyThenStageHelper.SubscribeProjectedStage(
-            this,
-            value,
-            Done,
-            ref _subscriptions,
-            ref _active,
-            new SelectManyThenStageSpec<SelectManyThenCoordinator<TSource, TMid, TResult>, TSource, TMid>(
-                First,
-                "SelectManyThen first projection returned null.",
-                static (self, mid) => self.OnMidNext(mid),
-                static (self, err) => self.OnAnyError(err),
-                static (self, sub) => self.OnStageCompleted(sub)));
+        SubscribeStage(value, First, "SelectManyThen first projection returned null.", static (self, mid) => self.OnMidNext(mid));
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -134,16 +123,31 @@ public sealed class SelectManyThenCoordinator<TSource, TMid, TResult> : IObserve
     /// <param name="value">The intermediate value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void OnMidNext(TMid value) =>
+        SubscribeStage(value, Second, "SelectManyThen second projection returned null.", static (self, res) => self.OnInnerNext(res));
+
+    /// <summary>Projects a value and subscribes the resulting stage, routing its errors and completion to this coordinator.</summary>
+    /// <typeparam name="TIn">The value projected into the stage.</typeparam>
+    /// <typeparam name="TOut">The stage element type.</typeparam>
+    /// <param name="value">The value to project.</param>
+    /// <param name="project">Projects the value into the stage sequence.</param>
+    /// <param name="nullMessage">The error message when the projection returns null.</param>
+    /// <param name="onNext">Forwards each stage value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void SubscribeStage<TIn, TOut>(
+        TIn value,
+        Func<TIn, IObservable<TOut>> project,
+        string nullMessage,
+        Action<SelectManyThenCoordinator<TSource, TMid, TResult>, TOut> onNext) =>
         SelectManyThenStageHelper.SubscribeProjectedStage(
             this,
             value,
             Done,
             ref _subscriptions,
             ref _active,
-            new SelectManyThenStageSpec<SelectManyThenCoordinator<TSource, TMid, TResult>, TMid, TResult>(
-                Second,
-                "SelectManyThen second projection returned null.",
-                static (self, res) => self.OnInnerNext(res),
+            new SelectManyThenStageSpec<SelectManyThenCoordinator<TSource, TMid, TResult>, TIn, TOut>(
+                project,
+                nullMessage,
+                onNext,
                 static (self, err) => self.OnAnyError(err),
                 static (self, sub) => self.OnStageCompleted(sub)));
 

@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Disposables;
 internal record struct ReplaceableState : IDisposable
 {
     /// <summary>Marker used once the slot has been disposed.</summary>
-    private static readonly IDisposable DisposedSentinel = new DisposedMarker();
+    private static readonly IDisposable DisposedSentinel = DisposedMarker.Instance;
 
     /// <summary>Action invoked on disposal.</summary>
     private readonly Action? _action;
@@ -44,7 +44,18 @@ internal record struct ReplaceableState : IDisposable
     internal void Create(IDisposable disposable)
     {
         ArgumentExceptionHelper.ThrowIfNull(disposable);
-        CreateWithRetry(disposable);
+        CreateFrom(Volatile.Read(ref _disposable), disposable);
+    }
+
+    /// <summary>Replaces the slot starting from <paramref name="current"/>, rereading it when another thread changed it first.</summary>
+    /// <param name="current">The slot value the caller last read; a stale value costs one failed attempt.</param>
+    /// <param name="disposable">The incoming disposable.</param>
+    internal void CreateFrom(IDisposable? current, IDisposable disposable)
+    {
+        while (!TryCreate(current, disposable))
+        {
+            current = Volatile.Read(ref _disposable);
+        }
     }
 
     /// <summary>Replaces the observed value, or disposes the incoming value when the slot is closed.</summary>
@@ -67,30 +78,5 @@ internal record struct ReplaceableState : IDisposable
 
         current?.Dispose();
         return true;
-    }
-
-    /// <summary>Retries replacement until the observed slot is current.</summary>
-    /// <param name="disposable">The incoming disposable.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private void CreateWithRetry(IDisposable disposable)
-    {
-        while (true)
-        {
-            if (TryCreate(Volatile.Read(ref _disposable), disposable))
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>Disposable marker for disposed slots.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private sealed class DisposedMarker : IDisposable
-    {
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            // Disposing the terminal marker has no effect.
-        }
     }
 }

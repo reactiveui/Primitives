@@ -21,39 +21,8 @@ public static class Concurrent
     public static ValueTask ForwardOnNextConcurrently<T>(
         ImmutableArray<IObserverAsync<T>> observers,
         T value,
-        CancellationToken cancellationToken)
-    {
-        var count = observers.Length;
-        if (count == 0)
-        {
-            return default;
-        }
-
-        if (count == 1)
-        {
-            return observers[0].OnNextAsync(value, cancellationToken);
-        }
-
-        for (var i = 0; i < count; i++)
-        {
-            var vt = observers[i].OnNextAsync(value, cancellationToken);
-            if (vt.IsCompletedSuccessfully)
-            {
-                continue;
-            }
-
-            var tasks = new Task[count - i];
-            tasks[0] = vt.AsTask();
-            for (var j = i + 1; j < count; j++)
-            {
-                tasks[j - i] = observers[j].OnNextAsync(value, cancellationToken).AsTask();
-            }
-
-            return new(Task.WhenAll(tasks));
-        }
-
-        return default;
-    }
+        CancellationToken cancellationToken) =>
+        AsyncObserverCalls.DeliverConcurrently<T, AsyncObserverCalls.Next<T>>(observers, new(value, cancellationToken));
 
     /// <summary>Forwards a non-terminal error to every observer without waiting for any one of them to finish first.</summary>
     /// <typeparam name="T">The type of the elements observed by the observers.</typeparam>
@@ -66,39 +35,8 @@ public static class Concurrent
     public static ValueTask ForwardOnErrorResumeConcurrently<T>(
         ImmutableArray<IObserverAsync<T>> observers,
         Exception error,
-        CancellationToken cancellationToken)
-    {
-        var count = observers.Length;
-        if (count == 0)
-        {
-            return default;
-        }
-
-        if (count == 1)
-        {
-            return observers[0].OnErrorResumeAsync(error, cancellationToken);
-        }
-
-        for (var i = 0; i < count; i++)
-        {
-            var vt = observers[i].OnErrorResumeAsync(error, cancellationToken);
-            if (vt.IsCompletedSuccessfully)
-            {
-                continue;
-            }
-
-            var tasks = new Task[count - i];
-            tasks[0] = vt.AsTask();
-            for (var j = i + 1; j < count; j++)
-            {
-                tasks[j - i] = observers[j].OnErrorResumeAsync(error, cancellationToken).AsTask();
-            }
-
-            return new(Task.WhenAll(tasks));
-        }
-
-        return default;
-    }
+        CancellationToken cancellationToken) =>
+        AsyncObserverCalls.DeliverConcurrently<T, AsyncObserverCalls.ErrorResume<T>>(observers, new(error, cancellationToken));
 
     /// <summary>Forwards the terminal result to every observer without waiting for any one of them to finish first.</summary>
     /// <typeparam name="T">The type of the elements observed by the observers.</typeparam>
@@ -108,37 +46,6 @@ public static class Concurrent
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ValueTask ForwardOnCompletedConcurrently<T>(
         ImmutableArray<IObserverAsync<T>> observers,
-        Result result)
-    {
-        var count = observers.Length;
-        if (count == 0)
-        {
-            return default;
-        }
-
-        if (count == 1)
-        {
-            return observers[0].OnCompletedAsync(result);
-        }
-
-        for (var i = 0; i < count; i++)
-        {
-            var vt = observers[i].OnCompletedAsync(result);
-            if (vt.IsCompletedSuccessfully)
-            {
-                continue;
-            }
-
-            var tasks = new Task[count - i];
-            tasks[0] = vt.AsTask();
-            for (var j = i + 1; j < count; j++)
-            {
-                tasks[j - i] = observers[j].OnCompletedAsync(result).AsTask();
-            }
-
-            return new(Task.WhenAll(tasks));
-        }
-
-        return default;
-    }
+        Result result) =>
+        AsyncObserverCalls.DeliverConcurrently<T, AsyncObserverCalls.Completed<T>>(observers, new(result));
 }

@@ -11,6 +11,9 @@ namespace ReactiveUI.Primitives.Tests;
 /// <summary>Tests task-pool sequencer dispatch and cancellation.</summary>
 public class TaskPoolSequencerTests
 {
+    /// <summary>How long a test waits for work queued on the default scheduler before failing.</summary>
+    private static readonly TimeSpan HandOffTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>Scheduling state returns a cancellation handle.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -41,6 +44,18 @@ public class TaskPoolSequencerTests
         await Assert.That(ran.Value).IsFalse();
         scheduler.RunPending();
         await Assert.That(ran.Value).IsTrue();
+    }
+
+    /// <summary>A task factory without its own scheduler queues work on the default scheduler.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task FactoryWithoutASchedulerRunsWorkOnTheDefaultScheduler()
+    {
+        TaskPoolSequencer sequencer = new(new TaskFactory());
+        TaskCompletionSource<TaskScheduler?> ran = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var scheduled = sequencer.Schedule(ran, static state => state.SetResult(TaskScheduler.Current));
+
+        await Assert.That(await ran.Task.WaitAsync(HandOffTimeout)).IsSameReferenceAs(TaskScheduler.Default);
     }
 
     /// <summary>Work due immediately uses the task factory queue.</summary>

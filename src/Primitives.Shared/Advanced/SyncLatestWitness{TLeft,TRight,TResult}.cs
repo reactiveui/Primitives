@@ -35,6 +35,7 @@ public sealed class SyncLatestWitness<TLeft, TRight, TResult>
     private PendingNotifications<Update> _pending = new();
 
     /// <summary>Subscriptions to both arms, released on terminal delivery.</summary>
+    /// <remarks>SubscribeArms sets it before either source is subscribed, so a drain never sees it unset.</remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Owned by the caller via Run and released early on terminal delivery.")]
     private MultipleDisposable? _subscriptions;
 
@@ -172,7 +173,7 @@ public sealed class SyncLatestWitness<TLeft, TRight, TResult>
             this,
             static (self, update) => self.Apply(in update),
             Observer,
-            _subscriptions);
+            _subscriptions!);
 
     /// <summary>Records a value and emits the projection once both sources have produced one.</summary>
     /// <param name="update">The value and its side.</param>

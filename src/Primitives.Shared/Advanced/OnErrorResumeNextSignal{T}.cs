@@ -190,7 +190,7 @@ public sealed class OnErrorResumeNextSignal<T> : IRequireCurrentThread<T>
         /// <summary>Schedules the next source without re-entering the current source terminal callback.</summary>
         private void ScheduleNext()
         {
-            Action? next;
+            Action next;
             lock (_gate)
             {
                 if (Volatile.Read(ref _disposed) != 0)
@@ -198,10 +198,11 @@ public sealed class OnErrorResumeNextSignal<T> : IRequireCurrentThread<T>
                     return;
                 }
 
-                next = _nextSelf;
+                // SubscribeNext stores the scheduler callback before it subscribes the source whose terminal lands here.
+                next = _nextSelf!;
             }
 
-            next?.Invoke();
+            next();
         }
 
         /// <summary>Forwards an error and releases owned resources.</summary>

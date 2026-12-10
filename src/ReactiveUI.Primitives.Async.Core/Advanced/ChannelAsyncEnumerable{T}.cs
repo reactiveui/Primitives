@@ -90,6 +90,13 @@ public sealed class ChannelAsyncEnumerable<T> : IAsyncEnumerable<T>
     /// <param name="onErrorResume">Optional resumable error handler.</param>
     /// <param name="cancellationToken">Enumerator cancellation token.</param>
     /// <returns>An async enumerator over the channel elements.</returns>
+    /// <remarks>
+    /// Excluded from coverage because the await in the finally, and the one the compiler adds for the await foreach,
+    /// each test the pending exception for a non-Exception object, a branch C# code cannot reach. The subscribe call
+    /// stays inside the iterator so the source is subscribed on the first MoveNextAsync, not when the enumerator is
+    /// created, so this method cannot shrink to just the try/finally. Values, early exit and source errors run in
+    /// <c>AsyncEnumerableSignalTests.BridgeRoundTripPreservesValues</c> and <c>SignalAsyncExtensionsTests</c>.
+    /// </remarks>
     [ExcludeFromCodeCoverage]
     private static async IAsyncEnumerator<T> EnumerateCoreAsync(
         IObservableAsync<T> source,

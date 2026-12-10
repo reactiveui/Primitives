@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
@@ -17,7 +18,7 @@ public partial class UsingActionObservableTests
     [Test]
     public async Task WhenUsingNullAction_ThenEmitsUnitCompletesAndDisposes()
     {
-        TrackedDisposable resource = new();
+        CountingDisposable resource = new();
         var completed = false;
         var emitted = 0;
 
@@ -34,7 +35,7 @@ public partial class UsingActionObservableTests
     [Test]
     public async Task WhenUsingActionInvoked_ThenActionRunsThenResourceDisposed()
     {
-        TrackedDisposable resource = new();
+        CountingDisposable resource = new();
         var actionRan = false;
         var completed = false;
 
@@ -54,7 +55,7 @@ public partial class UsingActionObservableTests
     [Test]
     public async Task WhenUsingActionThrows_ThenForwardsErrorAndDisposes()
     {
-        TrackedDisposable resource = new();
+        CountingDisposable resource = new();
         Exception? caught = null;
         InvalidOperationException expected = new(ActionFailedMessage);
 
@@ -72,7 +73,7 @@ public partial class UsingActionObservableTests
     public async Task WhenUsingWithScheduler_ThenRunsViaScheduler()
     {
         VirtualClock scheduler = new();
-        TrackedDisposable resource = new();
+        CountingDisposable resource = new();
         var actionRan = false;
         var completed = false;
         using var sub = resource.Using(_ => actionRan = true, scheduler)
@@ -87,7 +88,7 @@ public partial class UsingActionObservableTests
     /// <summary>Throws when the resource was disposed before the action ran.</summary>
     /// <param name="resource">The resource to check.</param>
     /// <exception cref="InvalidOperationException"><paramref name="resource"/> was already disposed.</exception>
-    private static void ThrowIfDisposed(TrackedDisposable resource)
+    private static void ThrowIfDisposed(CountingDisposable resource)
     {
         if (resource.DisposeCount == 0)
         {
@@ -95,15 +96,5 @@ public partial class UsingActionObservableTests
         }
 
         throw new InvalidOperationException("disposed before action ran");
-    }
-
-    /// <summary>Disposable that counts how many times it has been disposed.</summary>
-    private sealed class TrackedDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref="Dispose"/> has been invoked.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

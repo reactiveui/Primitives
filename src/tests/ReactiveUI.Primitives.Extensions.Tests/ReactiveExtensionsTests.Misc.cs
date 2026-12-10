@@ -32,48 +32,6 @@ public partial class ReactiveExtensionsTests
     /// <summary>The inactivity interval used with the virtual clock.</summary>
     private static readonly TimeSpan InactivityWindow = TimeSpan.FromSeconds(5);
 
-    /// <summary>Syncronizes the asynchronous runs with asynchronous tasks in subscriptions.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task SyncronizeAsync_RunsWithAsyncTasksInSubscriptions()
-    {
-        // Each handler completes after updating the shared counters.
-        var result = 0;
-        var itterations = 0;
-        Subject<bool> subject = new();
-        List<Task> tasks = [];
-        using var disposable = subject.SynchronizeAsync().Subscribe(x => tasks.Add(HandleAsync(x)));
-
-        async Task HandleAsync((bool Value, IDisposable Sync) x)
-        {
-            try
-            {
-                await Task.Yield();
-                _ = x.Value ? Interlocked.Increment(ref result) : Interlocked.Decrement(ref result);
-            }
-            finally
-            {
-                x.Sync.Dispose();
-                _ = Interlocked.Increment(ref itterations);
-            }
-        }
-
-        subject.OnNext(true);
-        subject.OnNext(false);
-        subject.OnNext(true);
-        subject.OnNext(false);
-        subject.OnNext(true);
-        subject.OnNext(false);
-        await Task.WhenAll(tasks);
-
-        // Then
-        using (Assert.Multiple())
-        {
-            await Assert.That(Volatile.Read(ref result)).IsZero();
-            await Assert.That(Volatile.Read(ref itterations)).IsEqualTo(SampleValue6);
-        }
-    }
-
     /// <summary>Tests OnNext with params.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]

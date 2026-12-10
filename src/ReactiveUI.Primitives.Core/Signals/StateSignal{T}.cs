@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>Mutable latest-value signal with a ReactiveUI.Primitives name for reactive-property parity.</summary>
 /// <typeparam name="T">The value type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("StateSignal<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
 public sealed class StateSignal<T> : ISignal<T>, IWitnessRemovable<T>
 {
     /// <summary>The latest-value signal state and mechanics; see <see cref="BehaviorSignalState{T}"/>.</summary>

@@ -232,17 +232,4 @@ public class RunAllObservableTests
             return EmptyDisposable.Instance;
         }
     }
-
-    /// <summary>Synchronously-erroring observable used to drive the sync-error path of <c>RunAll.RunNext</c>.</summary>
-    /// <typeparam name = "T">The element type.</typeparam>
-    /// <param name = "error">The exception to emit synchronously.</param>
-    private sealed class SyncErroringObservable<T>(Exception error) : IObservable<T>
-    {
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            observer.OnError(error);
-            return EmptyDisposable.Instance;
-        }
-    }
 }

@@ -67,12 +67,7 @@ public sealed class SwitchMapSignal<TSource, TResult> : IObservable<TResult>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(selector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new SwitchMapSignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(source, selector, static (s, a) => new SwitchMapSignal<TSource, TResult>(s, a));
     }
 
     /// <summary>Creates a fused non-null-filter, project, and switch sequence with empty/never short-circuiting.</summary>

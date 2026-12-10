@@ -46,9 +46,7 @@ public static partial class SignalAsyncExtensions
         public IObservableAsync<TResult> CombineLatest<T2, TResult>(
             IObservableAsync<T2> src2,
             Func<T1, T2, TResult> selector) =>
-            new SyncLatest2Signal<T1, T2, TResult>(
-                new(src1, src2),
-                selector);
+            src1.SyncLatest(src2, selector);
 
         /// <summary>Combines latest values from two sources.</summary>
         /// <typeparam name="T2">The second element type.</typeparam>

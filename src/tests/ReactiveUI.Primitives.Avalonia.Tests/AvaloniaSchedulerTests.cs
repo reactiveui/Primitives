@@ -2,11 +2,10 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
-using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Tests.Shared;
 using TUnit.Assertions.Enums;
 
 namespace ReactiveUI.Primitives.Avalonia.Tests;
@@ -96,10 +95,10 @@ public sealed class AvaloniaSchedulerTests
         ManualDispatcher dispatcher = new();
         var scheduler = dispatcher.Create();
         List<int> values = [];
-        RecordingWorkItem cancelled = new(() => values.Add(0));
-        scheduler.Schedule(new RecordingWorkItem(() => values.Add(1)));
+        CancellableWorkItem cancelled = new(() => values.Add(0));
+        scheduler.Schedule(new CancellableWorkItem(() => values.Add(1)));
         scheduler.Schedule(cancelled);
-        scheduler.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)), long.MinValue);
+        scheduler.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)), long.MinValue);
         cancelled.Dispose();
         await Assert.That(values).IsEmpty();
         await Assert.That(dispatcher.Drains).Count().IsEqualTo(1);
@@ -116,10 +115,10 @@ public sealed class AvaloniaSchedulerTests
         ManualDispatcher dispatcher = new();
         var scheduler = dispatcher.Create();
         List<int> values = [];
-        scheduler.Schedule(new RecordingWorkItem(() =>
+        scheduler.Schedule(new CancellableWorkItem(() =>
         {
             values.Add(1);
-            scheduler.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)));
+            scheduler.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)));
         }));
         dispatcher.Drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo([1], EqualityComparer<int>.Default, CollectionOrdering.Matching);
@@ -136,10 +135,10 @@ public sealed class AvaloniaSchedulerTests
         ManualDispatcher dispatcher = new() { AcceptsPosts = false };
         var scheduler = dispatcher.Create();
         List<int> values = [];
-        scheduler.Schedule(new RecordingWorkItem(() => values.Add(1)));
+        scheduler.Schedule(new CancellableWorkItem(() => values.Add(1)));
         await Assert.That(dispatcher.Drains).IsEmpty();
         dispatcher.AcceptsPosts = true;
-        scheduler.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)));
+        scheduler.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)));
         dispatcher.Drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo([1, SecondValue], EqualityComparer<int>.Default, CollectionOrdering.Matching);
     }
@@ -155,7 +154,7 @@ public sealed class AvaloniaSchedulerTests
         ManualDispatcher dispatcher = new();
         var scheduler = dispatcher.Create();
         var calls = 0;
-        RecordingWorkItem item = new(() => calls++);
+        CancellableWorkItem item = new(() => calls++);
         scheduler.Schedule(item, long.MaxValue);
         await Assert.That(calls).IsEqualTo(0);
         await Assert.That(dispatcher.Drains).IsEmpty();
@@ -211,20 +210,5 @@ public sealed class AvaloniaSchedulerTests
             Drains.Enqueue(drain);
             return true;
         }
-    }
-
-    /// <summary>Records execution and supports cancellation.</summary>
-    /// <param name="action">The callback to run.</param>
-    private sealed class RecordingWorkItem(Action action) : IWorkItem, IsDisposed
-    {
-        /// <inheritdoc/>
-        public bool IsDisposed { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => IsDisposed = true;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Execute() => action();
     }
 }

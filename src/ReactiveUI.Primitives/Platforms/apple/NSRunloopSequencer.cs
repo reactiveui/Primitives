@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>Schedules immediate and delayed work on the Apple main dispatch queue.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("NSRunloopSequencer: {ToString(),nq}")]
 public sealed class NSRunloopSequencer : ISequencer, IThreadAffineSequencer
 {
     /// <summary>Nanoseconds per millisecond, used to convert a managed delay into a <see cref="DispatchTime"/> offset.</summary>
@@ -34,10 +34,6 @@ public sealed class NSRunloopSequencer : ISequencer, IThreadAffineSequencer
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <summary>Returns whether the calling thread is the main thread, which drains the main dispatch queue.</summary>
     /// <returns><see langword="true"/> when the calling thread may run work for this sequencer inline.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -57,6 +53,13 @@ public sealed class NSRunloopSequencer : ISequencer, IThreadAffineSequencer
     /// <summary>Runs delayed work through the main queue's native delayed dispatch.</summary>
     /// <param name="item">Work item to execute at the due time.</param>
     /// <param name="dueTimestamp">Absolute monotonic timestamp at which to execute the item.</param>
+    /// <remarks>
+    /// Excluded from coverage because it only hands work to the platform's main-thread API (Android
+    /// <c>Handler</c> or Apple <c>DispatchQueue</c>). That code compiles only for the mobile target, and no
+    /// test host in this repository runs it. The member holds only that hand-off. The queueing, ordering and
+    /// cancellation around it live in the shared dispatch state, which <c>DispatchSequencerStateTests</c>
+    /// and <c>CoalescingDispatchStateTests</c> cover.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static void ScheduleDelayed(IWorkItem item, long dueTimestamp)
     {
@@ -66,6 +69,13 @@ public sealed class NSRunloopSequencer : ISequencer, IThreadAffineSequencer
 
     /// <summary>Posts the block through the native main queue.</summary>
     /// <param name="block">The callback block to post.</param>
+    /// <remarks>
+    /// Excluded from coverage because it only hands work to the platform's main-thread API (Android
+    /// <c>Handler</c> or Apple <c>DispatchQueue</c>). That code compiles only for the mobile target, and no
+    /// test host in this repository runs it. The member holds only that hand-off. The queueing, ordering and
+    /// cancellation around it live in the shared dispatch state, which <c>DispatchSequencerStateTests</c>
+    /// and <c>CoalescingDispatchStateTests</c> cover.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void DispatchOnMainQueue(DispatchBlock block) => DispatchQueue.MainQueue.DispatchAsync(block);

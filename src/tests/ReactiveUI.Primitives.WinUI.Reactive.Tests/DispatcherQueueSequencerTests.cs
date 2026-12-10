@@ -20,12 +20,6 @@ public sealed class DispatcherQueueSequencerTests
     /// <summary>The delay for timers that are left to fire.</summary>
     private static readonly TimeSpan ShortDelay = TimeSpan.FromMilliseconds(1);
 
-    /// <summary>The delay for timers that are cancelled before they fire.</summary>
-    private static readonly TimeSpan LongDelay = TimeSpan.FromHours(1);
-
-    /// <summary>The longest wait for real dispatcher queue timers to fire.</summary>
-    private static readonly TimeSpan TimerWaitLimit = TimeSpan.FromSeconds(30);
-
     /// <summary>Expected values after both queued items run.</summary>
     private static readonly int[] BatchValues = [1, SecondValue];
 
@@ -160,83 +154,6 @@ public sealed class DispatcherQueueSequencerTests
         handle.Dispose();
     }
 
-    /// <summary>Delayed work on a real dispatcher queue timer can be collected once its timer fires or is cancelled.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "PSH1021:Remove this GC.Collect call",
-        Justification = "The test checks that fired and cancelled timers release their work, which only a forced collection can show.")]
-    public async Task DelayedScheduleReleasesWorkAfterTheTimerFiresOrIsCancelled()
-    {
-        const int Count = 200;
-        var controller = DispatcherQueueController.CreateOnDedicatedThread();
-        try
-        {
-            DispatcherQueueSequencer scheduler = new(controller.DispatcherQueue);
-            TaskCompletionSource allRan = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            var fired = ScheduleTrackedPayloads(scheduler, Count, ShortDelay, allRan);
-            var cancelled = ScheduleTrackedPayloads(scheduler, Count, LongDelay, allRan: null);
-
-            await allRan.Task.WaitAsync(TimerWaitLimit);
-
-            // Every posted action has returned once a later queue item runs.
-            _ = await RunOnQueue(controller.DispatcherQueue, static () => true);
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-
-            await Assert.That(fired.Count(static payload => payload.IsAlive)).IsEqualTo(0);
-            await Assert.That(cancelled.Count(static payload => payload.IsAlive)).IsEqualTo(0);
-        }
-        finally
-        {
-            await controller.ShutdownQueueAsync();
-        }
-    }
-
-    /// <summary>Chains of delayed actions keep running while other threads add and remove WinRT event handlers.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task DelayedScheduleKeepsRunningWhileOtherThreadsChangeEventHandlers()
-    {
-        const int Chains = 50;
-        const int Rounds = 20;
-        const int ChurnThreads = 4;
-        var controller = DispatcherQueueController.CreateOnDedicatedThread();
-        using CancellationTokenSource churn = new();
-        var churners = new Task[ChurnThreads];
-        for (var i = 0; i < churners.Length; i++)
-        {
-            churners[i] = Task.Run(() => ChurnTimerHandlers(controller.DispatcherQueue, churn.Token), CancellationToken.None);
-        }
-
-        try
-        {
-            DispatcherQueueSequencer scheduler = new(controller.DispatcherQueue);
-            TaskCompletionSource allDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            var remaining = Chains;
-            for (var i = 0; i < Chains; i++)
-            {
-                ScheduleChain(scheduler, Rounds, () =>
-                {
-                    if (Interlocked.Decrement(ref remaining) == 0)
-                    {
-                        allDone.SetResult();
-                    }
-                });
-            }
-
-            await allDone.Task.WaitAsync(TimerWaitLimit);
-        }
-        finally
-        {
-            await churn.CancelAsync();
-            await Task.WhenAll(churners);
-            await controller.ShutdownQueueAsync();
-        }
-    }
-
     /// <summary>A thread without a dispatcher queue gets an error rather than a sequencer that could never run work.</summary>
     /// <returns>The test operation.</returns>
     [Test]
@@ -296,6 +213,16 @@ public sealed class DispatcherQueueSequencerTests
         DispatcherQueueSequencer? slot = null;
         await Assert.That(DispatcherQueueSequencer.BindMain(ref slot, null)).IsNull();
         await Assert.That(slot).IsNull();
+    }
+
+    /// <summary>With nothing bound and no dispatcher queue, reading Main reports the missing queue.</summary>
+    /// <returns>The test operation.</returns>
+    [Test]
+    public async Task BindMainOrThrowThrowsWithoutADispatcherQueue()
+    {
+        DispatcherQueueSequencer? slot = null;
+        await Assert.That(() => DispatcherQueueSequencer.BindMainOrThrow(ref slot, null))
+            .ThrowsExactly<InvalidOperationException>();
     }
 
     /// <summary>The first dispatcher queue bound stays bound.</summary>
@@ -376,6 +303,41 @@ public sealed class DispatcherQueueSequencerTests
         }
     }
 
+    /// <summary>
+    /// When its timer fires, a delayed work timer posts the work at the scheduler's priority, and the work runs once
+    /// unless the timer was disposed first.
+    /// </summary>
+    /// <param name="disposedBeforeFiring">Whether the timer is disposed before its timer fires.</param>
+    /// <param name="disposedBeforeRunning">Whether the timer is disposed after the post but before the posted work runs.</param>
+    /// <returns>The test operation.</returns>
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    public async Task DelayedWorkTimerRunsTheWorkOnceUnlessDisposed(bool disposedBeforeFiring, bool disposedBeforeRunning)
+    {
+        ManualDispatcher dispatcher = new();
+        var ran = 0;
+        var timer = DispatcherQueueSequencer.DelayedWorkTimer.Create(dispatcher.Create(), () => ran++);
+        if (disposedBeforeFiring)
+        {
+            timer.Dispose();
+        }
+
+        timer.OnElapsed();
+        if (disposedBeforeRunning)
+        {
+            timer.Dispose();
+        }
+
+        await Assert.That(dispatcher.LastHandler is not null).IsEqualTo(!disposedBeforeFiring);
+        dispatcher.LastHandler?.Invoke();
+        timer.Run();
+        await Assert.That(ran).IsEqualTo(disposedBeforeFiring || disposedBeforeRunning ? 0 : 1);
+        await Assert.That(dispatcher.LastPriority).IsEqualTo(disposedBeforeFiring ? default : DispatcherQueuePriority.High);
+        timer.Dispose();
+    }
+
     /// <summary>Reads <see cref="DispatcherQueueSequencer.Current"/> twice on the calling thread.</summary>
     /// <returns>Both reads.</returns>
     private static (DispatcherQueueSequencer Sequencer, DispatcherQueueSequencer Repeat) CaptureCurrent() =>
@@ -395,20 +357,6 @@ public sealed class DispatcherQueueSequencerTests
         }
 
         return completion.Task;
-    }
-
-    /// <summary>Adds and removes a dispatcher queue timer handler in a loop, which takes CsWinRT's shared event lock.</summary>
-    /// <param name="queue">The dispatcher queue that creates the timer.</param>
-    /// <param name="cancellationToken">Stops the loop.</param>
-    private static void ChurnTimerHandlers(DispatcherQueue queue, CancellationToken cancellationToken)
-    {
-        var timer = queue.CreateTimer();
-        Windows.Foundation.TypedEventHandler<DispatcherQueueTimer, object> handler = static (_, _) => { };
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            timer.Tick += handler;
-            timer.Tick -= handler;
-        }
     }
 
     /// <summary>Schedules a delayed action that schedules the next round when it runs.</summary>

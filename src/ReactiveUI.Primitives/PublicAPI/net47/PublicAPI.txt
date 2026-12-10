@@ -356,6 +356,8 @@ namespace ReactiveUI.Primitives
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> Serialize() { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<T> Serialize(int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> StartWith(System.Collections.Generic.IEnumerable<T> values) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> StartWith(params T[] values) { }
@@ -798,7 +800,7 @@ namespace ReactiveUI.Primitives
             public System.IObservable<TResult> SwitchSelect<TResult>(System.Func<TSource, System.IObservable<TResult>> selector) { }
         }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("RxVoid: {DebuggerDisplay,nq}")]
     [System.Serializable]
     public readonly struct RxVoid : System.IEquatable<ReactiveUI.Primitives.RxVoid>
     {
@@ -1745,12 +1747,6 @@ namespace ReactiveUI.Primitives.Advanced
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public void SetSubscription(System.IDisposable subscription) { }
     }
-    [System.Diagnostics.DebuggerDisplay("KeepNotNullSignal: Source = {_source}")]
-    public sealed class KeepNotNullSignal<T> : System.IObservable<T> where T : class
-    {
-        public KeepNotNullSignal(System.IObservable<T?> source) { }
-        public System.IDisposable Subscribe(System.IObserver<T> observer) { }
-    }
     [System.Diagnostics.DebuggerDisplay("KeepTypeSignal: Source = {_source}")]
     public sealed class KeepTypeSignal<TResult> : System.IObservable<TResult>
     {
@@ -2261,6 +2257,7 @@ namespace ReactiveUI.Primitives.Advanced
     public sealed class SerializeSignal<T> : System.IObservable<T>
     {
         public SerializeSignal(System.IObservable<T> source) { }
+        public SerializeSignal(System.IObservable<T> source, int? maxPending) { }
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
     [System.Diagnostics.DebuggerDisplay("ShiftCoordinator: Source = {_source}")]
@@ -2636,7 +2633,6 @@ namespace ReactiveUI.Primitives.Advanced
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.IObservable<TResult> source, System.Threading.CancellationToken token) { }
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.Threading.Tasks.Task<TResult> asyncTask, System.Action? action) { }
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.IObservable<TResult> source, System.Action? action, System.Threading.CancellationToken token) { }
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public static void Register(System.Threading.Tasks.Task task) { }
         public static System.Threading.Tasks.Task<(TResult Value, bool IsCanceled)> WhenCancelledAsync<TResult>(System.Threading.Tasks.Task<TResult> asyncTask, System.Threading.CancellationToken cancellationToken) { }
     }
@@ -2783,7 +2779,7 @@ namespace ReactiveUI.Primitives.Advanced
 }
 namespace ReactiveUI.Primitives.Concurrency
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("CurrentThreadSequencer")]
     public sealed class CurrentThreadSequencer : ReactiveUI.Primitives.Concurrency.ISequencer
     {
         public CurrentThreadSequencer(System.TimeProvider timeProvider) { }
@@ -2803,7 +2799,7 @@ namespace ReactiveUI.Primitives.Concurrency
         void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item) { }
         void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item, long dueTimestamp) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ImmediateSequencer")]
     public sealed class ImmediateSequencer : ReactiveUI.Primitives.Concurrency.ISequencer
     {
         public ImmediateSequencer(System.TimeProvider timeProvider) { }
@@ -2819,6 +2815,14 @@ namespace ReactiveUI.Primitives.Concurrency
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> Create<TAbsolute, TValue>(ReactiveUI.Primitives.Concurrency.ISequencer scheduler, TValue state, System.Func<ReactiveUI.Primitives.Concurrency.ISequencer, TValue, System.IDisposable> action, TAbsolute dueTime) where TAbsolute : System.IComparable<TAbsolute> { }
         public static ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> Create<TAbsolute, TValue>(ReactiveUI.Primitives.Concurrency.ISequencer scheduler, TValue state, System.Func<ReactiveUI.Primitives.Concurrency.ISequencer, TValue, System.IDisposable> action, TAbsolute dueTime, System.Collections.Generic.IComparer<TAbsolute> comparer) where TAbsolute : System.IComparable<TAbsolute> { }
+    }
+    [System.Diagnostics.DebuggerDisplay("SequencedDisposable: IsDisposed = {IsDisposed}")]
+    public sealed class SequencedDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+    {
+        public SequencedDisposable(ReactiveUI.Primitives.Concurrency.ISequencer sequencer, System.IDisposable resource) { }
+        public bool IsDisposed { get; }
+        public ReactiveUI.Primitives.Concurrency.ISequencer Sequencer { get; }
+        public void Dispose() { }
     }
     public static class Sequencer
     {
@@ -2881,7 +2885,7 @@ namespace ReactiveUI.Primitives.Concurrency
             public bool IsImmediate { get; }
         }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("SynchronizationContextSequencer")]
     public sealed class SynchronizationContextSequencer : ReactiveUI.Primitives.Concurrency.ISequencer
     {
         public SynchronizationContextSequencer(System.Threading.SynchronizationContext context) { }
@@ -2893,7 +2897,7 @@ namespace ReactiveUI.Primitives.Concurrency
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item) { }
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item, long dueTimestamp) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("TaskPoolSequencer")]
     public sealed class TaskPoolSequencer : ReactiveUI.Primitives.Concurrency.ISequencer
     {
         public TaskPoolSequencer(System.Threading.Tasks.TaskFactory taskFactory) { }
@@ -2906,7 +2910,7 @@ namespace ReactiveUI.Primitives.Concurrency
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item) { }
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item, long dueTimestamp) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ThreadPoolSequencer: IsDisposed = {IsDisposed}")]
     public sealed class ThreadPoolSequencer : ReactiveUI.Primitives.Concurrency.ISequencer, System.IDisposable
     {
         public ThreadPoolSequencer(System.TimeProvider timeProvider) { }
@@ -2917,7 +2921,7 @@ namespace ReactiveUI.Primitives.Concurrency
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item) { }
         public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item, long dueTimestamp) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("VirtualClock")]
     public sealed class VirtualClock : System.TimeProvider, ReactiveUI.Primitives.Concurrency.ISequencer, ReactiveUI.Primitives.Concurrency.IStopwatchProvider, System.IServiceProvider
     {
         public VirtualClock() { }
@@ -2960,7 +2964,7 @@ namespace ReactiveUI.Primitives.Concurrency
         public static System.IDisposable ScheduleAbsolute(ReactiveUI.Primitives.Concurrency.VirtualClock scheduler, System.DateTimeOffset dueTime, System.Action action) { }
         public static System.IDisposable ScheduleRelative(ReactiveUI.Primitives.Concurrency.VirtualClock scheduler, System.TimeSpan dueTime, System.Action action) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("VirtualTimeSequencer<{typeof(TAbsolute).Name,nq},{typeof(TRelative).Name,nq}>")]
     public sealed class VirtualTimeSequencer<TAbsolute, TRelative> : ReactiveUI.Primitives.Concurrency.ISequencer, ReactiveUI.Primitives.Concurrency.IStopwatchProvider, System.IServiceProvider where TAbsolute : System.IComparable<TAbsolute>
     {
         public VirtualTimeSequencer(TAbsolute initialClock, System.Collections.Generic.IComparer<TAbsolute> comparer, System.Func<TAbsolute, TRelative, TAbsolute> add, System.Func<TAbsolute, System.DateTimeOffset> toDateTimeOffset, System.Func<System.TimeSpan, TRelative> toRelative) { }
@@ -3015,7 +3019,7 @@ namespace ReactiveUI.Primitives.Concurrency
             public System.IDisposable ScheduleRelative(TRelative dueTime, System.Action action) { }
         }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("WasmSequencer: IsDisposed = {IsDisposed}")]
     public sealed class WasmSequencer : ReactiveUI.Primitives.Concurrency.ISequencer, System.IDisposable
     {
         public WasmSequencer(System.TimeProvider timeProvider) { }
@@ -3037,7 +3041,7 @@ namespace ReactiveUI.Primitives.Core
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static ReactiveUI.Primitives.Core.Spark<T> CreateOnNext<T>(T value) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("Spark<{typeof(T).Name,nq}>: {ToString(),nq}")]
     [System.Serializable]
     public readonly record struct Spark<T> : System.IEquatable<ReactiveUI.Primitives.Core.Spark<T>>
     {
@@ -3155,6 +3159,8 @@ namespace ReactiveUI.Primitives.Extensions
         {
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<string> BufferUntil(char startsWith, char endsWith) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<string> BufferUntil(char startsWith, char endsWith, int? maxLength) { }
         }
         extension(System.IObservable<string> source)
         {
@@ -3223,9 +3229,13 @@ namespace ReactiveUI.Primitives.Extensions
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilIdle(System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilIdle(System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler, int? maxCount) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler, int? maxCount) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> CatchAndReturn(T fallback) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -3295,9 +3305,17 @@ namespace ReactiveUI.Primitives.Extensions
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> asyncSelector) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>> asyncSelector, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> asyncSelector, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsyncConcurrent<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsyncConcurrent<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsyncSequential<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsyncSequential<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int? maxPending) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectConstant<TResult>(TResult constant) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -3313,6 +3331,8 @@ namespace ReactiveUI.Primitives.Extensions
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeAsync(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError, System.Action onCompleted) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IDisposable SubscribeAsync(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action onCompleted) { }
@@ -3320,6 +3340,8 @@ namespace ReactiveUI.Primitives.Extensions
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError, System.Action onCompleted) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted, int? maxPending) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> SwitchIfEmpty(System.IObservable<T> fallback) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -3460,13 +3482,17 @@ namespace ReactiveUI.Primitives.Extensions.Operators
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static T? WaitForValue<T>(System.IObservable<T> source, ReactiveUI.Primitives.Concurrency.ISequencer scheduler, System.TimeSpan timeout) { }
     }
+    [System.Diagnostics.DebuggerDisplay("BufferUntilIdleObservable<{typeof(T).Name,nq}>: IdleTime = {_idleTime}, MaxCount = {_maxCount}")]
     public sealed class BufferUntilIdleObservable<T> : System.IObservable<System.Collections.Generic.IList<T>>
     {
         public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime) { }
         public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer scheduler) { }
+        public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer scheduler, int? maxCount) { }
         public System.IDisposable Subscribe(System.IObserver<System.Collections.Generic.IList<T>> observer) { }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static ReactiveUI.Primitives.Extensions.Operators.BufferUntilIdleObservable<T> Create(System.IObservable<T> source, System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler) { }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static ReactiveUI.Primitives.Extensions.Operators.BufferUntilIdleObservable<T> Create(System.IObservable<T> source, System.TimeSpan idleTime, ReactiveUI.Primitives.Concurrency.ISequencer? scheduler, int? maxCount) { }
     }
     public static class CachedObservables
     {
@@ -3706,6 +3732,7 @@ namespace ReactiveUI.Primitives.Signals
     {
         public PrioritySemaphoreSignal(int maxCount) { }
         public PrioritySemaphoreSignal(int maxCount, ReactiveUI.Primitives.Concurrency.ISequencer? sched) { }
+        public PrioritySemaphoreSignal(int maxCount, ReactiveUI.Primitives.Concurrency.ISequencer? sched, int? maxPending) { }
         public bool HasObservers { get; }
         public bool IsDisposed { get; }
         public int MaximumCount { get; set; }
@@ -3717,7 +3744,7 @@ namespace ReactiveUI.Primitives.Signals
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ReplaySignal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
     public sealed class ReplaySignal<T> : ReactiveUI.Primitives.Signals.ISignal<T>
     {
         public ReplaySignal() { }

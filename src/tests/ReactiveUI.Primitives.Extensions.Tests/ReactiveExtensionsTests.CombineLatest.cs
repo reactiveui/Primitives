@@ -21,6 +21,23 @@ public partial class ReactiveExtensionsTests
         await Assert.That(ex).IsNotNull();
     }
 
+    /// <summary>
+    /// Operators built over a missing source fail with <see cref="InvalidOperationException"/> naming it: when built
+    /// (a guarded field), or when subscribed (a guarded <c>Subscribe</c>).
+    /// </summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenOperatorSourceIsNull_ThenThrowsInvalidOperationNamingIt()
+    {
+        var missing = (IObservable<int>)null!;
+        var built = Assert.Throws<InvalidOperationException>(() => _ = missing.ThrottleUntilTrue(TimeSpan.Zero, static _ => true));
+        var subscribed = Assert.Throws<InvalidOperationException>(
+            static () => _ = ((IObservable<bool>)null!).WhereTrue().Subscribe(static _ => { }));
+
+        await Assert.That(built.Message).Contains("'source'");
+        await Assert.That(subscribed.Message).Contains("'source'");
+    }
+
     /// <summary>Exercises the <c>BooleanReduceObservable</c> ctor's fallback when the supplied
     /// <see cref = "IEnumerable{T}"/> is not also an <see cref = "IReadOnlyList{T}"/> - the cast
     /// fails, the null-coalescing operator falls through to <c>sources.ToList()</c>.</summary>

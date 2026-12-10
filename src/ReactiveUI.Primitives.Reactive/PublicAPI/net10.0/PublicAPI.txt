@@ -91,6 +91,8 @@ namespace ReactiveUI.Primitives.Extensions.Reactive
         {
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<string> BufferUntil(char startsWith, char endsWith) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<string> BufferUntil(char startsWith, char endsWith, int? maxLength) { }
         }
         extension(System.IObservable<string> source)
         {
@@ -166,9 +168,13 @@ namespace ReactiveUI.Primitives.Extensions.Reactive
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilIdle(System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler? scheduler) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilIdle(System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler? scheduler, int? maxCount) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod, System.Reactive.Concurrency.IScheduler? scheduler) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<System.Collections.Generic.IList<T>> BufferUntilInactive(System.TimeSpan inactivityPeriod, System.Reactive.Concurrency.IScheduler? scheduler, int? maxCount) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> CatchAndReturn(T fallback) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -238,9 +244,17 @@ namespace ReactiveUI.Primitives.Extensions.Reactive
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> asyncSelector) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>> asyncSelector, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsync<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> asyncSelector, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsyncConcurrent<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsyncConcurrent<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectAsyncSequential<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<TResult> SelectAsyncSequential<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>> selector, int? maxPending) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<TResult> SelectConstant<TResult>(TResult constant) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -256,6 +270,8 @@ namespace ReactiveUI.Primitives.Extensions.Reactive
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeAsync(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError, System.Action onCompleted) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IDisposable SubscribeAsync(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted, int? maxPending) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action onCompleted) { }
@@ -263,6 +279,8 @@ namespace ReactiveUI.Primitives.Extensions.Reactive
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError, System.Action onCompleted) { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IDisposable SubscribeSynchronous(System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted, int? maxPending) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> SwitchIfEmpty(System.IObservable<T> fallback) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -403,13 +421,17 @@ namespace ReactiveUI.Primitives.Extensions.Reactive.Operators
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static T? WaitForValue<T>(System.IObservable<T> source, System.Reactive.Concurrency.IScheduler scheduler, System.TimeSpan timeout) { }
     }
+    [System.Diagnostics.DebuggerDisplay("BufferUntilIdleObservable<{typeof(T).Name,nq}>: IdleTime = {_idleTime}, MaxCount = {_maxCount}")]
     public sealed class BufferUntilIdleObservable<T> : System.IObservable<System.Collections.Generic.IList<T>>
     {
         public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime) { }
         public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler scheduler) { }
+        public BufferUntilIdleObservable(System.IObservable<T> source, System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler scheduler, int? maxCount) { }
         public System.IDisposable Subscribe(System.IObserver<System.Collections.Generic.IList<T>> observer) { }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static ReactiveUI.Primitives.Extensions.Reactive.Operators.BufferUntilIdleObservable<T> Create(System.IObservable<T> source, System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler? scheduler) { }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static ReactiveUI.Primitives.Extensions.Reactive.Operators.BufferUntilIdleObservable<T> Create(System.IObservable<T> source, System.TimeSpan idleTime, System.Reactive.Concurrency.IScheduler? scheduler, int? maxCount) { }
     }
     public static class CachedObservables
     {
@@ -1014,6 +1036,8 @@ namespace ReactiveUI.Primitives.Reactive
             public System.IObservable<TResult> SelectMany<TCollection, TResult>(System.Func<T, System.IObservable<TCollection>> collectionSelector, System.Func<T, TCollection, TResult> resultSelector) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> Serialize() { }
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            public System.IObservable<T> Serialize(int? maxPending) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
             public System.IObservable<T> StartWith(System.Collections.Generic.IEnumerable<T> values) { }
             [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -2398,12 +2422,6 @@ namespace ReactiveUI.Primitives.Reactive.Advanced
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public void SetSubscription(System.IDisposable subscription) { }
     }
-    [System.Diagnostics.DebuggerDisplay("KeepNotNullSignal: Source = {_source}")]
-    public sealed class KeepNotNullSignal<T> : System.IObservable<T> where T : class
-    {
-        public KeepNotNullSignal(System.IObservable<T?> source) { }
-        public System.IDisposable Subscribe(System.IObserver<T> observer) { }
-    }
     [System.Diagnostics.DebuggerDisplay("KeepTypeSignal: Source = {_source}")]
     public sealed class KeepTypeSignal<TResult> : System.IObservable<TResult>
     {
@@ -2914,6 +2932,7 @@ namespace ReactiveUI.Primitives.Reactive.Advanced
     public sealed class SerializeSignal<T> : System.IObservable<T>
     {
         public SerializeSignal(System.IObservable<T> source) { }
+        public SerializeSignal(System.IObservable<T> source, int? maxPending) { }
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
     [System.Diagnostics.DebuggerDisplay("ShiftCoordinator: Source = {_source}")]
@@ -3307,7 +3326,6 @@ namespace ReactiveUI.Primitives.Reactive.Advanced
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.IObservable<TResult> source, System.Threading.CancellationToken token) { }
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.Threading.Tasks.Task<TResult> asyncTask, System.Action? action) { }
         public static System.Threading.Tasks.Task<TResult?> HandleCancellationAsync<TResult>(System.IObservable<TResult> source, System.Action? action, System.Threading.CancellationToken token) { }
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public static void Register(System.Threading.Tasks.Task task) { }
         public static System.Threading.Tasks.Task<(TResult Value, bool IsCanceled)> WhenCancelledAsync<TResult>(System.Threading.Tasks.Task<TResult> asyncTask, System.Threading.CancellationToken cancellationToken) { }
     }
@@ -3539,7 +3557,7 @@ namespace ReactiveUI.Primitives.Reactive.Core
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static ReactiveUI.Primitives.Reactive.Core.Spark<T> CreateOnNext<T>(T value) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("Spark<{typeof(T).Name,nq}>: {ToString(),nq}")]
     [System.Serializable]
     public readonly record struct Spark<T> : System.IEquatable<ReactiveUI.Primitives.Reactive.Core.Spark<T>>
     {
@@ -3598,6 +3616,7 @@ namespace ReactiveUI.Primitives.Reactive.Signals
     {
         public PrioritySemaphoreSignal(int maxCount) { }
         public PrioritySemaphoreSignal(int maxCount, System.Reactive.Concurrency.IScheduler? sched) { }
+        public PrioritySemaphoreSignal(int maxCount, System.Reactive.Concurrency.IScheduler? sched, int? maxPending) { }
         public bool HasObservers { get; }
         public bool IsDisposed { get; }
         public int MaximumCount { get; set; }
@@ -3609,7 +3628,7 @@ namespace ReactiveUI.Primitives.Reactive.Signals
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ReplaySignal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
     public sealed class ReplaySignal<T> : ReactiveUI.Primitives.Signals.ISignal<T>
     {
         public ReplaySignal() { }

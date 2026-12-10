@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using CsCheck;
 using ReactiveUI.Primitives.Signals;
 
@@ -76,16 +77,27 @@ public partial class LinqExtensionsTests
                 && Assert.Throws<ArgumentOutOfRangeException>(() => source.Skip(count)) is not null;
         })).ThrowsNothing();
 
-    /// <summary>TakeWhile and SkipWhile split the source at the first value that fails the predicate.</summary>
+    /// <summary>
+    /// TakeWhile and SkipWhile split the source at the first value that fails the predicate, for list sources, for
+    /// ranges (which take a dedicated loop, including a predicate that holds for the whole range) and for a reference type.
+    /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
     public async Task TakeWhileAndSkipWhile_WhenGivenAnySource_ThenMatchLinq() =>
         await Assert.That(static () => SourcesWithCounts.Sample(static (values, threshold) =>
         {
             var limit = threshold % (ValueMaximum + 1);
+            var length = values.Count;
+            var range = Enumerable.Range(0, length).ToArray();
+            var text = values.Select(static x => x.ToString(CultureInfo.InvariantCulture)).ToArray();
+            var textLimit = limit.ToString(CultureInfo.InvariantCulture);
 
             return Matches(values.ToSignal().TakeWhile(x => x <= limit), values.TakeWhile(x => x <= limit))
-                && Matches(values.ToSignal().SkipWhile(x => x <= limit), values.SkipWhile(x => x <= limit));
+                && Matches(values.ToSignal().SkipWhile(x => x <= limit), values.SkipWhile(x => x <= limit))
+                && Matches(Signal.Range(0, length).TakeWhile(x => x <= limit), range.TakeWhile(x => x <= limit))
+                && Matches(Signal.Range(0, length).SkipWhile(x => x <= limit), range.SkipWhile(x => x <= limit))
+                && Matches(Signal.Range(0, length).SkipWhile(static _ => true), [])
+                && Matches(text.ToSignal().SkipWhile(x => x != textLimit), text.SkipWhile(x => x != textLimit));
         })).ThrowsNothing();
 
     /// <summary>Distinct and DistinctBy keep the first occurrence of each value or key.</summary>

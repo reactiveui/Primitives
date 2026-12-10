@@ -575,54 +575,32 @@ public class ParityHelpersOperatorFusionsTests
         await Assert.That(values).IsCollectionEqualTo([Two]);
     }
 
-    /// <summary>Verifies that an unhandled exception thrown by the downstream observer inside
-    /// <c>ThrottleDistinct</c>'s delayed-emit task is routed to
-    /// <see cref="UnhandledExceptionHandler"/>.</summary>
+    /// <summary>Verifies that an exception thrown by the downstream observer after the delay of
+    /// <c>Throttle</c> or <c>ThrottleDistinct</c> is routed to <see cref="UnhandledExceptionHandler"/>.</summary>
+    /// <param name="distinct">Whether to use <c>ThrottleDistinct</c> rather than <c>Throttle</c>.</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenThrottleDistinctDownstreamThrowsInDelay_ThenRoutedToUnhandled()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task WhenThrottleDownstreamThrowsInDelay_ThenRoutedToUnhandled(bool distinct)
     {
         using UnhandledExceptionCapture unhandled = new();
         ManualTimeProvider time = new();
+        var message = distinct ? DownstreamThrowsMessage : ThrottleDownstreamThrowsMessage;
+        var window = TimeSpan.FromMilliseconds(ThrottleWindowMilliseconds);
 
         var signal = Signal.Create<int>();
-        ThrowingAsyncWitness<int> throwingObserver = new(new InvalidOperationException(DownstreamThrowsMessage));
+        ThrowingAsyncWitness<int> throwingObserver = new(new InvalidOperationException(message));
+        var throttled = distinct ? signal.Values.ThrottleDistinct(window, time) : signal.Values.Throttle(window, time);
 
-        await using var sub = await signal.Values
-            .ThrottleDistinct(TimeSpan.FromMilliseconds(ThrottleWindowMilliseconds), time)
-            .SubscribeAsync(throwingObserver, CancellationToken.None);
+        await using var sub = await throttled.SubscribeAsync(throwingObserver, CancellationToken.None);
 
         await signal.OnNextAsync(One, CancellationToken.None);
         await time.FireNextAsync();
-        var exception = await unhandled.WaitForAsync(DownstreamThrowsMessage);
+        var exception = await unhandled.WaitForAsync(message);
 
         await Assert.That(exception).IsNotNull();
-        await Assert.That(exception!.Message).IsEqualTo(DownstreamThrowsMessage);
-    }
-
-    /// <summary>Verifies that an exception thrown by the downstream observer inside <c>Throttle</c>'s
-    /// post-delay forwarding is caught by the operator's <c>catch (Exception e)</c> block and
-    /// routed through <see cref="UnhandledExceptionHandler"/>.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenThrottleDownstreamThrowsInDelay_ThenRoutedToUnhandled()
-    {
-        using UnhandledExceptionCapture unhandled = new();
-        ManualTimeProvider time = new();
-
-        var signal = Signal.Create<int>();
-        ThrowingAsyncWitness<int> throwingObserver = new(new InvalidOperationException(ThrottleDownstreamThrowsMessage));
-
-        await using var sub = await signal.Values
-            .Throttle(TimeSpan.FromMilliseconds(ThrottleWindowMilliseconds), time)
-            .SubscribeAsync(throwingObserver, CancellationToken.None);
-
-        await signal.OnNextAsync(One, CancellationToken.None);
-        await time.FireNextAsync();
-        var exception = await unhandled.WaitForAsync(ThrottleDownstreamThrowsMessage);
-
-        await Assert.That(exception).IsNotNull();
-        await Assert.That(exception!.Message).IsEqualTo(ThrottleDownstreamThrowsMessage);
+        await Assert.That(exception!.Message).IsEqualTo(message);
     }
 
     /// <summary>Verifies that a newer pending value suppresses an older delay.</summary>

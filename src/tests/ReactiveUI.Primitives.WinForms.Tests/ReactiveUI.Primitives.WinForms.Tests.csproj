@@ -25,6 +25,7 @@
       <ItemGroup>
         <ProjectReference Include="..\..\ReactiveUI.Primitives.WinForms\ReactiveUI.Primitives.WinForms.csproj"/>
         <Compile Include="ControlSequencerTests.cs"/>
+        <Compile Include="..\Shared\CancellableWorkItem.cs" Link="Shared\CancellableWorkItem.cs"/>
         <Compile Remove="CrossPlatformPlaceholderTests.cs"/>
       </ItemGroup>
     </When>

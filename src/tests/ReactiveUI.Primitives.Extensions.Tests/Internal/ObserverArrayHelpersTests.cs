@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Internal;
 
@@ -12,8 +13,11 @@ public class ObserverArrayHelpersTests
     /// <summary>Sentinel value broadcast through the helper.</summary>
     private const int Sentinel = 7;
 
-    /// <summary>Expected length of the array after removing one observer from three.</summary>
-    private const int RemainingLengthAfterRemoveFromThree = 2;
+    /// <summary>The fewest observers that make removal copy into a new array rather than return the empty one.</summary>
+    private const int MinObserversForCopy = 2;
+
+    /// <summary>The most observers a generated array holds.</summary>
+    private const int MaxObservers = 8;
 
     /// <summary>Verifies <see cref="ObserverArrayHelpers.Broadcast{T}"/> short-circuits when the observer array is empty.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
@@ -73,62 +77,18 @@ public class ObserverArrayHelpersTests
         await Assert.That(result).IsSameReferenceAs(empty);
     }
 
-    /// <summary>Verifies <see cref="ObserverArrayHelpers.RemoveOrNull{T}"/> removes the first observer from a multi-element array (no left copy, full right copy).</summary>
+    /// <summary>For any array of two or more observers and any position, removal drops that observer and keeps the others in order.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenRemoveFirstFromThree_ThenLeavesTrailingPair()
-    {
-        IObserver<int>[] empty = [];
-        RecordingWitness<int> a = new();
-        RecordingWitness<int> b = new();
-        RecordingWitness<int> c = new();
-        IObserver<int>[] current = [a, b, c];
-
-        var result = ObserverArrayHelpers.RemoveOrNull(current, a, empty);
-
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.Length).IsEqualTo(RemainingLengthAfterRemoveFromThree);
-        await Assert.That(ReferenceEquals(result[0], b)).IsTrue();
-        await Assert.That(ReferenceEquals(result[1], c)).IsTrue();
-    }
-
-    /// <summary>Verifies <see cref="ObserverArrayHelpers.RemoveOrNull{T}"/> removes the middle observer (both left and right copies non-empty).</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenRemoveMiddleFromThree_ThenLeavesFirstAndLast()
-    {
-        IObserver<int>[] empty = [];
-        RecordingWitness<int> a = new();
-        RecordingWitness<int> b = new();
-        RecordingWitness<int> c = new();
-        IObserver<int>[] current = [a, b, c];
-
-        var result = ObserverArrayHelpers.RemoveOrNull(current, b, empty);
-
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.Length).IsEqualTo(RemainingLengthAfterRemoveFromThree);
-        await Assert.That(ReferenceEquals(result[0], a)).IsTrue();
-        await Assert.That(ReferenceEquals(result[1], c)).IsTrue();
-    }
-
-    /// <summary>Verifies <see cref="ObserverArrayHelpers.RemoveOrNull{T}"/> removes the last observer (full left copy, no right copy).</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenRemoveLastFromThree_ThenLeavesLeadingPair()
-    {
-        IObserver<int>[] empty = [];
-        RecordingWitness<int> a = new();
-        RecordingWitness<int> b = new();
-        RecordingWitness<int> c = new();
-        IObserver<int>[] current = [a, b, c];
-
-        var result = ObserverArrayHelpers.RemoveOrNull(current, c, empty);
-
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.Length).IsEqualTo(RemainingLengthAfterRemoveFromThree);
-        await Assert.That(ReferenceEquals(result[0], a)).IsTrue();
-        await Assert.That(ReferenceEquals(result[1], b)).IsTrue();
-    }
+    public async Task RemoveOrNullRemovesOneObserverAndKeepsOrderForAnyPosition() =>
+        await Assert.That(static () => Gen.Int[MinObserversForCopy, MaxObservers].SelectMany(static count => Gen.Select(Gen.Const(count), Gen.Int[0, count - 1]))
+            .Sample(static (count, position) =>
+            {
+                IObserver<int>[] current = [.. Enumerable.Range(0, count).Select(static _ => (IObserver<int>)new RecordingWitness<int>())];
+                var result = ObserverArrayHelpers.RemoveOrNull(current, current[position], []);
+                IObserver<int>[] expected = [.. current[..position], .. current[(position + 1)..]];
+                return result is not null && result.Length == expected.Length && result.Zip(expected).All(static pair => ReferenceEquals(pair.First, pair.Second));
+            })).ThrowsNothing();
 
     /// <summary>Recording observer used to verify <c>Broadcast</c> reaches each slot.</summary>
     /// <typeparam name="T">The element type.</typeparam>

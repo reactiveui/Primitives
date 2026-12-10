@@ -4,7 +4,10 @@
 
 using System.Reactive.Disposables;
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Reactive.Concurrency;
+using ReactiveUI.Primitives.Tests.Shared;
+using CountingDisposable = ReactiveUI.Primitives.Disposables.CountingDisposable;
 
 namespace ReactiveUI.Primitives.Reactive.Tests;
 
@@ -109,6 +112,34 @@ public sealed class WasmSchedulerTests
         await Assert.That(await executed.Task).IsEqualTo(StatePayload);
     }
 
+    /// <summary>Verifies a scheduler built while execution-context flow is already suppressed still drains its work.</summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    [Test]
+    public async Task SchedulerBuiltWithFlowSuppressedExecutes()
+    {
+        ManualTimeProvider timeProvider = new();
+        WasmScheduler scheduler;
+
+        // The flow control must be undone on the thread that suppressed it, so nothing awaits inside this block.
+        using (ExecutionContext.SuppressFlow())
+        {
+            scheduler = new(timeProvider);
+        }
+
+        using (scheduler)
+        {
+            var executed = 0;
+            _ = scheduler.Schedule(StatePayload, (_, state) =>
+            {
+                executed = state;
+                return Disposable.Empty;
+            });
+            timeProvider.FireAll();
+
+            await Assert.That(executed).IsEqualTo(StatePayload);
+        }
+    }
+
     /// <summary>Verifies a burst of immediate work executes in FIFO order.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     [Test]
@@ -195,6 +226,28 @@ public sealed class WasmSchedulerTests
         await Assert.That(await delayed.Task).IsTrue();
         await Assert.That(await immediate.Task).IsTrue();
     }
+
+    /// <summary>
+    /// For any schedule of immediate and delayed work with some of it cancelled, firing the timers runs each live item
+    /// exactly once and never runs a cancelled one.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    [Test]
+    public async Task AnyScheduleRunsEachLiveItemOnce() =>
+        await Assert.That(static () => SequencerScheduleCheck.Plans.Sample(static plan =>
+        {
+            ManualTimeProvider timeProvider = new();
+            using WasmScheduler scheduler = new(timeProvider);
+            return SequencerScheduleCheck.RunsEachLiveItemOnce(
+                plan,
+                (delay, action) => System.Reactive.Concurrency.Scheduler.Schedule(scheduler, TimeSpan.FromMilliseconds(delay), action),
+                () =>
+                {
+                    // Delayed work moves to the drain timer when its own timer fires, so fire twice.
+                    timeProvider.FireAll();
+                    timeProvider.FireAll();
+                });
+        })).ThrowsNothing();
 
     /// <summary>Verifies disposing a delayed work item before it is due cancels it, so a late callback is dropped.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
@@ -602,16 +655,6 @@ public sealed class WasmSchedulerTests
     /// <summary>Creates a scheduler with manually dispatched timers.</summary>
     /// <returns>The isolated scheduler.</returns>
     private static WasmScheduler CreateIsolatedScheduler() => new(new ManualTimeProvider());
-
-    /// <summary>Counts every release, including duplicate calls.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of release calls.</summary>
-        internal int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
-    }
 
     /// <summary>Stores timer callbacks until the test dispatches them.</summary>
     private sealed class ManualTimeProvider : TimeProvider

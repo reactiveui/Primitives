@@ -15,10 +15,16 @@ public partial class ContainerDisposableTests
     /// <summary>The maximum number of registrations and lifecycle changes.</summary>
     private const int ScriptLimit = 32;
 
-    /// <summary>The disposal command in the generated script.</summary>
-    private const int DisposeCommand = 3;
+    /// <summary>The clear command in the generated script; lower commands add a registration through one of the views.</summary>
+    private const int ClearCommand = 3;
 
-    /// <summary>Clear and Dispose release registrations through both faces, and additions after Dispose are released immediately.</summary>
+    /// <summary>The disposal command in the generated script.</summary>
+    private const int DisposeCommand = 4;
+
+    /// <summary>The add command that registers through the composite view.</summary>
+    private const int CompositeAddCommand = 1;
+
+    /// <summary>Clear and Dispose release registrations made through every path, and additions after Dispose are released immediately.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public async Task RegistrationsThroughBothFacesAreReleasedExactlyOnce() =>
@@ -32,11 +38,11 @@ public partial class ContainerDisposableTests
             {
                 switch (commands[index])
                 {
-                    case 0 or 1:
+                    case < ClearCommand:
                     {
                         var registration = index;
                         var item = new ActionDisposable(() => disposalCounts[registration]++);
-                        AddRegistration(container, item, commands[index] == 0);
+                        AddRegistration(container, item, commands[index]);
                         if (!disposed)
                         {
                             retained.Add(index);
@@ -76,23 +82,27 @@ public partial class ContainerDisposableTests
             }
 
             container.Dispose();
-            return disposalCounts.Where((_, index) => commands[index] is 0 or 1).All(static count => count == 1);
+            return disposalCounts.Where((_, index) => commands[index] < ClearCommand).All(static count => count == 1);
         })).ThrowsNothing();
 
-    /// <summary>Registers an item either directly or through the composite view.</summary>
-    /// <param name="container">The owner of both registrations.</param>
+    /// <summary>Registers an item directly, through the composite view, or through <c>DisposeWith</c>.</summary>
+    /// <param name="container">The owner of the registrations.</param>
     /// <param name="item">The item to register.</param>
-    /// <param name="direct">Whether to use the direct view.</param>
-    private static void AddRegistration(ContainerDisposable container, ActionDisposable item, bool direct)
+    /// <param name="command">The add command that picks the path.</param>
+    private static void AddRegistration(ContainerDisposable container, ActionDisposable item, int command)
     {
-        if (direct)
+        if (command == 0)
         {
             container.Add(item);
         }
-        else
+        else if (command == CompositeAddCommand)
         {
             CompositeDisposable composite = container;
             composite.Add(item);
+        }
+        else
+        {
+            _ = item.DisposeWith(container);
         }
     }
 }

@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -22,6 +21,7 @@ public sealed class R3AsyncBridgeGenerator : IIncrementalGenerator
                                         /// <summary>
                                         /// Async adapter methods emitted only for compilations that already reference R3Async and ReactiveUI.Primitives.Async.
                                         /// </summary>
+                                        [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                         internal static class R3AsyncObservableBridge
                                         {
                                             /// <summary>
@@ -136,18 +136,24 @@ public sealed class R3AsyncBridgeGenerator : IIncrementalGenerator
                                         """;
 
     /// <inheritdoc />
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Initialize(IncrementalGeneratorInitializationContext context) =>
-        context.RegisterSourceOutput(context.CompilationProvider, static (output, compilation) =>
-        {
-            if (compilation.GetTypeByMetadataName("R3Async.AsyncObservable`1") is null
-                || compilation.GetTypeByMetadataName("R3Async.AsyncObserver`1") is null
-                || compilation.GetTypeByMetadataName("R3Async.Result") is null
-                || compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is null)
-            {
-                return;
-            }
+    public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        // The bridge type is internal; embedding hides it from assemblies granted InternalsVisibleTo.
+        context.RegisterPostInitializationOutput(static output => output.AddEmbeddedAttributeDefinition());
 
-            output.AddSource("R3AsyncObservableBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
+        // Reduced to a bool so a compilation edit re-emits the bridge only when the answer changes.
+        var available = context.CompilationProvider.Select(static (compilation, _) =>
+            compilation.GetTypeByMetadataName("R3Async.AsyncObservable`1") is not null
+            && compilation.GetTypeByMetadataName("R3Async.AsyncObserver`1") is not null
+            && compilation.GetTypeByMetadataName("R3Async.Result") is not null
+            && compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is not null);
+
+        context.RegisterSourceOutput(available, static (output, isAvailable) =>
+        {
+            if (isAvailable)
+            {
+                output.AddSource("R3AsyncObservableBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
+            }
         });
+    }
 }

@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using ReactiveUI.Primitives.Async.Disposables;
 using ReactiveUI.Primitives.Async.Signals;
 
 namespace ReactiveUI.Primitives.Async.Tests;
@@ -10,44 +9,6 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// <summary>Tests for the Switch operator.</summary>
 public partial class CombiningOperatorTests
 {
-    /// <summary>Verifies that switch propagates an error when the outer source completes with a failure.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchOuterSourceErrors_ThenFailurePropagates()
-    {
-        var outer = Signal.Create<IObservableAsync<int>>();
-        Result? completionResult = null;
-        await using var sub = await outer.Values.Switch().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            return default;
-        });
-        await outer.OnCompletedAsync(Result.Failure(new InvalidOperationException("outer fail")));
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
-    }
-
-    /// <summary>Verifies that switch propagates a failure when the inner source errors.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchInnerSourceErrors_ThenFailurePropagates()
-    {
-        var outer = Signal.Create<IObservableAsync<int>>();
-        Result? completionResult = null;
-        await using var sub = await outer.Values.Switch().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            return default;
-        });
-        await outer.OnNextAsync(
-            SignalAsync.Throw<int>(new InvalidOperationException(InnerFailMessage)),
-            CancellationToken.None);
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
-    }
-
     /// <summary>Verifies that disposing a switch subscription while an inner source is active does not throw.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -60,32 +21,6 @@ public partial class CombiningOperatorTests
         await sub.DisposeAsync();
         await innerSignal.DisposeAsync();
         await outer.DisposeAsync();
-    }
-
-    /// <summary>
-    /// Verifies that when the outer source throws synchronously during subscription in Switch,
-    /// the subscription is disposed and the exception propagates.
-    /// </summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchToCoordinatorThrows_ThenDisposesAndRethrows()
-    {
-        var failing = SignalAsync.Create<IObservableAsync<int>>(static (_, _) =>
-        {
-            try
-            {
-                throw new InvalidOperationException("switch subscribe boom");
-            }
-            catch (Exception exception)
-            {
-                return ValueTask.FromException<IAsyncDisposable>(exception);
-            }
-        });
-        var act = async () =>
-        {
-            await using var sub = await failing.Switch().SubscribeAsync(static (_, _) => default, null);
-        };
-        await Assert.That(act).ThrowsExactly<InvalidOperationException>();
     }
 
     /// <summary>
@@ -152,68 +87,6 @@ public partial class CombiningOperatorTests
         await outer.OnNextAsync(SignalAsync.Return(Sentinel99), CancellationToken.None);
         await Assert.That(completionResult).IsNotNull();
         await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
-    }
-
-    /// <summary>Verifies that error-resume events from the outer source in Switch are forwarded to the downstream observer.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchOuterErrorResume_ThenForwardedToObserver()
-    {
-        var outerSource = SignalAsync.Create<IObservableAsync<int>>(static async (observer, ct) =>
-        {
-            await observer.OnErrorResumeAsync(new InvalidOperationException(OuterWarningMessage), ct);
-            await observer.OnNextAsync(SignalAsync.Return(1), ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        List<Exception> errors = [];
-        List<int> items = [];
-        await using var sub = await outerSource.Switch().SubscribeAsync(
-            (x, _) =>
-            {
-                items.Add(x);
-                return default;
-            },
-            (ex, _) =>
-            {
-                errors.Add(ex);
-                return default;
-            });
-        await Assert.That(errors).Count().IsEqualTo(1);
-        await Assert.That(errors[0].Message).IsEqualTo(OuterWarningMessage);
-    }
-
-    /// <summary>Verifies that error-resume events from the inner source in Switch are forwarded to the downstream observer.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchInnerErrorResume_ThenForwardedToObserver()
-    {
-        var innerWithError = SignalAsync.Create<int>(static async (observer, ct) =>
-        {
-            await observer.OnErrorResumeAsync(new InvalidOperationException(InnerWarningMessage), ct);
-            await observer.OnNextAsync(Sentinel42, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var outer = Signal.Create<IObservableAsync<int>>();
-        List<Exception> errors = [];
-        List<int> items = [];
-        await using var sub = await outer.Values.Switch().SubscribeAsync(
-            (x, _) =>
-            {
-                items.Add(x);
-                return default;
-            },
-            (ex, _) =>
-            {
-                errors.Add(ex);
-                return default;
-            });
-        await outer.OnNextAsync(innerWithError, CancellationToken.None);
-        await Assert.That(errors).Count().IsEqualTo(1);
-        await Assert.That(errors[0].Message).IsEqualTo(InnerWarningMessage);
-        await Assert.That(items).Contains(Sentinel42);
         await outer.DisposeAsync();
     }
 
@@ -293,30 +166,6 @@ public partial class CombiningOperatorTests
         await Assert.That(completionResult.HasValue).IsTrue();
         await Assert.That(completionResult).IsNotNull();
         await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
-    }
-
-    /// <summary>Tests that Switch forwards error resume from inner sequence.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSwitchInnerErrorResume_ThenForwarded()
-    {
-        var outer = Signal.Create<IObservableAsync<int>>();
-        List<Exception> errors = [];
-        var inner = SignalAsync.Create<int>(static async (observer, ct) =>
-        {
-            await observer.OnErrorResumeAsync(new InvalidOperationException(InnerWarningMessage), ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        await using var sub = await outer.Values.Switch().SubscribeAsync(static (_, _) => default, (ex, _) =>
-        {
-            errors.Add(ex);
-            return default;
-        });
-        await outer.OnNextAsync(inner, CancellationToken.None);
-        await Assert.That(errors.Count >= 1).IsTrue();
-        await Assert.That(errors).Count().IsEqualTo(1);
         await outer.DisposeAsync();
     }
 

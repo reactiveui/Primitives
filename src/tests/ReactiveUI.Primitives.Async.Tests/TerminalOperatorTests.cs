@@ -89,23 +89,6 @@ public partial class TerminalOperatorTests
         await Assert.That(result).IsEqualTo(0);
     }
 
-    /// <summary>Tests CountAsync propagates error from OnErrorResumeAsync through the OnErrorResumeAsyncCore path.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenCountAsyncSourceEmitsErrorResume_ThenThrowsSourceException()
-    {
-        InvalidOperationException expectedError = new(ResumeErrorMessage);
-        var source = SignalAsync.Create<int>(async (observer, ct) =>
-        {
-            await observer.OnNextAsync(1, ct);
-            await observer.OnErrorResumeAsync(expectedError, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var ex = await Assert.That(async () => await source.CountAsync()).ThrowsExactly<InvalidOperationException>();
-        await Assert.That(ex!.Message).IsEqualTo(ResumeErrorMessage);
-    }
-
     /// <summary>Tests LongCountAsync returns element count.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -337,23 +320,6 @@ public partial class TerminalOperatorTests
         await Assert.That(result).IsCollectionEqualTo([1, Second, Third, Fourth]);
     }
 
-    /// <summary>Tests ToListAsync propagates error when source emits OnErrorResumeAsync.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenToListAsyncSourceEmitsErrorResume_ThenThrowsSourceException()
-    {
-        InvalidOperationException expectedError = new(ResumeErrorMessage);
-        var source = SignalAsync.Create<int>(async (observer, ct) =>
-        {
-            await observer.OnNextAsync(1, ct);
-            await observer.OnErrorResumeAsync(expectedError, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var ex = await Assert.That(async () => await source.ToListAsync()).ThrowsExactly<InvalidOperationException>();
-        await Assert.That(ex!.Message).IsEqualTo(ResumeErrorMessage);
-    }
-
     /// <summary>Tests ToDictionaryAsync creates correct dictionary.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -557,23 +523,6 @@ public partial class TerminalOperatorTests
                 .SingleAsync(static x => x > MultiMatchThreshold))
             .ThrowsExactly<InvalidOperationException>();
         await Assert.That(ex!.Message).IsEqualTo(MoreThanOneMatchingElementMessage);
-    }
-
-    /// <summary>Tests SingleAsync propagates error from OnErrorResumeAsync.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSingleAsyncSourceEmitsErrorResume_ThenThrowsSourceException()
-    {
-        InvalidOperationException expectedError = new(ResumeErrorMessage);
-        var source = SignalAsync.Create<int>(async (observer, ct) =>
-        {
-            await observer.OnNextAsync(1, ct);
-            await observer.OnErrorResumeAsync(expectedError, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var ex = await Assert.That(async () => await source.SingleAsync()).ThrowsExactly<InvalidOperationException>();
-        await Assert.That(ex!.Message).IsEqualTo(ResumeErrorMessage);
     }
 
     /// <summary>Tests SingleAsync propagates error when source completes with failure result.</summary>

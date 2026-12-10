@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Disposables;
 
@@ -56,7 +55,7 @@ public partial class WitnessTests
     /// <returns>A task representing the asynchronous operation.</returns>
     private static async Task AssertForwardingWitnessForwardsEachNotification()
     {
-        Recorder<int> forwarded = new();
+        RecordingWitness<int> forwarded = new();
         ForwardingWitness<int> forwarding = new(forwarded);
         InvalidOperationException forwardingError = new("forwarding");
         forwarding.OnNext(Two);
@@ -108,31 +107,6 @@ public partial class WitnessTests
         await Assert.That(safeValues.SequenceEqual([One])).IsTrue();
         await Assert.That(safeErrors.Count).IsEqualTo(0);
         await Assert.That(safeCompleted).IsEqualTo(1);
-    }
-
-    /// <summary>Records observer notifications.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class Recorder<T> : IObserver<T>
-    {
-        /// <summary>Gets observed values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets observed errors.</summary>
-        public List<Exception> Errors { get; } = [];
-
-        /// <summary>Gets the number of completion notifications.</summary>
-        public int Completed { get; private set; }
-
-        /// <inheritdoc/>
-        public void OnCompleted() => Completed++;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
     }
 
     /// <summary>Observable with a disposable subscription tracker and captured observer.</summary>

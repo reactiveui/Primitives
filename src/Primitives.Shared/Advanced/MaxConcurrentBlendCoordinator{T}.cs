@@ -114,8 +114,11 @@ public sealed class MaxConcurrentBlendCoordinator<T> : IDisposable
             if (enumerator?.MoveNext() != true)
             {
                 DisposeEnumerator();
-                if (Interlocked.Exchange(ref _enumerationCompleted, 1) == 0
-                    && Interlocked.Decrement(ref _active) == 0)
+
+                // Only the thread that raised _requests from zero runs this method, and it saw the flag clear above,
+                // so this is the one place that sets it.
+                Volatile.Write(ref _enumerationCompleted, 1);
+                if (Interlocked.Decrement(ref _active) == 0)
                 {
                     Volatile.Write(ref _done, 1);
                     _delivery.OnCompleted(new PendingDrain(this));
@@ -188,7 +191,8 @@ public sealed class MaxConcurrentBlendCoordinator<T> : IDisposable
 
     /// <summary>Disposes the enumerable source exactly once.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DisposeEnumerator() => Interlocked.Exchange(ref _enumerator, null)?.Dispose();
+    private void DisposeEnumerator() =>
+        Interlocked.Exchange(ref _enumerator, null)?.Dispose();
 
     /// <summary>Drains this coordinator's queued notifications for the delivery gate.</summary>
     /// <param name="Owner">The coordinator.</param>

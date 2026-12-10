@@ -887,23 +887,6 @@ public partial class SignalOperatorMixinsTests
         public int GetHashCode(int obj) => obj;
     }
 
-    /// <summary>An observable that captures the most recent subscribing observer.</summary>
-    /// <typeparam name="T">The type of the observable sequence elements.</typeparam>
-    private sealed class CapturingObservable<T> : IObservable<T>
-    {
-        /// <summary>Gets the most recently captured observer, if any.</summary>
-        public IObserver<T>? Observer { get; private set; }
-
-        /// <summary>Captures the supplied observer for later use.</summary>
-        /// <param name="observer">The observer to capture.</param>
-        /// <returns>An empty disposable.</returns>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            Observer = observer;
-            return EmptyDisposable.Instance;
-        }
-    }
-
     /// <summary>Observable with a tracked disposable subscription and captured observer.</summary>
     /// <typeparam name="T">The source value type.</typeparam>
     private sealed class TrackingDisposableObservable<T> : IObservable<T>

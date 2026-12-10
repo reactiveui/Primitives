@@ -211,9 +211,9 @@ public class DisposableSlotBenchmarks
     /// <summary>Creates Primitives inner disposables.</summary>
     /// <param name="count">The number to create.</param>
     /// <returns>The disposables.</returns>
-    private static BooleanDisposable[] CreatePrimitives(int count)
+    private static FlagDisposable[] CreatePrimitives(int count)
     {
-        var items = new BooleanDisposable[count];
+        var items = new FlagDisposable[count];
         for (var i = 0; i < count; i++)
         {
             items[i] = new();
@@ -239,7 +239,7 @@ public class DisposableSlotBenchmarks
     /// <summary>Counts the Primitives disposables that report disposed.</summary>
     /// <param name="items">The disposables to inspect.</param>
     /// <returns>The disposed count.</returns>
-    private static int CountDisposed(BooleanDisposable[] items)
+    private static int CountDisposed(FlagDisposable[] items)
     {
         var count = 0;
         foreach (var item in items)

@@ -186,7 +186,6 @@ public sealed record AsyncContext
         /// <summary>Posts a continuation to the supplied synchronization context.</summary>
         /// <param name="context">The context receiving the continuation.</param>
         /// <param name="continuation">The continuation to invoke.</param>
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void PostContinuation(SynchronizationContext context, Action continuation) =>
             context.Post(static c => ((Action)c!).Invoke(), continuation);
@@ -194,7 +193,6 @@ public sealed record AsyncContext
         /// <summary>Schedules a continuation through the supplied task scheduler.</summary>
         /// <param name="scheduler">The scheduler receiving the continuation.</param>
         /// <param name="continuation">The continuation to invoke.</param>
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ScheduleContinuation(TaskScheduler scheduler, Action continuation) =>
             _ = Task.Factory.StartNew(
@@ -205,7 +203,6 @@ public sealed record AsyncContext
 
         /// <summary>Queues a continuation on the thread pool without capturing execution context.</summary>
         /// <param name="continuation">The continuation to invoke.</param>
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void QueueContinuation(Action continuation) =>
             _ = ThreadPool.UnsafeQueueUserWorkItem(static c => ((Action)c!).Invoke(), continuation);

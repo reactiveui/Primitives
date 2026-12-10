@@ -18,6 +18,18 @@ public sealed partial class EventGeneratorTests
     /// <summary>One instance wrapper and one static wrapper are required for each sample.</summary>
     private const int ExpectedWrappers = 2;
 
+    /// <summary>How many static host shapes the diagnostics property picks from.</summary>
+    private const int HostShapes = 5;
+
+    /// <summary>The static host shape with no events.</summary>
+    private const int EmptyHostShape = 1;
+
+    /// <summary>The static host shape whose event takes a by-reference parameter.</summary>
+    private const int ByReferenceShape = 2;
+
+    /// <summary>The static host shape whose event returns a value.</summary>
+    private const int ReturningShape = 3;
+
     /// <summary>Generates identifiers that exercise escaping, Unicode, and case-sensitive member names.</summary>
     private static readonly Gen<string> EventNames = Gen.OneOf(Gen.Const("@class"), Gen.Const("Άλλαξε"), Gen.Const("changed"));
 
@@ -50,6 +62,58 @@ public sealed partial class EventGeneratorTests
                 await Assert.That(second.GeneratedText).IsEqualTo(first.GeneratedText);
             },
             iter: CompilationCount);
+
+    /// <summary>
+    /// For any static host shape and provider choice, the generator reports exactly the diagnostics that shape calls for:
+    /// a missing provider, an event whose delegate cannot become an observable, and no usable events whenever the host
+    /// ends up with none.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [RequiresAssemblyFiles]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task StaticHostShapesReportTheirDiagnostics() =>
+        Gen.Select(Gen.Int[0, HostShapes - 1], Gen.Bool).SampleAsync(
+            static async (shape, withProvider) =>
+            {
+                var result = RunGenerator(MakeStaticHostSource(shape), withProvider ? ProviderMode.Lean : ProviderMode.None);
+                var ids = result.Diagnostics.Select(static diagnostic => diagnostic.Id).ToHashSet(StringComparer.Ordinal);
+
+                await Assert.That(ids.Contains(NoProviderDiagnosticId)).IsEqualTo(!withProvider);
+                await Assert.That(ids.Contains(NoEventsDiagnosticId)).IsEqualTo(withProvider && shape != 0);
+                await Assert.That(ids.Contains(UnsupportedSignatureDiagnosticId)).IsEqualTo(withProvider && shape > EmptyHostShape);
+            },
+            iter: CompilationCount);
+
+    /// <summary>Builds a static host request: zero has a supported event, one has no events, two to four have an unsupported event.</summary>
+    /// <param name="shape">The host shape.</param>
+    /// <returns>The C# source.</returns>
+    private static string MakeStaticHostSource(int shape)
+    {
+        var member = shape switch
+        {
+            0 => "public static event System.Action<int>? Changed;",
+            EmptyHostShape => string.Empty,
+            ByReferenceShape => "public static event ByReference? Changed;",
+            ReturningShape => "public static event Returning? Changed;",
+            _ => "public static event Pointer? Changed;",
+        };
+        return $$"""
+            #nullable enable
+            using ReactiveUI.Primitives.ObservableEvents;
+
+            [assembly: GenerateStaticEventObservables(typeof(StaticHost))]
+
+            public delegate void ByReference(ref int value);
+            public delegate int Returning();
+            public unsafe delegate void Pointer(int* value);
+
+            public static class StaticHost
+            {
+                {{member}}
+            }
+            """;
+    }
 
     /// <summary>Builds a consumer that relies on both generated instance members and the static wrapper.</summary>
     /// <param name="eventName">A valid declaration token for the custom event.</param>

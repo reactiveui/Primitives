@@ -37,6 +37,72 @@ public partial class SelectAsyncSequentialObservableTests
         await Assert.That(results).IsEmpty();
     }
 
+    /// <summary>Verifies one value past the pending limit sends an error and unsubscribes from the source.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMoreValuesWaitThanTheLimit_ThenErrorsAndUnsubscribes()
+    {
+        const int First = 1;
+        const int Queued = 2;
+        const int Overflow = 3;
+        Subject<int> subject = new();
+        TaskCompletionSource<int> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> results = [];
+        List<Exception> errors = [];
+        using var sub = subject.SelectAsyncSequential(_ => gate.Task, 1).Subscribe(results.Add, errors.Add);
+
+        subject.OnNext(First);
+        subject.OnNext(Queued);
+        subject.OnNext(Overflow);
+
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0]).IsTypeOf<InvalidOperationException>();
+        await Assert.That(subject.HasObservers).IsFalse();
+        await Assert.That(results).IsEmpty();
+    }
+
+    /// <summary>Verifies a <see langword="null"/> limit projects every value that waited.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsNull_ThenEveryWaitingValueIsProjected()
+    {
+        const int ValueCount = 5;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> results = [];
+        using var sub = subject.SelectAsyncSequential(
+                async value =>
+                {
+                    await gate.Task.ConfigureAwait(false);
+                    return value;
+                },
+                null)
+            .Subscribe(results.Add, () => completed.TrySetResult());
+
+        for (var i = 0; i < ValueCount; i++)
+        {
+            subject.OnNext(i);
+        }
+
+        subject.OnCompleted();
+        gate.SetResult();
+        await completed.Task;
+
+        await Assert.That(results.Count).IsEqualTo(ValueCount);
+    }
+
+    /// <summary>Verifies a zero limit is rejected.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsZero_ThenThrows()
+    {
+        Subject<int> subject = new();
+
+        await Assert.That(() => subject.SelectAsyncSequential(Task.FromResult, 0))
+            .ThrowsExactly<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Verifies that <c>SelectAsyncSequential</c> forwards source errors.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -61,7 +127,7 @@ public partial class SelectAsyncSequentialObservableTests
         TaskCompletionSource<int> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<int> results = [];
         var completed = false;
-        SelectAsyncSequentialObservable<int, int>.SelectAsyncSequentialSink sink = new(Observer.Create<int>(results.Add, () => completed = true), (_, _) => gate.Task);
+        SelectAsyncSequentialObservable<int, int>.SelectAsyncSequentialSink sink = new(Observer.Create<int>(results.Add, () => completed = true), (_, _) => gate.Task, int.MaxValue);
         var processing = sink.OnNextAsync(TriggerValue);
         sink.Dispose();
         gate.SetResult(TriggerValue);
@@ -135,7 +201,8 @@ public partial class SelectAsyncSequentialObservableTests
         List<int> results = [];
         SelectAsyncSequentialObservable<int, int>.SelectAsyncSequentialSink sink = new(
             Observer.Create<int>(results.Add),
-            (value, _) => value == First ? gate.Task : Task.FromResult(value));
+            (value, _) => value == First ? gate.Task : Task.FromResult(value),
+            int.MaxValue);
 
         var processing = sink.OnNextAsync(First);
         var queued = sink.OnNextAsync(Second);
@@ -150,20 +217,9 @@ public partial class SelectAsyncSequentialObservableTests
     /// <summary>Verifies a faulted async selector disposes the upstream subscription.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenSelectorFaults_ThenDisposesUpstreamSubscription()
-    {
-        SyncDirectSource<int> source = new();
-        TaskCompletionSource<Exception> faulted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        InvalidOperationException expected = new(SelectorErrorMessage);
-        using var sub = source.SelectAsyncSequential(_ => Task.FromException<int>(expected))
-            .Subscribe(static _ => { }, ex => faulted.TrySetResult(ex));
-
-        source.Observer.OnNext(1);
-
-        var caught = await faulted.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-        await Assert.That(source.DisposeCount).IsEqualTo(1);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenSelectorFaults_ThenDisposesUpstreamSubscription() =>
+        SelectorFaultAssertions.FaultedSelectorDisposesUpstreamAsync(static (source, selector) => source.SelectAsyncSequential(selector));
 
     /// <summary>Verifies duplicate <c>Dispose</c>, <c>OnNextAsync</c> after disposal, and throwing downstream completion are handled cleanly.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
@@ -173,7 +229,8 @@ public partial class SelectAsyncSequentialObservableTests
         List<int> results = [];
         SelectAsyncSequentialObservable<int, int>.SelectAsyncSequentialSink sink = new(
             ReactiveUI.Primitives.Advanced.Witness.Create<int>(results.Add),
-            static (value, _) => Task.FromResult(value));
+            static (value, _) => Task.FromResult(value),
+            int.MaxValue);
         sink.Dispose();
         sink.Dispose();
         await sink.OnNextAsync(1);

@@ -30,6 +30,9 @@ public sealed class ChainWitness<T> : IDisposable
     /// <summary>Whether a terminal notification has been queued or the witness disposed; written under the gate.</summary>
     private bool _done;
 
+    /// <summary>Whether an exception escaped a notification this witness forwarded to the downstream observer.</summary>
+    private bool _downstreamThrew;
+
     /// <summary>Whether an inner subscription is currently inside <c>Subscribe</c>, guarded by <see cref="_gate"/>.</summary>
     private bool _subscribing;
 
@@ -305,6 +308,13 @@ public sealed class ChainWitness<T> : IDisposable
                 IsActive = false;
             }
 
+            // An inner source can notify synchronously inside Subscribe, so this catch also sees what the downstream
+            // observer threw from that notification. That throw belongs to the caller, not to the inner source.
+            if (Volatile.Read(ref _downstreamThrew))
+            {
+                throw;
+            }
+
             OnError(error);
             return false;
         }
@@ -387,15 +397,45 @@ public sealed class ChainWitness<T> : IDisposable
     private sealed class Arm(ChainWitness<T> parent) : IObserver<T>
     {
         /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => parent.OnInnerNext(value);
+        public void OnNext(T value)
+        {
+            try
+            {
+                parent.OnInnerNext(value);
+            }
+            catch
+            {
+                Volatile.Write(ref parent._downstreamThrew, true);
+                throw;
+            }
+        }
 
         /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => parent.OnError(error);
+        public void OnError(Exception error)
+        {
+            try
+            {
+                parent.OnError(error);
+            }
+            catch
+            {
+                Volatile.Write(ref parent._downstreamThrew, true);
+                throw;
+            }
+        }
 
         /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted() => parent.OnInnerCompleted();
+        public void OnCompleted()
+        {
+            try
+            {
+                parent.OnInnerCompleted();
+            }
+            catch
+            {
+                Volatile.Write(ref parent._downstreamThrew, true);
+                throw;
+            }
+        }
     }
 }

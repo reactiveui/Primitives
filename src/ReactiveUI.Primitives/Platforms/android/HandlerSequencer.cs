@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>Schedules immediate and delayed work on the Android handler thread.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("HandlerSequencer: {ToString(),nq}")]
 public sealed class HandlerSequencer : ISequencer, IThreadAffineSequencer
 {
     /// <summary>The sequencer created for each looper other than <see cref="Main"/>'s, kept while its looper lives.</summary>
@@ -46,10 +46,6 @@ public sealed class HandlerSequencer : ISequencer, IThreadAffineSequencer
 
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Returns the sequencer for <paramref name="looper"/>, created once per looper.</summary>
     /// <param name="looper">The looper whose thread runs the scheduled work.</param>
@@ -92,6 +88,13 @@ public sealed class HandlerSequencer : ISequencer, IThreadAffineSequencer
     /// <summary>Posts the runnable through the native handler.</summary>
     /// <param name="runnable">The runnable to post.</param>
     /// <returns>Whether the handler accepted the runnable.</returns>
+    /// <remarks>
+    /// Excluded from coverage because it only hands work to the platform's main-thread API (Android
+    /// <c>Handler</c> or Apple <c>DispatchQueue</c>). That code compiles only for the mobile target, and no
+    /// test host in this repository runs it. The member holds only that hand-off. The queueing, ordering and
+    /// cancellation around it live in the shared dispatch state, which <c>DispatchSequencerStateTests</c>
+    /// and <c>CoalescingDispatchStateTests</c> cover.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool PostToHandler(Java.Lang.IRunnable runnable) => Handler.Post(runnable);
@@ -99,6 +102,13 @@ public sealed class HandlerSequencer : ISequencer, IThreadAffineSequencer
     /// <summary>Runs delayed work through the handler's native delayed post.</summary>
     /// <param name="item">Work item to execute at the due time.</param>
     /// <param name="dueTimestamp">Absolute monotonic timestamp at which to execute the item.</param>
+    /// <remarks>
+    /// Excluded from coverage because it only hands work to the platform's main-thread API (Android
+    /// <c>Handler</c> or Apple <c>DispatchQueue</c>). That code compiles only for the mobile target, and no
+    /// test host in this repository runs it. The member holds only that hand-off. The queueing, ordering and
+    /// cancellation around it live in the shared dispatch state, which <c>DispatchSequencerStateTests</c>
+    /// and <c>CoalescingDispatchStateTests</c> cover.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ScheduleDelayed(IWorkItem item, long dueTimestamp) =>

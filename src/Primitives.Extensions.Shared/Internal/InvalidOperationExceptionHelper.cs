@@ -8,7 +8,6 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Extensions;
 
 /// <summary>Rejects missing operator state with the member and operation names.</summary>
-[ExcludeFromCodeCoverage]
 internal static class InvalidOperationExceptionHelper
 {
     /// <summary>Throws <see cref="InvalidOperationException"/> when <paramref name="argument"/> is null.</summary>
@@ -52,26 +51,5 @@ internal static class InvalidOperationExceptionHelper
 
         throw new InvalidOperationException(
             $"'{memberName}' was not supplied to '{operation}'.");
-    }
-
-    /// <summary>Returns the argument or throws if it is null or empty.</summary>
-    /// <param name="argument">The argument to validate.</param>
-    /// <param name="memberName">The validated argument's name, captured from the <paramref name="argument"/> expression.</param>
-    /// <param name="operation">The calling member's name.</param>
-    /// <returns>The non-null, non-empty argument.</returns>
-    /// <exception cref="InvalidOperationException"><paramref name="argument"/> is <see langword="null"/> or empty.</exception>
-    internal static string Check(
-        [NotNull] string? argument,
-        [CallerArgumentExpression(nameof(argument))]
-        string? memberName = null,
-        [CallerMemberName] string? operation = null)
-    {
-        if (argument is null || string.IsNullOrEmpty(argument))
-        {
-            throw new InvalidOperationException(
-                $"'{memberName}' was not supplied to '{operation}'.");
-        }
-
-        return argument;
     }
 }

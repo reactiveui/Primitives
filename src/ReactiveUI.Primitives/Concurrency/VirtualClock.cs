@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
@@ -13,7 +12,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// As a <see cref="TimeProvider"/> the clock reports <see cref="Now"/> as UTC time and counts timestamps in ticks of <see cref="Now"/>.
 /// Its timers fire when <see cref="AdvanceBy"/>, <see cref="AdvanceTo"/> or <see cref="Start"/> reaches them.
 /// </remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("VirtualClock")]
 public sealed class VirtualClock : TimeProvider, ISequencer, IServiceProvider, IStopwatchProvider
 {
     /// <summary>Adds a normalized relative time to an absolute time.</summary>
@@ -54,11 +53,6 @@ public sealed class VirtualClock : TimeProvider, ISequencer, IServiceProvider, I
 
     /// <summary>Gets the number of timestamp ticks per second, which is <see cref="TimeSpan.TicksPerSecond"/>.</summary>
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [ExcludeFromCodeCoverage]
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Schedules an action on <paramref name="scheduler"/> after <paramref name="dueTime"/>.</summary>
     /// <param name="scheduler">Sequencer to execute the action on.</param>

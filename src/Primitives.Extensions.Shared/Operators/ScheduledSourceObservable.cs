@@ -117,72 +117,49 @@ public sealed class ScheduledSourceObservable<T> : IObservable<T>
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
         ScheduledSourceWitness sink = new(observer, _config);
-        return _source.Subscribe(sink);
+        sink.SetUpstream(_source.Subscribe(sink));
+        return sink;
     }
 
-    /// <summary>Carries the per-emission state by value into the scheduled callback so the scheduler lambda captures nothing.</summary>
-    /// <param name="Observer">The downstream observer.</param>
+    /// <summary>Carries one pending emission by value into the scheduled callback so the scheduler lambda captures nothing.</summary>
+    /// <param name="Sink">The witness that owns the emission.</param>
+    /// <param name="Item">The slot holding the scheduled work, removed once the work runs.</param>
     /// <param name="Value">The value to emit.</param>
-    /// <param name="Transform">The optional transform.</param>
-    /// <param name="Action">The optional side-effect.</param>
-    private readonly record struct EmitState(
-        IObserver<T> Observer,
-        T Value,
-        Func<T, T>? Transform,
-        Action<T>? Action)
+    private readonly record struct PendingEmit(ScheduledSourceWitness Sink, SingleDisposable Item, T Value)
     {
-        /// <summary>Applies the optional side-effect and transform, then emits the value to the captured observer.</summary>
-        public void Emit()
-        {
-            try
-            {
-                Action?.Invoke(Value);
-                var emitted = Transform is null ? Value : Transform(Value);
-                Observer.OnNext(emitted);
-            }
-            catch (Exception error)
-            {
-                Observer.OnError(error);
-            }
-        }
+        /// <summary>Hands the value back to its witness for delivery.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Run() => Sink.Emit(Item, Value);
     }
 
-    /// <summary>Per-value sink that schedules each <see cref="OnNext"/> through the configured sequencer.</summary>
+    /// <summary>
+    /// Per-value sink that schedules each <see cref="OnNext"/> through the configured sequencer. It owns the upstream
+    /// subscription and every emission still waiting to run, so disposing it cancels them all.
+    /// </summary>
     /// <param name="downstream">The downstream observer.</param>
     /// <param name="config">The captured scheduling configuration.</param>
-    private sealed class ScheduledSourceWitness(IObserver<T> downstream, ScheduleConfig<T> config) : IObserver<T>
+    internal sealed class ScheduledSourceWitness(IObserver<T> downstream, ScheduleConfig<T> config) : IObserver<T>, IDisposable
     {
+        /// <summary>Serializes delivery, so emissions running on different threads never overlap downstream.</summary>
+        private readonly Lock _gate = new();
+
+        /// <summary>The scheduled emissions that have not run yet.</summary>
+        private readonly MultipleDisposable _pending = new();
+
+        /// <summary>The upstream subscription.</summary>
+        private readonly SingleDisposable _upstream = new();
+
+        /// <summary>Whether the sink has been disposed or has failed; set under <see cref="_gate"/>.</summary>
+        private bool _stopped;
+
         /// <inheritdoc/>
         public void OnNext(T value)
         {
-            EmitState state = new(downstream, value, config.Transform, config.Action);
-            var scheduler = config.Scheduler;
-
-            if (!config.HasDelay)
-            {
-                _ = scheduler.Schedule(state, static (_, s) =>
-                {
-                    s.Emit();
-                    return EmptyDisposable.Instance;
-                });
-                return;
-            }
-
-            if (config.UseAbsolute)
-            {
-                _ = scheduler.Schedule(state, config.AbsoluteDueTime, static (_, s) =>
-                {
-                    s.Emit();
-                    return EmptyDisposable.Instance;
-                });
-                return;
-            }
-
-            _ = scheduler.Schedule(state, config.DueTime, static (_, s) =>
-            {
-                s.Emit();
-                return EmptyDisposable.Instance;
-            });
+            // The slot exists before the work is scheduled, so an inline run can remove it; a handle assigned after
+            // removal is disposed at once.
+            SingleDisposable item = new();
+            _pending.Add(item);
+            item.Create(Schedule(new(this, item, value)));
         }
 
         /// <inheritdoc/>
@@ -195,6 +172,85 @@ public sealed class ScheduledSourceObservable<T> : IObservable<T>
         public void OnCompleted()
         {
             // Terminal notifications are not forwarded.
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                _stopped = true;
+            }
+
+            _upstream.Dispose();
+            _pending.Dispose();
+        }
+
+        /// <summary>Stores the upstream subscription, disposing it straight away if the sink already stopped.</summary>
+        /// <param name="upstream">The upstream subscription.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void SetUpstream(IDisposable upstream) => _upstream.Create(upstream);
+
+        /// <summary>Delivers one scheduled value, unless the sink stopped while the value waited.</summary>
+        /// <param name="item">The slot of the work that is running.</param>
+        /// <param name="value">The value to deliver.</param>
+        internal void Emit(SingleDisposable item, T value)
+        {
+            _ = _pending.Remove(item);
+            lock (_gate)
+            {
+                if (_stopped)
+                {
+                    return;
+                }
+
+                T emitted;
+                try
+                {
+                    config.Action?.Invoke(value);
+                    emitted = config.Transform is null ? value : config.Transform(value);
+                }
+                catch (Exception error)
+                {
+                    _stopped = true;
+                    downstream.OnError(error);
+                    emitted = default!;
+                }
+
+                if (!_stopped)
+                {
+                    downstream.OnNext(emitted);
+                    return;
+                }
+            }
+
+            _upstream.Dispose();
+            _pending.Dispose();
+        }
+
+        /// <summary>Runs one scheduled emission.</summary>
+        /// <param name="state">The emission to run.</param>
+        /// <returns>An empty disposable, as the work has nothing left to cancel.</returns>
+        private static EmptyDisposable Run(PendingEmit state)
+        {
+            state.Run();
+            return EmptyDisposable.Instance;
+        }
+
+        /// <summary>Schedules one emission with the configured timing.</summary>
+        /// <param name="state">The emission to run.</param>
+        /// <returns>The handle that cancels the emission.</returns>
+        private IDisposable Schedule(PendingEmit state)
+        {
+            var scheduler = config.Scheduler;
+            if (!config.HasDelay)
+            {
+                return scheduler.Schedule(state, static (_, s) => Run(s));
+            }
+
+            return config.UseAbsolute
+                ? scheduler.Schedule(state, config.AbsoluteDueTime, static (_, s) => Run(s))
+                : scheduler.Schedule(state, config.DueTime, static (_, s) => Run(s));
         }
     }
 }

@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>A sequencer that executes work immediately on the calling thread.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ImmediateSequencer")]
 public sealed class ImmediateSequencer : ISequencer
 {
     /// <summary>Singleton holder for the immediate sequencer.</summary>
@@ -50,11 +50,6 @@ public sealed class ImmediateSequencer : ISequencer
 
     /// <summary>Gets the scheduler's monotonic timestamp.</summary>
     public long Timestamp => _clock.GetTimestamp();
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Schedules an action to run immediately.</summary>
     /// <param name="action">Action to execute.</param>

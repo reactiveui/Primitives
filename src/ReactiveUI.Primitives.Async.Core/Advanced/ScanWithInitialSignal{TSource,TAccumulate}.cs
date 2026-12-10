@@ -36,21 +36,11 @@ public sealed class ScanWithInitialSignal<TSource, TAccumulate> : IObservableAsy
     }
 
     /// <inheritdoc/>
-    async ValueTask<IAsyncDisposable> IObservableAsync<TAccumulate>.SubscribeAsync(
+    ValueTask<IAsyncDisposable> IObservableAsync<TAccumulate>.SubscribeAsync(
         IObserverAsync<TAccumulate> observer,
         CancellationToken cancellationToken)
     {
         ScanWithInitialWitness<TSource, TAccumulate> sink = new(observer, _initial, _accumulator, cancellationToken);
-
-        if (observer is IWitnessAsync<TAccumulate> downstreamBase)
-        {
-            downstreamBase.LinkUpstreamCancellation(sink.InternalDisposedToken);
-        }
-
-        await observer.OnNextAsync(_initial, cancellationToken).ConfigureAwait(false);
-
-        var subscription = await _source.SubscribeAsync(sink, cancellationToken).ConfigureAwait(false);
-        await sink.AssignSourceSubscriptionAsync(subscription).ConfigureAwait(false);
-        return sink;
+        return SeededSubscription.SubscribeAsync(_source, sink, observer, _initial, cancellationToken);
     }
 }

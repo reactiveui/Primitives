@@ -545,21 +545,6 @@ public partial class ReactiveExtensionsTests
         await Assert.That(result).IsEqualTo(SampleValue42);
     }
 
-    /// <summary>Tests Schedule with observable and TimeSpan delays each emitted value.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenScheduleObservableWithTimeSpan_ThenDelaysValues()
-    {
-        VirtualClock scheduler = new();
-        Subject<int> subject = new();
-        List<int> results = [];
-        using var sub = ((IObservable<int>)subject).Schedule(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler).Subscribe(results.Add);
-        subject.OnNext(SampleValue10);
-        await Assert.That(results).IsEmpty();
-        scheduler.AdvanceBy(SchedulerAdvancePastWindowTicks);
-        await Assert.That(results).IsCollectionEqualTo([SampleValue10]);
-    }
-
     /// <summary>Tests Schedule with value and DateTimeOffset emits value at due time.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]

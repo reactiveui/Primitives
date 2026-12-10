@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Avalonia\ReactiveUI.Primitives.Avalonia.csproj"/>
+    <Compile Include="..\Shared\CancellableWorkItem.cs" Link="Shared\CancellableWorkItem.cs"/>
   </ItemGroup>
 
 </Project>

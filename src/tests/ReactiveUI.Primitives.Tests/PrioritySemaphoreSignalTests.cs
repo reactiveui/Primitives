@@ -2,9 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
-using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -57,6 +54,18 @@ public sealed partial class PrioritySemaphoreSignalTests
         await Assert.That(signal.IsDisposed).IsFalse();
         await Assert.That(() => signal.Subscribe(null!)).ThrowsExactly<ArgumentNullException>();
         await Assert.That(() => signal.OnError(null!)).ThrowsExactly<ArgumentNullException>();
+    }
+
+    /// <summary>A negative capacity is rejected by the constructor and the property setter.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task NegativeMaximumCountIsRejected()
+    {
+        using var signal = new PrioritySemaphoreSignal<int>(InitialMaximumCount);
+
+        await Assert.That(static () => new PrioritySemaphoreSignal<int>(-1)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => signal.MaximumCount = -1).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(signal.MaximumCount).IsEqualTo(InitialMaximumCount);
     }
 
     /// <summary>Queued values drain in priority order as semaphore slots are released.</summary>
@@ -190,6 +199,48 @@ public sealed partial class PrioritySemaphoreSignalTests
         await Assert.That(observer.Errors[0]).IsSameReferenceAs(expected);
         await Assert.That(observer.Completed).IsEqualTo(0);
     }
+
+    /// <summary>One value past the pending limit ends the signal with an error and drops the waiting values.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task MoreValuesWaitingThanTheLimitSendsAnError()
+    {
+        using var signal = new PrioritySemaphoreSignal<int>(0, null, 1);
+        var observer = new RecordingObserver<int>();
+        using var subscription = signal.Subscribe(observer);
+
+        signal.OnNext(FirstValue);
+        signal.OnNext(SecondValue);
+        signal.MaximumCount = 1;
+
+        await Assert.That(observer.Values.Length).IsEqualTo(0);
+        await Assert.That(observer.Errors.Length).IsEqualTo(1);
+        await Assert.That(observer.Errors[0]).IsTypeOf<InvalidOperationException>();
+    }
+
+    /// <summary>A <see langword="null"/> limit keeps every waiting value until capacity is available.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task NullLimitKeepsEveryWaitingValue()
+    {
+        using var signal = new PrioritySemaphoreSignal<int>(0, null, null);
+        var observer = new RecordingObserver<int>();
+        using var subscription = signal.Subscribe(observer);
+
+        signal.OnNext(FirstValue);
+        signal.OnNext(SecondValue);
+        signal.OnNext(ThirdValue);
+        signal.MaximumCount = InitialDrainCapacity;
+
+        await Assert.That(observer.Values.SequenceEqual([FirstValue, SecondValue, ThirdValue])).IsTrue();
+        await Assert.That(observer.Errors.Length).IsEqualTo(0);
+    }
+
+    /// <summary>A zero pending limit is rejected.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task ZeroPendingLimitIsRejected() =>
+        await Assert.That(static () => new PrioritySemaphoreSignal<int>(1, null, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
 
     /// <summary>A scheduled priority semaphore emits through the configured sequencer.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
@@ -377,127 +428,5 @@ public sealed partial class PrioritySemaphoreSignalTests
         var second = Assert.Throws<InvalidOperationException>(signal.Release);
         await Assert.That(second).IsSameReferenceAs(failure);
         await Assert.That(deliveries).IsEqualTo(FirstDrainCount);
-    }
-
-    /// <summary>Test sequencer that queues scheduled work until drained explicitly.</summary>
-    private sealed class QueuedSequencer : ISequencer
-    {
-        /// <summary>A fixed deterministic clock value for the test sequencer.</summary>
-        private static readonly DateTimeOffset FixedNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        /// <summary>The queue of scheduled work items awaiting drain.</summary>
-        private readonly ConcurrentQueue<IWorkItem> _items = new();
-
-        /// <summary>The number of scheduled work items.</summary>
-        private int _scheduleCount;
-
-        /// <inheritdoc />
-        public DateTimeOffset Now => FixedNow;
-
-        /// <inheritdoc />
-        public long Timestamp => FixedNow.Ticks;
-
-        /// <summary>Gets the number of scheduled work items.</summary>
-        public int ScheduleCount => Volatile.Read(ref _scheduleCount);
-
-        /// <inheritdoc />
-        public void Schedule(IWorkItem item)
-        {
-            _ = Interlocked.Increment(ref _scheduleCount);
-            _items.Enqueue(item);
-        }
-
-        /// <inheritdoc />
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Schedule(IWorkItem item, long dueTimestamp) => Schedule(item);
-
-        /// <summary>Executes all queued work items.</summary>
-        public void DrainAll()
-        {
-            while (_items.TryDequeue(out var item))
-            {
-                item.Execute();
-            }
-        }
-    }
-
-    /// <summary>Observer that records all received notifications.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class RecordingObserver<T> : IObserver<T>
-    {
-        /// <summary>Guards notification state.</summary>
-        private readonly Lock _gate = new();
-
-        /// <summary>The recorded values.</summary>
-        private readonly List<T> _values = [];
-
-        /// <summary>The recorded errors.</summary>
-        private readonly List<Exception> _errors = [];
-
-        /// <summary>The number of completed notifications.</summary>
-        private int _completed;
-
-        /// <summary>Gets the recorded values.</summary>
-        public T[] Values
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return [.. _values];
-                }
-            }
-        }
-
-        /// <summary>Gets the recorded errors.</summary>
-        public Exception[] Errors
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return [.. _errors];
-                }
-            }
-        }
-
-        /// <summary>Gets the completed notification count.</summary>
-        public int Completed
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return _completed;
-                }
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnCompleted()
-        {
-            lock (_gate)
-            {
-                _completed++;
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnError(Exception error)
-        {
-            lock (_gate)
-            {
-                _errors.Add(error);
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnNext(T value)
-        {
-            lock (_gate)
-            {
-                _values.Add(value);
-            }
-        }
     }
 }

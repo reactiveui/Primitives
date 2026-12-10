@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>Minimal reactive command that gates execution and publishes result, fault, and running state streams.</summary>
 /// <typeparam name="TResult">The command result type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("CommandSignal<{typeof(TResult).Name,nq}>")]
 public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
 {
     /// <summary>The asynchronous command body, or <see langword="null"/> for a synchronous command.</summary>
@@ -21,8 +21,8 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
     /// <summary>Orders running-flag writes with the running-state notifications they post, so the two never diverge; never held while an observer runs.</summary>
     private readonly Lock _runningGate = new();
 
-    /// <summary>Stores null, a single result observer, or an observer array.</summary>
-    private object? _resultObservers;
+    /// <summary>The result observers; a mutable struct, so the field stays non-readonly.</summary>
+    private Broadcaster<TResult> _results;
 
     /// <summary>Lazily created fault stream.</summary>
     private Signal<Exception>? _faults;
@@ -101,11 +101,6 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
     private StateSignal<bool> IsRunningSignal =>
         Volatile.Read(ref _isRunningState) ?? InstallRunningState(new(Volatile.Read(ref _isRunning)));
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <summary>Executes the command if allowed and publishes the result or fault.</summary>
     /// <returns>The command result.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -156,48 +151,6 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
         return new ResultSubscription(this, observer);
     }
 
-    /// <summary>Attempts to append an observer to an unchanged snapshot.</summary>
-    /// <param name="storage">The published observer snapshot.</param>
-    /// <param name="current">The snapshot the update was prepared against.</param>
-    /// <param name="observer">The observer to append.</param>
-    /// <returns>Whether the update was published.</returns>
-    internal static bool TryAddResult(ref object? storage, object? current, IObserver<TResult> observer)
-    {
-        object next;
-        if (current is IObserver<TResult>[] many)
-        {
-            var copy = new IObserver<TResult>[many.Length + 1];
-            Array.Copy(many, copy, many.Length);
-            copy[many.Length] = observer;
-            next = copy;
-        }
-        else if (current is IObserver<TResult> single)
-        {
-            next = new[] { single, observer };
-        }
-        else
-        {
-            return Interlocked.CompareExchange(ref storage, observer, null) is null;
-        }
-
-        return ReferenceEquals(Interlocked.CompareExchange(ref storage, next, current), current);
-    }
-
-    /// <summary>Attempts to remove an observer from an unchanged snapshot.</summary>
-    /// <param name="storage">The published observer snapshot.</param>
-    /// <param name="current">The snapshot the update was prepared against.</param>
-    /// <param name="observer">The observer to remove.</param>
-    /// <returns>Whether no retry is required.</returns>
-    internal static bool TryRemoveResult(ref object? storage, object? current, IObserver<TResult> observer)
-    {
-        if (!TryGetRemoveResultNext(current, observer, out var next))
-        {
-            return true;
-        }
-
-        return ReferenceEquals(Interlocked.CompareExchange(ref storage, next, current), current);
-    }
-
     /// <summary>Installs a fault stream or releases a candidate that lost installation.</summary>
     /// <param name="signal">The newly allocated candidate.</param>
     /// <returns>The installed stream.</returns>
@@ -227,45 +180,6 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
 
         signal.Dispose();
         return current;
-    }
-
-    /// <summary>Gets the observer snapshot that should replace the current snapshot.</summary>
-    /// <param name="current">Current observer snapshot.</param>
-    /// <param name="observer">Observer to remove.</param>
-    /// <param name="next">Next observer snapshot.</param>
-    /// <returns><see langword="true"/> when the current snapshot contains the observer.</returns>
-    private static bool TryGetRemoveResultNext(object? current, IObserver<TResult> observer, out object? next)
-    {
-        if (ReferenceEquals(current, observer))
-        {
-            next = null;
-            return true;
-        }
-
-        if (current is not IObserver<TResult>[] many)
-        {
-            next = null;
-            return false;
-        }
-
-        var index = Array.IndexOf(many, observer);
-        if (index < 0)
-        {
-            next = null;
-            return false;
-        }
-
-        if (many.Length == 2)
-        {
-            next = many[index == 0 ? 1 : 0];
-            return true;
-        }
-
-        var copy = new IObserver<TResult>[many.Length - 1];
-        Array.Copy(many, 0, copy, 0, index);
-        Array.Copy(many, index + 1, copy, index, many.Length - index - 1);
-        next = copy;
-        return true;
     }
 
     /// <summary>Initializes optional execution gating.</summary>
@@ -380,25 +294,8 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
 
     /// <summary>Publishes a successful result when the results surface has been requested.</summary>
     /// <param name="result">The command result.</param>
-    private void PublishResult(TResult result)
-    {
-        var snapshot = Volatile.Read(ref _resultObservers);
-        if (snapshot is IObserver<TResult> single)
-        {
-            single.OnNext(result);
-            return;
-        }
-
-        if (snapshot is not IObserver<TResult>[] many)
-        {
-            return;
-        }
-
-        for (var i = 0; i < many.Length; i++)
-        {
-            many[i].OnNext(result);
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void PublishResult(TResult result) => _results.Next(result);
 
     /// <summary>Publishes a fault when the faults surface has been requested.</summary>
     /// <param name="error">The command error.</param>
@@ -419,35 +316,17 @@ public sealed class CommandSignal<TResult> : IObservable<TResult>, IDisposable
 
     /// <summary>Adds a result subscriber.</summary>
     /// <param name="observer">Observer to add.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private void AddResult(IObserver<TResult> observer)
-    {
-        while (true)
-        {
-            if (TryAddResult(ref _resultObservers, Volatile.Read(ref _resultObservers), observer))
-            {
-                return;
-            }
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void AddResult(IObserver<TResult> observer) => _results.Add(observer);
 
     /// <summary>Clears result subscribers.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void ClearResults() => Volatile.Write(ref _resultObservers, null);
+    private void ClearResults() => _results.Clear();
 
     /// <summary>Removes a result subscriber.</summary>
     /// <param name="observer">Observer to remove.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private void RemoveResult(IObserver<TResult> observer)
-    {
-        while (true)
-        {
-            if (TryRemoveResult(ref _resultObservers, Volatile.Read(ref _resultObservers), observer))
-            {
-                return;
-            }
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void RemoveResult(IObserver<TResult> observer) => _results.Remove(observer);
 
     /// <summary>Result stream subscription.</summary>
     /// <param name="parent">Parent command.</param>

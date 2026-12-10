@@ -15,7 +15,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// underlying delay.
 /// </remarks>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("MauiDispatcherSequencer")]
 public sealed class MauiDispatcherSequencer : ISequencer, IThreadAffineSequencer
 {
     /// <summary>The sequencer created for each dispatcher other than <see cref="Main"/>'s, kept while its dispatcher lives.</summary>
@@ -66,11 +66,6 @@ public sealed class MauiDispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <summary>Returns the sequencer for <paramref name="dispatcher"/>, created once per dispatcher.</summary>
     /// <param name="dispatcher">The dispatcher whose thread runs the scheduled work.</param>
     /// <returns>
@@ -99,29 +94,17 @@ public sealed class MauiDispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <param name="main">The shared main-thread sequencer, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The sequencer for <paramref name="dispatcher"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    internal static MauiDispatcherSequencer For(IDispatcher dispatcher, MauiDispatcherSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return main is not null && ReferenceEquals(main.Dispatcher, dispatcher)
-            ? main
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static MauiDispatcherSequencer For(IDispatcher dispatcher, MauiDispatcherSequencer? main) =>
+        SequencerLookup.For(dispatcher, main, main?.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread sequencer for the application's dispatcher, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared sequencer.</param>
     /// <param name="applicationDispatcher">The application's dispatcher, or <see langword="null"/> when no application exists.</param>
     /// <returns>The shared sequencer, or <see langword="null"/> when <paramref name="applicationDispatcher"/> is <see langword="null"/>.</returns>
-    internal static MauiDispatcherSequencer? BindMain(ref MauiDispatcherSequencer? slot, IDispatcher? applicationDispatcher)
-    {
-        if (applicationDispatcher is null)
-        {
-            return null;
-        }
-
-        MauiDispatcherSequencer created = new(applicationDispatcher);
-        return Interlocked.CompareExchange(ref slot, created, null) ?? created;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static MauiDispatcherSequencer? BindMain(ref MauiDispatcherSequencer? slot, IDispatcher? applicationDispatcher) =>
+        SequencerLookup.BindMain(ref slot, applicationDispatcher, static key => new MauiDispatcherSequencer(key));
 
     /// <summary>Returns the application's dispatcher, which MAUI resolves on the UI thread while it starts the application.</summary>
     /// <param name="application">The running platform application, or <see langword="null"/> before it exists.</param>

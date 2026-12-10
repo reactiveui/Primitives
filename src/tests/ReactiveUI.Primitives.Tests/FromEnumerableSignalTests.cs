@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -94,30 +93,5 @@ public class FromEnumerableSignalTests
     {
         yield return Five;
         yield return Six;
-    }
-
-    /// <summary>Records observer values and terminal signals.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class RecordingWitness<T> : IObserver<T>
-    {
-        /// <summary>Gets observed values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets the completion count.</summary>
-        public int Completed { get; private set; }
-
-        /// <summary>Gets the observed errors.</summary>
-        private List<Exception> Errors { get; } = [];
-
-        /// <inheritdoc/>
-        public void OnCompleted() => Completed++;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
     }
 }

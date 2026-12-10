@@ -275,7 +275,15 @@ public sealed class BlendCoordinator<T> : IAsyncDisposable
                 shouldComplete = result.IsFailure || (count == 0 && parent._outerCompleted);
             }
 
-            return shouldComplete ? parent.FinishAsync(result) : default;
+            if (!shouldComplete)
+            {
+                return default;
+            }
+
+            // The finish disposes every inner witness, this one included, while this completion is still in flight.
+            // Waiting for that call would mean waiting on itself.
+            _witness.MarkDisposingFromNotification();
+            return parent.FinishAsync(result);
         }
 
         /// <inheritdoc/>

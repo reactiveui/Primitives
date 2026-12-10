@@ -100,13 +100,8 @@ public static class Witness
 
     /// <summary>Rethrows <paramref name="exception"/> with its original stack trace, doing nothing when <see langword="null"/>.</summary>
     /// <param name="exception">The exception to rethrow, or <see langword="null"/>.</param>
-    public static void RethrowIfNotNull(Exception? exception)
-    {
-        if (exception is not null)
-        {
-            ExceptionDispatchInfo.Capture(exception).Throw();
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void RethrowIfNotNull(Exception? exception) => Result.Capture(exception)?.Throw();
 
     /// <summary>Subscribes to <paramref name="source"/> without handlers so it runs for side effects alone.</summary>
     /// <typeparam name="T">The element type.</typeparam>

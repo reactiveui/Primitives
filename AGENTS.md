@@ -203,6 +203,25 @@ These rules are authoritative for everything under `src/tests/`.
   methods (S138), and long files (S104) are fixed by wrapping/splitting, not suppressing. If a suppression is genuinely
   unavoidable, use a scoped `[SuppressMessage]` attribute, never a pragma.
 
+### Arity-based operators
+
+Operators with one overload per source count, such as `CombineLatest` and `SyncLatest`, are tested from a generated
+table. Do not write a test per arity.
+
+- `tests/ReactiveUI.Primitives.ArityOperators.Generator` is a test-only source generator. It finds every overload that
+  takes two or more sources and writes `ArityOperatorTable`. Each entry has a name, an arity and a `Combine` delegate
+  that sums the latest value of every source.
+- The table lives in its own support assembly: `tests/ReactiveUI.Primitives.ArityOperators` for the sync and async
+  flavours, and `tests/ReactiveUI.Primitives.Reactive.ArityOperators` for the System.Reactive flavour. TUnit finds tests
+  with its own source generator, which cannot see what another generator writes, so the test projects reference the
+  support assembly instead.
+- Each support assembly names the operator types in `ArityOperatorSources.cs`, for example
+  `[assembly: ArityOperatorSource(typeof(LinqExtensions), "CombineLatest", "SyncLatest")]`. A new arity of a listed
+  method joins the tests on the next build. To test a new family, add one attribute line.
+- The tests read the table through `[MethodDataSource]`: `tests/Shared/LinqExtensionsArityTests.cs` for both sync
+  flavours, and `CombineLatestOperatorTests.Arity.cs` for async. A guard test fails if a family has a gap in its
+  arities.
+
 ---
 
 ## Writing Docs

@@ -433,27 +433,10 @@ public static partial class Signal
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="task">The task to convert.</param>
     /// <returns>A signal that emits the task result and completes, or fails with the task error.</returns>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Concurrency",
-        "PSH1315:A blocking wait on an awaitable that may not be done",
-        Justification = "The result is read only once the task status is RanToCompletion.")]
     public static IObservable<T> FromTask<T>(Task<T> task)
     {
         ArgumentExceptionHelper.ThrowIfNull(task);
-
-        if (task.Status == TaskStatus.RanToCompletion)
-        {
-            return new ImmediateReturnSignal<T>(task.Result);
-        }
-
-        if (task.IsCanceled)
-        {
-            return new ImmediateThrowSignal<T>(new TaskCanceledException(task));
-        }
-
-        return task.IsFaulted
-            ? new ImmediateThrowSignal<T>(task.Exception!.InnerException!)
-            : new TaskInstanceSignal<T>(task);
+        return TaskInstanceSignal<T>.Create(task);
     }
 
     /// <summary>Creates a signal by invoking an asynchronous factory at subscription time.</summary>

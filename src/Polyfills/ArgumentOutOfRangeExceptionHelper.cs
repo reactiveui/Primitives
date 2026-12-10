@@ -8,6 +8,10 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Internal;
 
 /// <summary>Polyfill for modern <see cref="ArgumentOutOfRangeException"/> guard helpers on target frameworks that predate them.</summary>
+/// <remarks>
+/// Excluded from coverage because it is a polyfill: it mirrors the .NET 10/11 <see cref="ArgumentOutOfRangeException"/>
+/// guard helpers exactly and must not change. It compiles into every package, and each package's range tests exercise it.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 internal static class ArgumentOutOfRangeExceptionHelper
 {

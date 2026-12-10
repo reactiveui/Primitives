@@ -2,7 +2,9 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Core;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -27,6 +29,15 @@ public class SparkTests
 
     /// <summary>Expected observable values.</summary>
     private static readonly int[] ExpectedObservableValues = [FortyTwo];
+
+    /// <summary>For any value and either notification kind, a spark's text names the kind and shows the value or the error type.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task SparkTextNamesTheKindForAnyValue() =>
+        await Assert.That(static () => Gen.Select(Gen.Int, Gen.String).Sample(static (value, message) =>
+            Spark.CreateOnNext(value).ToString() == string.Create(CultureInfo.CurrentCulture, $"OnNext({value})")
+            && Spark.CreateOnError<int>(new InvalidOperationException(message)).ToString() == $"OnError({typeof(InvalidOperationException).FullName})"
+            && Spark.CreateOnCompleted<int>().ToString() == "OnCompleted()")).ThrowsNothing();
 
     /// <summary>Verifies completed sparks compare equal by value for each value type.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

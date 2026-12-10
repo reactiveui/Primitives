@@ -11,7 +11,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>A sequencer that schedules work on the current thread using a trampoline queue.</summary>
 /// <seealso cref="ISequencer" />
-[DebuggerDisplay("{DebuggerDisplay,nq}")]
+[DebuggerDisplay("CurrentThreadSequencer")]
 public sealed class CurrentThreadSequencer : ISequencer
 {
     /// <summary>Initial capacity for a freshly created thread-local work queue.</summary>
@@ -77,11 +77,6 @@ public sealed class CurrentThreadSequencer : ISequencer
 
     /// <summary>Gets the scheduler's monotonic timestamp.</summary>
     public long Timestamp => _clock.GetTimestamp();
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Schedules an action to be executed on the current-thread trampoline.</summary>
     /// <param name="action">Action to execute.</param>

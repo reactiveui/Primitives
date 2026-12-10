@@ -5,7 +5,7 @@
 namespace ReactiveUI.Primitives.Async.Tests;
 
 /// <summary>Tests asynchronous signal factories using their default execution settings.</summary>
-public sealed class SignalAsyncTests
+public sealed partial class SignalAsyncTests
 {
     /// <summary>The default background-job overload forwards the job's value and completion.</summary>
     /// <returns>The test operation.</returns>

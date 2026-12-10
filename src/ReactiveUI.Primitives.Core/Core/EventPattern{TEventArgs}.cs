@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Core;
 
 /// <summary>Represents a .NET event notification as a value.</summary>
 /// <typeparam name="TEventArgs">The event arguments type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("EventPattern<{typeof(TEventArgs).Name,nq}>: {ToString(),nq}")]
 public readonly struct EventPattern<TEventArgs> : IEquatable<EventPattern<TEventArgs>>
     where TEventArgs : EventArgs
 {
@@ -27,11 +27,6 @@ public readonly struct EventPattern<TEventArgs> : IEquatable<EventPattern<TEvent
 
     /// <summary>Gets the event arguments.</summary>
     public TEventArgs EventArgs { get; }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString();
 
     /// <summary>Compares two event pattern values for equality.</summary>
     /// <param name="left">The first value.</param>

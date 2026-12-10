@@ -6,6 +6,7 @@ using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Windows.Threading;
 using ReactiveUI.Primitives.Reactive.Concurrency;
+using ReactiveUI.Primitives.Tests.Shared;
 using TUnit.Assertions.Enums;
 
 namespace ReactiveUI.Primitives.Wpf.Reactive.Tests;
@@ -42,7 +43,7 @@ public sealed class DispatcherSequencerTests
     /// <returns>The test operation.</returns>
     [Test]
     public async Task CurrentThrowsWhenTheThreadHasNoDispatcher() =>
-        await Assert.That(static () => RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Current))
+        await Assert.That(static () => WpfDispatcherThreads.RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Current))
             .ThrowsExactly<InvalidOperationException>();
 
     /// <summary>Each thread gets its own cached scheduler bound to that thread's dispatcher.</summary>
@@ -50,8 +51,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task CurrentIsCachedPerThreadAndBoundToThatThreadsDispatcher()
     {
-        var first = await RunOnNewThread(CaptureCurrent);
-        var second = await RunOnNewThread(CaptureCurrent);
+        var first = await WpfDispatcherThreads.RunOnNewThread(CaptureCurrent);
+        var second = await WpfDispatcherThreads.RunOnNewThread(CaptureCurrent);
 
         await Assert.That(first.Repeat).IsSameReferenceAs(first.Sequencer);
         await Assert.That(first.Sequencer.Dispatcher).IsSameReferenceAs(first.Dispatcher);
@@ -70,14 +71,14 @@ public sealed class DispatcherSequencerTests
             return;
         }
 
-        var captured = await RunOnNewThread(static () =>
+        var captured = await WpfDispatcherThreads.RunOnNewThread(static () =>
         {
             _ = Dispatcher.CurrentDispatcher;
             return (DispatcherSequencer.Main, DispatcherSequencer.Current);
         });
 
         await Assert.That(captured.Main).IsSameReferenceAs(captured.Current);
-        await Assert.That(static () => RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Main))
+        await Assert.That(static () => WpfDispatcherThreads.RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Main))
             .ThrowsExactly<InvalidOperationException>();
     }
 
@@ -96,8 +97,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task BindMainKeepsTheFirstBinding()
     {
-        var first = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
-        var second = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var first = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var second = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
         DispatcherSequencer? slot = null;
 
         var bound = DispatcherSequencer.BindMain(ref slot, first);
@@ -116,7 +117,7 @@ public sealed class DispatcherSequencerTests
     {
         // Read the local answer before any await: the continuation may resume on another thread.
         var localAccess = new DispatcherSequencer(Dispatcher.CurrentDispatcher).CheckAccess();
-        var remote = await RunOnNewThread(static () => new DispatcherSequencer(Dispatcher.CurrentDispatcher));
+        var remote = await WpfDispatcherThreads.RunOnNewThread(static () => new DispatcherSequencer(Dispatcher.CurrentDispatcher));
 
         await Assert.That(localAccess).IsTrue();
         await Assert.That(remote.CheckAccess()).IsFalse();
@@ -133,8 +134,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task ForCachesOneSchedulerPerDispatcher()
     {
-        var mainDispatcher = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
-        var other = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var mainDispatcher = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var other = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
         DispatcherSequencer main = new(mainDispatcher);
 
         var cached = DispatcherSequencer.For(other, main);
@@ -244,27 +245,4 @@ public sealed class DispatcherSequencerTests
     /// <returns>The thread's dispatcher and both reads.</returns>
     private static (Dispatcher Dispatcher, DispatcherSequencer Sequencer, DispatcherSequencer Repeat) CaptureCurrent() =>
         (Dispatcher.CurrentDispatcher, DispatcherSequencer.Current, DispatcherSequencer.Current);
-
-    /// <summary>Runs a function on a fresh STA thread and returns its result or exception.</summary>
-    /// <typeparam name="T">The result type.</typeparam>
-    /// <param name="func">The function to run.</param>
-    /// <returns>The function's result.</returns>
-    private static Task<T> RunOnNewThread<T>(Func<T> func)
-    {
-        TaskCompletionSource<T> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Thread thread = new(() =>
-        {
-            try
-            {
-                completion.SetResult(func());
-            }
-            catch (Exception ex)
-            {
-                completion.SetException(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 }

@@ -244,43 +244,27 @@ public class MinMaxObservableTests
         await Assert.That(completions).IsEqualTo(1);
     }
 
-    /// <summary>Verifies duplicate left completion is ignored until the right source completes.</summary>
+    /// <summary>Verifies a duplicate completion from either source is ignored until the other source completes.</summary>
+    /// <param name="leftFirst">Whether the left source completes twice (through <c>GetMax</c>) rather than the right (through <c>GetMin</c>).</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenBinaryLeftCompletesTwiceBeforeRight_ThenDuplicateIgnored()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task WhenBinarySourceCompletesTwiceBeforeTheOther_ThenDuplicateIgnored(bool leftFirst)
     {
         SyncDirectSource<int> a = new();
         SyncDirectSource<int> b = new();
         var completions = 0;
-        using var sub = a.GetMax(b).Subscribe(
+        using var sub = (leftFirst ? a.GetMax(b) : a.GetMin(b)).Subscribe(
             static _ => { },
             () => completions++);
         a.Observer.OnNext(LowValue);
         b.Observer.OnNext(MidValue);
-        a.Observer.OnCompleted();
-        a.Observer.OnCompleted();
+        var (twice, other) = leftFirst ? (a, b) : (b, a);
+        twice.Observer.OnCompleted();
+        twice.Observer.OnCompleted();
         await Assert.That(completions).IsEqualTo(0);
-        b.Observer.OnCompleted();
-        await Assert.That(completions).IsEqualTo(1);
-    }
-
-    /// <summary>Verifies duplicate right completion is ignored until the left source completes.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenBinaryRightCompletesTwiceBeforeLeft_ThenDuplicateIgnored()
-    {
-        SyncDirectSource<int> a = new();
-        SyncDirectSource<int> b = new();
-        var completions = 0;
-        using var sub = a.GetMin(b).Subscribe(
-            static _ => { },
-            () => completions++);
-        a.Observer.OnNext(MidValue);
-        b.Observer.OnNext(HighValue);
-        b.Observer.OnCompleted();
-        b.Observer.OnCompleted();
-        await Assert.That(completions).IsEqualTo(0);
-        a.Observer.OnCompleted();
+        other.Observer.OnCompleted();
         await Assert.That(completions).IsEqualTo(1);
     }
 

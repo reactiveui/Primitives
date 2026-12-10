@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>Provides the base implementation for a scheduled unit of work that is ordered by an absolute due time.</summary>
 /// <typeparam name="TAbsolute">The absolute-time representation, which must be comparable so items can be ordered.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ScheduledItem<{typeof(TAbsolute).Name,nq}>: IsDisposed = {IsDisposed}")]
 public sealed class ScheduledItem<TAbsolute> : IScheduledItem<TAbsolute>, IComparable<ScheduledItem<TAbsolute>>,
     IsDisposed, IComparable
     where TAbsolute : IComparable<TAbsolute>
@@ -49,11 +49,6 @@ public sealed class ScheduledItem<TAbsolute> : IScheduledItem<TAbsolute>, ICompa
 
     /// <summary>Gets a value indicating whether this work item has been canceled or disposed, so <see cref="Invoke"/> starts no work.</summary>
     public bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Determines whether two scheduled item references are not the same object.</summary>
     /// <param name="left">The first scheduled item to compare.</param>

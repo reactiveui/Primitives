@@ -5,7 +5,7 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ReactiveUI.Primitives.Tests")]
 namespace ReactiveUI.Primitives.Disposables;
 
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ActionDisposable: IsDisposed = {IsDisposed}")]
 public sealed class ActionDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
 {
     public ActionDisposable(System.Action action) { }
@@ -26,24 +26,49 @@ public sealed class AssignmentSlot : ReactiveUI.Primitives.Disposables.IsDispose
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Dispose() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
-public sealed class BooleanDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+[System.Diagnostics.DebuggerDisplay("AssignmentState: IsDisposed = {IsDisposed}")]
+public record struct AssignmentState : System.IDisposable, System.IEquatable<ReactiveUI.Primitives.Disposables.AssignmentState>
 {
-    public BooleanDisposable() { }
+    public AssignmentState(System.Action? action) { }
+    public bool IsDisposed { get; }
+    public void Assign(System.IDisposable disposable) { }
+    public void Dispose() { }
+}
+[System.Diagnostics.DebuggerDisplay("FlagDisposable: {DebuggerDisplay,nq}")]
+public sealed class FlagDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+{
+    public FlagDisposable() { }
     public bool IsDisposed { get; }
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Dispose() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
-public sealed class CancellationDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+[System.Diagnostics.DebuggerDisplay("CancellingDisposable: IsDisposed = {IsDisposed}")]
+public sealed class CancellingDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
 {
-    public CancellationDisposable() { }
-    public CancellationDisposable(System.Threading.CancellationTokenSource cts) { }
+    public CancellingDisposable() { }
+    public CancellingDisposable(System.Threading.CancellationTokenSource cts) { }
     public bool IsDisposed { get; }
     public System.Threading.CancellationToken Token { get; }
     public void Dispose() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ContextBoundDisposable: IsDisposed = {IsDisposed}")]
+public sealed class ContextBoundDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+{
+    public ContextBoundDisposable(System.Threading.SynchronizationContext context, System.IDisposable resource) { }
+    public System.Threading.SynchronizationContext Context { get; }
+    public bool IsDisposed { get; }
+    public void Dispose() { }
+}
+[System.Diagnostics.DebuggerDisplay("CountingDisposable: DisposeCount = {DisposeCount}")]
+public sealed class CountingDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+{
+    public CountingDisposable() { }
+    public CountingDisposable(int target, System.Action onTargetReached) { }
+    public int DisposeCount { get; }
+    public bool IsDisposed { get; }
+    public void Dispose() { }
+}
+[System.Diagnostics.DebuggerDisplay("DisposableBag: IsDisposed = {IsDisposed}")]
 public sealed class DisposableBag : ReactiveUI.Primitives.Disposables.IsDisposed
 {
     public DisposableBag() { }
@@ -71,7 +96,7 @@ public record struct DisposableSet : System.IDisposable, System.IEquatable<React
     public bool Remove(System.IDisposable? item) { }
     public System.Collections.Generic.List<System.IDisposable> Snapshot() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("EmptyDisposable")]
 public sealed class EmptyDisposable : System.IDisposable
 {
     public static ReactiveUI.Primitives.Disposables.EmptyDisposable Instance { get; }
@@ -80,6 +105,16 @@ public sealed class EmptyDisposable : System.IDisposable
 public interface IsDisposed : System.IDisposable
 {
     bool IsDisposed { get; }
+}
+[System.Diagnostics.DebuggerDisplay("LeasedDisposable: ActiveLeases = {ActiveLeases}, IsDisposed = {IsDisposed}")]
+public sealed class LeasedDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
+{
+    public LeasedDisposable(System.IDisposable resource) { }
+    public LeasedDisposable(System.IDisposable resource, bool throwWhenDisposed) { }
+    public int ActiveLeases { get; }
+    public bool IsDisposed { get; }
+    public void Dispose() { }
+    public System.IDisposable Lease() { }
 }
 [System.Diagnostics.DebuggerDisplay("MultipleDisposable: Count = {Count}, IsDisposed = {IsDisposed}")]
 public sealed class MultipleDisposable : ReactiveUI.Primitives.Disposables.IsDisposed, System.Collections.Generic.ICollection<System.IDisposable>
@@ -111,7 +146,7 @@ public sealed class MultipleDisposable : ReactiveUI.Primitives.Disposables.IsDis
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public static System.IDisposable Create(params System.IDisposable[] disposables) { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("MutableDisposable: IsDisposed = {IsDisposed}")]
 public sealed class MutableDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
 {
     public MutableDisposable() { }
@@ -120,7 +155,7 @@ public sealed class MutableDisposable : ReactiveUI.Primitives.Disposables.IsDisp
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Dispose() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("OnceDisposable: IsDisposed = {IsDisposed}")]
 public sealed class OnceDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
 {
     public OnceDisposable() { }
@@ -206,7 +241,7 @@ public sealed class Slot : ReactiveUI.Primitives.Disposables.IsDisposed
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Dispose() { }
 }
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("SwapDisposable: IsDisposed = {IsDisposed}")]
 public sealed class SwapDisposable : ReactiveUI.Primitives.Disposables.IsDisposed
 {
     public SwapDisposable() { }

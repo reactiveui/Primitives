@@ -69,10 +69,9 @@ public sealed class CalmSignal<T> : IRequireCurrentThread<T>
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
         CalmCoordinator<T> coordinator = new(_source, _dueTime, _scheduler);
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? coordinator.Run(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (coordinator, observer),
-                static s => s.coordinator.Run(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            (coordinator, observer),
+            static s => s.coordinator.Run(s.observer));
     }
 }

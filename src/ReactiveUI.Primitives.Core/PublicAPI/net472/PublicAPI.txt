@@ -12,7 +12,7 @@ namespace ReactiveUI.Primitives
         public AnonymousSignal(System.Func<System.IObserver<T>, System.IDisposable> subscribe) { }
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ConnectableSignal<{typeof(T).Name,nq}>")]
     public sealed class ConnectableSignal<T> : System.IObservable<T>
     {
         public ConnectableSignal(System.IObservable<T> source, ReactiveUI.Primitives.Signals.ISignal<T> hub) { }
@@ -79,7 +79,7 @@ namespace ReactiveUI.Primitives
         public bool IsSuccess { get; }
         public static ReactiveUI.Primitives.Result Success { get; }
         public override readonly string ToString() { }
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public readonly void TryThrow() { }
         public static ReactiveUI.Primitives.Result Failure(System.Exception exception) { }
     }
@@ -767,6 +767,7 @@ namespace ReactiveUI.Primitives.Advanced
     public sealed class SerializeWitness<T> : System.IDisposable, System.IObserver<T>
     {
         public SerializeWitness(System.IObserver<T> observer) { }
+        public SerializeWitness(System.IObserver<T> observer, int? maxPending) { }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public void Dispose() { }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1161,6 +1162,7 @@ namespace ReactiveUI.Primitives.Advanced
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static System.IObserver<T> Create<T>(System.Action<T> onNext, System.Action<System.Exception> onError) { }
         public static System.IObserver<T> Create<T>(System.Action<T> onNext, System.Action<System.Exception> onError, System.Action onCompleted) { }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static void RethrowIfNotNull(System.Exception? exception) { }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static System.IObserver<T> Safe<T>(System.IObserver<T> observer) { }
@@ -1199,7 +1201,7 @@ namespace ReactiveUI.Primitives.Concurrency
     {
         void Execute() { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ScheduledItem<{typeof(TAbsolute).Name,nq}>: IsDisposed = {IsDisposed}")]
     public sealed class ScheduledItem<TAbsolute> : ReactiveUI.Primitives.Concurrency.IScheduledItem<TAbsolute>, ReactiveUI.Primitives.Disposables.IsDisposed, System.IComparable, System.IComparable<ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute>> where TAbsolute : System.IComparable<TAbsolute>
     {
         public ScheduledItem(TAbsolute dueTime, System.Collections.Generic.IComparer<TAbsolute> comparer, System.Func<ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute>, System.IDisposable> invokeCore) { }
@@ -1221,7 +1223,7 @@ namespace ReactiveUI.Primitives.Concurrency
         public static bool operator <(ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> left, ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> right) { }
         public static bool operator <=(ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> left, ReactiveUI.Primitives.Concurrency.ScheduledItem<TAbsolute> right) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("SequencerQueue<{typeof(TAbsolute).Name,nq}>: {DebuggerDisplay,nq}")]
     public class SequencerQueue<TAbsolute> where TAbsolute : System.IComparable<TAbsolute>
     {
         public SequencerQueue() { }
@@ -1238,7 +1240,7 @@ namespace ReactiveUI.Primitives.Concurrency
 }
 namespace ReactiveUI.Primitives.Core
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("EventPattern<{typeof(TEventArgs).Name,nq}>: {ToString(),nq}")]
     public readonly struct EventPattern<TEventArgs> : System.IEquatable<ReactiveUI.Primitives.Core.EventPattern<TEventArgs>> where TEventArgs : System.EventArgs
     {
         public EventPattern(object? sender, TEventArgs eventArgs) { }
@@ -1252,7 +1254,7 @@ namespace ReactiveUI.Primitives.Core
         public static bool operator ==(ReactiveUI.Primitives.Core.EventPattern<TEventArgs> left, ReactiveUI.Primitives.Core.EventPattern<TEventArgs> right) { }
         public static bool operator !=(ReactiveUI.Primitives.Core.EventPattern<TEventArgs> left, ReactiveUI.Primitives.Core.EventPattern<TEventArgs> right) { }
     }
-    [System.Diagnostics.DebuggerDisplay("EventPattern: {DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("EventPattern: {ToString(),nq}")]
     public readonly struct EventPattern<TSender, TEventArgs> : System.IEquatable<ReactiveUI.Primitives.Core.EventPattern<TSender, TEventArgs>>
     {
         public EventPattern(TSender sender, TEventArgs eventArgs) { }
@@ -1272,7 +1274,7 @@ namespace ReactiveUI.Primitives.Core
         TResult OnError(System.Exception exception) { }
         TResult OnNext(TValue value) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("Moment<{typeof(T).Name,nq}>: {ToString(),nq}")]
     [System.Serializable]
     public readonly struct Moment<T> : System.IEquatable<ReactiveUI.Primitives.Core.Moment<T>>
     {
@@ -1312,7 +1314,7 @@ namespace ReactiveUI.Primitives.Core
         OnError = 1,
         OnCompleted = 2,
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("TimeInterval<{typeof(T).Name,nq}>: {ToString(),nq}")]
     [System.Serializable]
     public readonly struct TimeInterval<T> : System.IEquatable<ReactiveUI.Primitives.Core.TimeInterval<T>>
     {
@@ -1464,9 +1466,11 @@ namespace ReactiveUI.Primitives.Extensions.Operators
         public BooleanReduceObservable(System.Collections.Generic.IEnumerable<System.IObservable<bool>> sources, bool target) { }
         public System.IDisposable Subscribe(System.IObserver<bool> observer) { }
     }
+    [System.Diagnostics.DebuggerDisplay("BufferUntilObservable: MaxLength = {_maxLength}")]
     public sealed class BufferUntilObservable : System.IObservable<string>
     {
         public BufferUntilObservable(System.IObservable<char> source, char startsWith, char endsWith) { }
+        public BufferUntilObservable(System.IObservable<char> source, char startsWith, char endsWith, int? maxLength) { }
         public System.IDisposable Subscribe(System.IObserver<string> observer) { }
     }
     public sealed class CatchAndReturnWithFactoryObservable<T, TException> : System.IObservable<T> where TException : System.Exception
@@ -1591,16 +1595,20 @@ namespace ReactiveUI.Primitives.Extensions.Operators
         public SampleLatestObservable(System.IObservable<T> source, System.IObservable<object> trigger) { }
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
+    [System.Diagnostics.DebuggerDisplay("SelectAsyncConcurrentObservable<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>: MaxConcurrency = {_maxConcurrency}")]
     public sealed class SelectAsyncConcurrentObservable<TSource, TResult> : System.IObservable<TResult>
     {
         public SelectAsyncConcurrentObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency) { }
+        public SelectAsyncConcurrentObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.Tasks.Task<TResult>> selector, int maxConcurrency, int? maxPending) { }
         public System.IDisposable Subscribe(System.IObserver<TResult> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("SelectAsyncSequential<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>")]
+    [System.Diagnostics.DebuggerDisplay("SelectAsyncSequentialObservable<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>")]
     public sealed class SelectAsyncSequentialObservable<TSource, TResult> : System.IObservable<TResult>
     {
         public SelectAsyncSequentialObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>> selector) { }
         public SelectAsyncSequentialObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.Tasks.Task<TResult>> selector) { }
+        public SelectAsyncSequentialObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>> selector, int? maxPending) { }
+        public SelectAsyncSequentialObservable(System.IObservable<TSource> source, System.Func<TSource, System.Threading.Tasks.Task<TResult>> selector, int? maxPending) { }
         public System.IDisposable Subscribe(System.IObserver<TResult> observer) { }
     }
     public sealed class SelectConstantObservable<TSource, TResult> : System.IObservable<TResult>
@@ -1650,6 +1658,7 @@ namespace ReactiveUI.Primitives.Extensions.Operators
         public SubscribeAsyncObservable(System.IObservable<T> source, System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action onCompleted) { }
         public SubscribeAsyncObservable(System.IObservable<T> source, System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception> onError) { }
         public SubscribeAsyncObservable(System.IObservable<T> source, System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted) { }
+        public SubscribeAsyncObservable(System.IObservable<T> source, System.Func<T, System.Threading.Tasks.ValueTask> onNext, System.Action<System.Exception>? onError, System.Action? onCompleted, int? maxPending) { }
         public void Dispose() { }
     }
     public sealed class SwitchIfEmptyObservable<T> : System.IObservable<T>
@@ -1707,7 +1716,7 @@ namespace ReactiveUI.Primitives.Extensions.Operators
 }
 namespace ReactiveUI.Primitives.Signals
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("AsyncSignal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
     public sealed class AsyncSignal<T> : ReactiveUI.Primitives.Signals.IAwaitSignal<T>
     {
         public AsyncSignal() { }
@@ -1735,7 +1744,7 @@ namespace ReactiveUI.Primitives.Signals
         public void OnError(System.Exception error) { }
         public void OnNext(T value) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("BehaviorSignal<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
     public sealed class BehaviorSignal<T> : ReactiveUI.Primitives.Signals.ISignal<T>
     {
         public BehaviorSignal(T defaultValue) { }
@@ -1796,7 +1805,7 @@ namespace ReactiveUI.Primitives.Signals
             public readonly void UnsafeOnCompleted(System.Action continuation) { }
         }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("CommandSignal<{typeof(TResult).Name,nq}>")]
     public sealed class CommandSignal<TResult> : System.IDisposable, System.IObservable<TResult>
     {
         public CommandSignal(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>> execute) { }
@@ -1872,14 +1881,6 @@ namespace ReactiveUI.Primitives.Signals
         System.IObservable<T>? Source { get; }
         void GetOperationCanceled(System.IObserver<System.Exception> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("KeepSignal: Source = {_source}, Predicate = {_predicate}")]
-    public sealed class KeepSignal<T> : ReactiveUI.Primitives.Advanced.IRequireCurrentThread<T>
-    {
-        public KeepSignal(System.IObservable<T> source, System.Func<T, bool> predicate) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public bool IsRequiredSubscribeOnCurrentThread() { }
-        public System.IDisposable Subscribe(System.IObserver<T> observer) { }
-    }
     [System.Diagnostics.DebuggerDisplay("KeepWithSignal: Source = {_source}, State = {_state}")]
     public sealed class KeepWithSignal<T, TState> : ReactiveUI.Primitives.Advanced.IRequireCurrentThread<T>
     {
@@ -1924,7 +1925,7 @@ namespace ReactiveUI.Primitives.Signals
         public System.IDisposable Subscribe(System.IObserver<TResult> observer) { }
         public static ReactiveUI.Primitives.Signals.ProjectedReadOnlyState<TSource, TResult> Create(ReactiveUI.Primitives.Signals.StateSignal<TSource> source, System.Func<TSource, TResult> selector) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ReadOnlyState<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
     public sealed class ReadOnlyState<T> : System.IDisposable, System.IObservable<T>
     {
         public ReadOnlyState(System.IObservable<T> source, T initialValue) { }
@@ -1952,7 +1953,7 @@ namespace ReactiveUI.Primitives.Signals
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("Signal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
     public class Signal<T> : ReactiveUI.Primitives.Signals.ISignal<T>
     {
         public Signal() { }
@@ -1966,7 +1967,7 @@ namespace ReactiveUI.Primitives.Signals
         public System.IDisposable Subscribe(System.IObserver<T> observer) { }
         public System.IDisposable SubscribeAction(System.Action<T> onNext) { }
     }
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("StateSignal<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
     public sealed class StateSignal<T> : ReactiveUI.Primitives.Signals.ISignal<T>
     {
         public StateSignal(T initialValue) { }

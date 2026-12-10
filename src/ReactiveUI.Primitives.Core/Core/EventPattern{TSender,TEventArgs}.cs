@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Core;
 /// <summary>Represents a .NET event notification as a value, keeping the sender's static type.</summary>
 /// <typeparam name="TSender">The event sender type.</typeparam>
 /// <typeparam name="TEventArgs">The event arguments type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("EventPattern: {DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("EventPattern: {ToString(),nq}")]
 public readonly struct EventPattern<TSender, TEventArgs> : IEquatable<EventPattern<TSender, TEventArgs>>
 {
     /// <summary>Initializes a new instance of the <see cref="EventPattern{TSender, TEventArgs}"/> struct.</summary>
@@ -26,11 +26,6 @@ public readonly struct EventPattern<TSender, TEventArgs> : IEquatable<EventPatte
 
     /// <summary>Gets the event arguments.</summary>
     public TEventArgs EventArgs { get; }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString();
 
     /// <summary>Compares two event pattern values for equality.</summary>
     /// <param name="left">The first value.</param>

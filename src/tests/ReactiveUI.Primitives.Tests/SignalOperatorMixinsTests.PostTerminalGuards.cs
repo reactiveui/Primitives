@@ -29,6 +29,95 @@ public partial class SignalOperatorMixinsTests
         await Assert.That(witness.Completed).IsEqualTo(1);
     }
 
+    /// <summary>
+    /// Verifies the <c>FlatMap</c> and <c>SelectMany</c> forms ignore a second outer completion while an inner sequence
+    /// is still running, and complete only when that inner sequence does.
+    /// </summary>
+    /// <param name="rxName">Whether to call <c>SelectMany</c>, which has its own coordinators, rather than <c>FlatMap</c>.</param>
+    /// <param name="withResultSelector">Whether to use the overload that projects each inner value with its outer value.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task FlatMapIgnoresASecondOuterCompletionWhileAnInnerIsRunning(bool rxName, bool withResultSelector)
+    {
+        IObserver<int>? outer = null;
+        IObserver<int>? inner = null;
+        RecordingWitness<int> witness = new();
+        var source = new ScriptedObservable<int>(observer => outer = observer);
+        var innerSource = new ScriptedObservable<int>(observer => inner = observer);
+        var flattened = (rxName, withResultSelector) switch
+        {
+            (false, false) => source.FlatMap(_ => innerSource),
+            (false, true) => source.FlatMap(_ => innerSource, static (_, value) => value),
+            (true, false) => source.SelectMany(_ => innerSource),
+            _ => source.SelectMany(_ => innerSource, static (_, value) => value),
+        };
+        using var subscription = flattened.Subscribe(witness);
+
+        outer!.OnNext(One);
+        outer.OnCompleted();
+        outer.OnCompleted();
+        await Assert.That(witness.Completed).IsEqualTo(0);
+
+        inner!.OnCompleted();
+        await Assert.That(witness.Completed).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// Verifies <c>Chain</c> ignores a second completion from an inner source that has already finished, and still
+    /// completes once when the outer sequence does.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task ChainIgnoresARepeatedInnerCompletion()
+    {
+        IObserver<IObservable<int>>? outer = null;
+        IObserver<int>? inner = null;
+        RecordingWitness<int> witness = new();
+        using var subscription = new ScriptedObservable<IObservable<int>>(observer => outer = observer)
+            .Chain()
+            .Subscribe(witness);
+
+        outer!.OnNext(new ScriptedObservable<int>(observer => inner = observer));
+        inner!.OnNext(One);
+        inner.OnCompleted();
+        inner.OnCompleted();
+        await Assert.That(witness.Completed).IsEqualTo(0);
+
+        outer.OnCompleted();
+        await Assert.That(witness.Values.SequenceEqual([One])).IsTrue();
+        await Assert.That(witness.Completed).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// Verifies an <c>Expire</c> timer that fires after completion but before it is released sends no timeout. The
+    /// downstream completion handler runs the pending timer, which is the window a timer thread can hit.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task ExpireTimerFiringAfterCompletionSendsNoTimeout()
+    {
+        ManualSequencer sequencer = new();
+        IObserver<int>? source = null;
+        Exception? error = null;
+        var completions = 0;
+        using var subscription = new ScriptedObservable<int>(observer => source = observer)
+            .Expire(GuardPeriod, sequencer)
+            .Subscribe(static _ => { }, ex => error = ex, () =>
+            {
+                completions++;
+                sequencer.RunPending();
+            });
+
+        source!.OnCompleted();
+
+        await Assert.That(error).IsNull();
+        await Assert.That(completions).IsEqualTo(1);
+    }
+
     /// <summary>Verifies disposing a <c>Blend</c> subscription stops values from the inner sequences.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]

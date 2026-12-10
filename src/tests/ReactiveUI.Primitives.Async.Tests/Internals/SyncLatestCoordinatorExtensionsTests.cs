@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Async.Advanced;
 
 namespace ReactiveUI.Primitives.Async.Tests.Internals;
@@ -12,6 +13,9 @@ public class SyncLatestCoordinatorExtensionsTests
 {
     /// <summary>The number of sources the test coordinator combines.</summary>
     private const int SourceCount = 2;
+
+    /// <summary>The most sources, and the most values, a generated case uses.</summary>
+    private const int MaxSources = 6;
 
     /// <summary>The value pushed through a source.</summary>
     private const int SampleValue = 7;
@@ -34,6 +38,34 @@ public class SyncLatestCoordinatorExtensionsTests
 
         await coordinator.DisposeAsync();
     }
+
+    /// <summary>
+    /// For any source count, any slot index and any values, a slot inside the coordinator's range records the last
+    /// value its source sends, and a slot outside it is refused.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task SlotRecordsTheLastValueForAnyIndexAndValues() =>
+        await Assert.That(static () => Gen.Select(Gen.Int[1, MaxSources], Gen.Int[-1, MaxSources], Gen.Int.Array[1, MaxSources])
+            .SampleAsync(static async (sourceCount, index, values) =>
+            {
+                CountingCoordinator coordinator = new(sourceCount);
+                var recorded = 0;
+                try
+                {
+                    await using var subscription = await SignalAsync.FromEnumerable(values)
+                        .SubscribeToSlotAsync(coordinator, index, value => recorded = value, CancellationToken.None);
+                    return index >= 0 && index < sourceCount && recorded == values[^1];
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    return index < 0 || index >= sourceCount;
+                }
+                finally
+                {
+                    await coordinator.DisposeAsync();
+                }
+            })).ThrowsNothing();
 
     /// <summary>Verifies that subscribing a source to its slot records what the source emits.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>

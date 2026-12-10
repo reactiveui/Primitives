@@ -47,12 +47,7 @@ public sealed class ChooseSignal<TIn, TOut> : IObservable<TOut>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(chooser);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TIn> => ImmutableEmptySignal<TOut>.Instance,
-            ImmutableNeverSignal<TIn> => ImmutableNeverSignal<TOut>.Instance,
-            _ => new ChooseSignal<TIn, TOut>(source, chooser),
-        };
+        return EmptyOrNever.Map(source, chooser, static (s, a) => new ChooseSignal<TIn, TOut>(s, a));
     }
 
     /// <inheritdoc/>

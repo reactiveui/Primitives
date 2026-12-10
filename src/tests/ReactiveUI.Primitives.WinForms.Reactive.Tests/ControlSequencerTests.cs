@@ -118,7 +118,7 @@ public sealed class ControlSequencerTests
     public async Task TryPostWithoutAHandleDoesNotInvoke()
     {
         using var control = CreateControl();
-        var accepted = ControlSequencer.TryPost(
+        var accepted = ControlDispatch.TryPost(
             control,
             false,
             static () => { },
@@ -135,7 +135,7 @@ public sealed class ControlSequencerTests
         var calls = 0;
         Action callback = () => calls++;
         Action? posted = null;
-        var accepted = ControlSequencer.TryPost(control, true, callback, (_, drain) => posted = drain);
+        var accepted = ControlDispatch.TryPost(control, true, callback, (_, drain) => posted = drain);
         await Assert.That(accepted).IsTrue();
         await Assert.That<Action?>(posted).IsSameReferenceAs(callback);
         await Assert.That(calls).IsEqualTo(0);
@@ -153,7 +153,7 @@ public sealed class ControlSequencerTests
     {
         using var control = CreateControl();
         InvalidOperationException failure = new("Handle lost.");
-        bool Post() => ControlSequencer.TryPost(
+        bool Post() => ControlDispatch.TryPost(
             control,
             true,
             static () => { },
@@ -184,7 +184,7 @@ public sealed class ControlSequencerTests
     {
         var control = CreateControl();
         control.Dispose();
-        await Assert.That(() => ControlSequencer.TryPost(control, true, static () => { }, static (_, _) => { }))
+        await Assert.That(() => ControlDispatch.TryPost(control, true, static () => { }, static (_, _) => { }))
             .ThrowsExactly<ObjectDisposedException>();
     }
 

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -62,12 +63,12 @@ public partial class StateSignalTests
         StateSignal<int> source = new(First);
         using var projection = source.ToReadOnlyState(static value =>
             value == Second ? throw new InvalidOperationException("selector") : value);
-        Recorder<int> projected = new();
+        RecordingWitness<int> projected = new();
         _ = projection.Subscribe(projected);
         source.Value = Second;
         await Assert.That(projected.Errors.Count).IsEqualTo(1);
         await Assert.That(projected.Errors[0].Message).IsEqualTo("selector");
-        Recorder<int> lateProjected = new();
+        RecordingWitness<int> lateProjected = new();
         _ = projection.Subscribe(lateProjected);
         await Assert.That(lateProjected.Errors.Count).IsEqualTo(1);
         await Assert.That(lateProjected.Errors[0]).IsSameReferenceAs(projected.Errors[0]);
@@ -135,7 +136,7 @@ public partial class StateSignalTests
         await Assert.That(state.TryGetValue(out var current)).IsTrue();
         await Assert.That(current).IsEqualTo(InitialStateValue);
 
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
         var subscription = state.Subscribe(observer);
         await Assert.That(state.HasObservers).IsTrue();
         state.OnNext(UpdatedStateValue);
@@ -146,7 +147,7 @@ public partial class StateSignalTests
 
         var error = new InvalidOperationException("state-error");
         state.OnError(error);
-        Recorder<int> lateObserver = new();
+        RecordingWitness<int> lateObserver = new();
         _ = state.Subscribe(lateObserver);
         await Assert.That(lateObserver.Errors.Single()).IsSameReferenceAs(error);
 
@@ -163,7 +164,7 @@ public partial class StateSignalTests
         source.OnCompleted();
 
         using var projection = source.ToReadOnlyState(static value => $"v:{value}");
-        Recorder<string> late = new();
+        RecordingWitness<string> late = new();
         _ = projection.Subscribe(late);
 
         await Assert.That(projection.Value).IsEqualTo("v:10");
@@ -179,7 +180,7 @@ public partial class StateSignalTests
     {
         StateSignal<int> source = new(InitialStateValue);
         using var projection = source.ToReadOnlyState(static value => $"v:{value}");
-        Recorder<string> observer = new();
+        RecordingWitness<string> observer = new();
         _ = projection.Subscribe(observer);
 
         // Deliver notifications from a source that ignores termination.
@@ -201,8 +202,8 @@ public partial class StateSignalTests
     {
         StateSignal<int> source = new(InitialStateValue);
         using var projection = source.ToReadOnlyState(static value => $"v:{value}");
-        Recorder<string> detached = new();
-        Recorder<string> attached = new();
+        RecordingWitness<string> detached = new();
+        RecordingWitness<string> attached = new();
         var subscription = projection.Subscribe(detached);
         _ = projection.Subscribe(attached);
 
@@ -227,7 +228,7 @@ public partial class StateSignalTests
         projection.Dispose();
 
         _ = Assert.Throws<ObjectDisposedException>(() => _ = projection.Value);
-        _ = Assert.Throws<ObjectDisposedException>(() => projection.Subscribe(new Recorder<string>()));
+        _ = Assert.Throws<ObjectDisposedException>(() => projection.Subscribe(new RecordingWitness<string>()));
 
         // The source outlives its projection and must remain usable.
         source.Value = UpdatedStateValue;
@@ -258,31 +259,6 @@ public partial class StateSignalTests
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_DebuggerDisplay")]
     private static extern string GetDebuggerDisplay(StateSignal<int> signal);
 #endif
-
-    /// <summary>Records observer notifications.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class Recorder<T> : IObserver<T>
-    {
-        /// <summary>Gets observed values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets observed errors.</summary>
-        public List<Exception> Errors { get; } = [];
-
-        /// <summary>Gets the number of completion notifications.</summary>
-        public int Completed { get; private set; }
-
-        /// <inheritdoc/>
-        public void OnCompleted() => Completed++;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
-    }
 
     /// <summary>Search update input record with nullable data.</summary>
     /// <param name="Query">The search query.</param>

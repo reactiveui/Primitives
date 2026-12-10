@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Signals;
 
@@ -26,7 +25,7 @@ public class UseSignalTests
         _ = Assert.Throws<ArgumentNullException>(() => Signal.Use(
                 () => resource,
                 static _ => new ScriptedObservable<int>(static observer => observer.OnError(null!)))
-            .Subscribe(new Recorder<int>()));
+            .Subscribe(new RecordingWitness<int>()));
         await Assert.That(resource.DisposeCount).IsEqualTo(1);
     }
 
@@ -38,8 +37,20 @@ public class UseSignalTests
         RecordingDisposable resource = new();
         _ = Assert.Throws<ArgumentNullException>(() => Signal
             .Use(() => resource, static _ => new NullSubscriptionObservable<int>())
-            .Subscribe(new Recorder<int>()));
+            .Subscribe(new RecordingWitness<int>()));
         await Assert.That(resource.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>A null resource is allowed: when the signal factory then fails, only the factory's error is reported.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task UseWithANullResourceReportsTheSignalFactoryError()
+    {
+        InvalidOperationException error = new("factory");
+        Exception? caught = null;
+        _ = Signal.Use<IDisposable, int>(static () => null!, _ => throw error)
+            .Subscribe(static _ => { }, ex => caught = ex);
+        await Assert.That(caught).IsSameReferenceAs(error);
     }
 
     /// <summary>A fault from the scoped source reaches the observer and releases the resource.</summary>
@@ -48,7 +59,7 @@ public class UseSignalTests
     public async Task UseForwardsSourceFaultsAndReleasesTheResource()
     {
         RecordingDisposable resource = new();
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
         InvalidOperationException error = new("use-fault");
 
         _ = Signal.Use(() => resource, _ => new ScriptedObservable<int>(inner => inner.OnError(error)))
@@ -67,7 +78,7 @@ public class UseSignalTests
     {
         RecordingDisposable resource = new();
         CapturingObservable<int> source = new();
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
 
         _ = Signal.Use(() => resource, _ => source).Subscribe(observer);
         var sink = source.Observer!;
@@ -117,7 +128,7 @@ public class UseSignalTests
     {
         RecordingDisposable resource = new();
         CapturingObservable<int> source = new();
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
 
         var subscription = Signal.Use(() => resource, _ => source).Subscribe(observer);
         subscription.Dispose();
@@ -136,7 +147,7 @@ public class UseSignalTests
     [Test]
     public async Task UseRunsTheScopedSourceWithoutAResource()
     {
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
 
         _ = Signal.Use<IDisposable, int>(static () => null!, static _ => Signal.Emit(FirstValue)).Subscribe(observer);
 
@@ -151,7 +162,7 @@ public class UseSignalTests
     {
         InvalidOperationException factoryError = new("factory");
         InvalidOperationException disposeError = new("dispose");
-        Recorder<int> observer = new();
+        RecordingWitness<int> observer = new();
 
         using var sub = Signal.Use<IDisposable, int>(
             () => new ActionDisposable(() => throw disposeError),
@@ -159,24 +170,6 @@ public class UseSignalTests
 
         var aggregate = await Assert.That(observer.Errors.Single()).IsTypeOf<AggregateException>();
         await Assert.That(aggregate!.InnerExceptions.SequenceEqual([factoryError, disposeError])).IsTrue();
-    }
-
-    /// <summary>Observable that hands back the observer it was subscribed with and counts its own disposals.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class CapturingObservable<T> : IObservable<T>
-    {
-        /// <summary>Gets the observer captured on subscription.</summary>
-        public IObserver<T>? Observer { get; private set; }
-
-        /// <summary>Gets the number of times the subscription handed to the subscriber was disposed.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            Observer = observer;
-            return new ActionDisposable(() => DisposeCount++);
-        }
     }
 
     /// <summary>Observable that runs a supplied subscription script synchronously.</summary>
@@ -202,30 +195,5 @@ public class UseSignalTests
             observer.OnNext(default!);
             return null!;
         }
-    }
-
-    /// <summary>Records observer notifications.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class Recorder<T> : IObserver<T>
-    {
-        /// <summary>Gets observed values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets observed errors.</summary>
-        public List<Exception> Errors { get; } = [];
-
-        /// <summary>Gets the number of completion notifications.</summary>
-        public int Completed { get; private set; }
-
-        /// <inheritdoc/>
-        public void OnCompleted() => Completed++;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
     }
 }

@@ -60,14 +60,20 @@ public class FirstAsTaskHelperTests
     public void WhenSourceNull_ThenThrowsArgumentNullException() =>
         Assert.Throws<ArgumentNullException>(static () => FirstAsTaskHelper.FirstAsTask<int>(null!));
 
-    /// <summary>Verifies a source that emits during <c>Subscribe</c>, before the subscription handle exists, completes the task with that value.</summary>
+    /// <summary>Verifies a source that emits during <c>Subscribe</c>, before the subscription handle exists, completes the task
+    /// and still has its subscription disposed once <c>Subscribe</c> returns it.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenSyncSourceEmits_ThenSubscriptionNullBranchSkipsDispose()
+    public async Task WhenSyncSourceEmits_ThenLateSubscriptionIsDisposed()
     {
         const int Sentinel = 17;
-        var task = FirstAsTaskHelper.FirstAsTask(Observable.Return(Sentinel));
+        FlagDisposable subscription = new();
+        EmitOnSubscribeObservable<int> source = new(Sentinel, subscription);
+
+        var task = FirstAsTaskHelper.FirstAsTask(source);
+
         await Assert.That(await task).IsEqualTo(Sentinel);
+        await Assert.That(subscription.IsDisposed).IsTrue();
     }
 
     /// <summary>Verifies emissions arriving after the task settles are silently ignored.</summary>
@@ -142,6 +148,20 @@ public class FirstAsTaskHelperTests
         {
             _observer = observer;
             return EmptyDisposable.Instance;
+        }
+    }
+
+    /// <summary>Observable that emits one value inside <c>Subscribe</c>, before it returns its subscription.</summary>
+    /// <typeparam name = "T">The element type.</typeparam>
+    /// <param name="value">The value sent during subscribe.</param>
+    /// <param name="subscription">The subscription returned afterwards.</param>
+    private sealed class EmitOnSubscribeObservable<T>(T value, IDisposable subscription) : IObservable<T>
+    {
+        /// <inheritdoc/>
+        public IDisposable Subscribe(IObserver<T> observer)
+        {
+            observer.OnNext(value);
+            return subscription;
         }
     }
 }

@@ -230,20 +230,9 @@ public class SelectLatestAsyncObservableTests
     /// <summary>Verifies a faulted async selector disposes the upstream subscription.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenSelectorFaults_ThenDisposesUpstreamSubscription()
-    {
-        SyncDirectSource<int> source = new();
-        TaskCompletionSource<Exception> faulted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        InvalidOperationException expected = new(SelectorErrorMessage);
-        using var sub = source.SelectLatestAsync(_ => Task.FromException<int>(expected))
-            .Subscribe(static _ => { }, ex => faulted.TrySetResult(ex));
-
-        source.Observer.OnNext(1);
-
-        var caught = await faulted.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-        await Assert.That(source.DisposeCount).IsEqualTo(1);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenSelectorFaults_ThenDisposesUpstreamSubscription() =>
+        SelectorFaultAssertions.FaultedSelectorDisposesUpstreamAsync(static (source, selector) => source.SelectLatestAsync(selector));
 
     /// <summary>Verifies a throwing downstream completion handler disposes the sink and rethrows.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>

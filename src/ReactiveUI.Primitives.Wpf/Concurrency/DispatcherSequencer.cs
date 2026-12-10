@@ -11,7 +11,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// <summary>WPF dispatcher sequencer that coalesces scheduled work onto a dispatcher drain.</summary>
 /// <remarks>Callbacks run at Priority in posted dispatcher batches without inline reentrancy; cancellation suppresses unstarted work.</remarks>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("DispatcherSequencer")]
 public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
 {
     /// <summary>The sequencer created for each dispatcher other than <see cref="Main"/>'s, kept while its dispatcher lives.</summary>
@@ -68,7 +68,7 @@ public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// application exists nothing is cached, and the calling thread's existing dispatcher is used instead.
     /// </remarks>
     public static DispatcherSequencer Main =>
-        Volatile.Read(ref _main) ?? BindMain(ref _main, System.Windows.Application.Current?.Dispatcher) ?? Current;
+        Volatile.Read(ref _main) ?? BindMain(ref _main, ApplicationDispatcher) ?? Current;
 
     /// <summary>Gets the sequencer for the calling thread's dispatcher.</summary>
     /// <exception cref="InvalidOperationException">The calling thread has no dispatcher.</exception>
@@ -90,9 +90,15 @@ public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    internal string DebuggerDisplay => ToString() ?? string.Empty;
+    /// <summary>Gets the running application's dispatcher, or <see langword="null"/> before an application exists.</summary>
+    /// <remarks>
+    /// Excluded from coverage: the non-null branch needs a WPF <see cref="System.Windows.Application"/>, and a process
+    /// can create only one. Creating it in a test would bind <see cref="Main"/> for every later test, including the
+    /// test that checks <see cref="Main"/> falls back to <see cref="Current"/> before an application exists.
+    /// <see cref="BindMain"/> is covered with a real dispatcher in place of this read.
+    /// </remarks>
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    private static Dispatcher? ApplicationDispatcher => System.Windows.Application.Current?.Dispatcher;
 
     /// <summary>Returns the sequencer for <paramref name="dispatcher"/>, created once per dispatcher.</summary>
     /// <param name="dispatcher">The dispatcher whose thread runs the scheduled work.</param>
@@ -122,29 +128,17 @@ public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <param name="main">The shared main-thread sequencer, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The sequencer for <paramref name="dispatcher"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    internal static DispatcherSequencer For(Dispatcher dispatcher, DispatcherSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return main is not null && ReferenceEquals(main.Dispatcher, dispatcher)
-            ? main
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherSequencer For(Dispatcher dispatcher, DispatcherSequencer? main) =>
+        SequencerLookup.For(dispatcher, main, main?.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread sequencer for the application's dispatcher, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared sequencer.</param>
     /// <param name="applicationDispatcher">The application's dispatcher, or <see langword="null"/> when no application exists.</param>
     /// <returns>The shared sequencer, or <see langword="null"/> when <paramref name="applicationDispatcher"/> is <see langword="null"/>.</returns>
-    internal static DispatcherSequencer? BindMain(ref DispatcherSequencer? slot, Dispatcher? applicationDispatcher)
-    {
-        if (applicationDispatcher is null)
-        {
-            return null;
-        }
-
-        DispatcherSequencer created = new(applicationDispatcher);
-        return Interlocked.CompareExchange(ref slot, created, null) ?? created;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherSequencer? BindMain(ref DispatcherSequencer? slot, Dispatcher? applicationDispatcher) =>
+        SequencerLookup.BindMain(ref slot, applicationDispatcher, static key => new DispatcherSequencer(key));
 
     /// <summary>Returns the calling thread's existing dispatcher without creating one.</summary>
     /// <returns>The calling thread's dispatcher.</returns>
@@ -157,6 +151,11 @@ public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <summary>Marshals the cached drain callback onto the dispatcher.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns><see langword="true"/>, since the dispatcher always accepts the work.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real WPF dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private bool Post(Action drain)
     {
@@ -167,6 +166,11 @@ public sealed class DispatcherSequencer : ISequencer, IThreadAffineSequencer
     /// <summary>Runs delayed work on a dispatcher timer so it executes directly on the dispatcher thread.</summary>
     /// <param name="item">Work item to execute at the due time.</param>
     /// <param name="dueTimestamp">Absolute monotonic timestamp at which to execute the item.</param>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real WPF dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private void ScheduleDelayed(IWorkItem item, long dueTimestamp)
     {

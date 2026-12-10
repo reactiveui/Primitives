@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
@@ -217,128 +216,6 @@ public sealed class ScheduledSignalTests
         signal.OnNext(FinalValue);
         await Assert.That(defaultObserver.Values.SequenceEqual([FinalValue])).IsTrue();
         await Assert.That(signal.IsDisposed).IsFalse();
-    }
-
-    /// <summary>Test sequencer that queues scheduled work until drained explicitly.</summary>
-    private sealed class QueuedSequencer : ISequencer
-    {
-        /// <summary>A fixed deterministic clock value for the test sequencer.</summary>
-        private static readonly DateTimeOffset FixedNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        /// <summary>The queue of scheduled work items awaiting drain.</summary>
-        private readonly ConcurrentQueue<IWorkItem> _items = new();
-
-        /// <summary>The number of scheduled work items.</summary>
-        private int _scheduleCount;
-
-        /// <inheritdoc />
-        public DateTimeOffset Now => FixedNow;
-
-        /// <inheritdoc />
-        public long Timestamp => FixedNow.Ticks;
-
-        /// <summary>Gets the number of scheduled work items.</summary>
-        public int ScheduleCount => Volatile.Read(ref _scheduleCount);
-
-        /// <inheritdoc />
-        public void Schedule(IWorkItem item)
-        {
-            _ = Interlocked.Increment(ref _scheduleCount);
-            _items.Enqueue(item);
-        }
-
-        /// <inheritdoc />
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Schedule(IWorkItem item, long dueTimestamp) => Schedule(item);
-
-        /// <summary>Executes all queued work items.</summary>
-        public void DrainAll()
-        {
-            while (_items.TryDequeue(out var item))
-            {
-                item.Execute();
-            }
-        }
-    }
-
-    /// <summary>Observer that records all received notifications.</summary>
-    /// <typeparam name="T">The observed value type.</typeparam>
-    private sealed class RecordingObserver<T> : IObserver<T>
-    {
-        /// <summary>Guards notification state.</summary>
-        private readonly Lock _gate = new();
-
-        /// <summary>The recorded values.</summary>
-        private readonly List<T> _values = [];
-
-        /// <summary>The recorded errors.</summary>
-        private readonly List<Exception> _errors = [];
-
-        /// <summary>The number of completed notifications.</summary>
-        private int _completed;
-
-        /// <summary>Gets the recorded values.</summary>
-        public T[] Values
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return [.. _values];
-                }
-            }
-        }
-
-        /// <summary>Gets the recorded errors.</summary>
-        public Exception[] Errors
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return [.. _errors];
-                }
-            }
-        }
-
-        /// <summary>Gets the completed notification count.</summary>
-        public int Completed
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return _completed;
-                }
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnCompleted()
-        {
-            lock (_gate)
-            {
-                _completed++;
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnError(Exception error)
-        {
-            lock (_gate)
-            {
-                _errors.Add(error);
-            }
-        }
-
-        /// <inheritdoc />
-        public void OnNext(T value)
-        {
-            lock (_gate)
-            {
-                _values.Add(value);
-            }
-        }
     }
 
     /// <summary>Observer that throws when replayed a terminal notification.</summary>

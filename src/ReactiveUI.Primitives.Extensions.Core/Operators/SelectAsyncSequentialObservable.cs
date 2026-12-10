@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Extensions.Operators;
 
@@ -11,7 +12,7 @@ namespace ReactiveUI.Primitives.Extensions.Operators;
 /// <typeparam name = "TSource">The type of elements in the source sequence.</typeparam>
 /// <typeparam name = "TResult">The type of the result of the asynchronous operation.</typeparam>
 /// <remarks>Selector failure terminates immediately; source completion waits for queued projections to finish.</remarks>
-[System.Diagnostics.DebuggerDisplay("SelectAsyncSequential<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>")]
+[System.Diagnostics.DebuggerDisplay("SelectAsyncSequentialObservable<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>")]
 public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObservable<TResult>
 {
     /// <summary>The source observable.</summary>
@@ -20,22 +21,58 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
     /// <summary>The asynchronous projection, given a token that fires when the subscription is disposed.</summary>
     private readonly Func<TSource, CancellationToken, Task<TResult>>? _selector;
 
+    /// <summary>The most source values that may wait while a projection runs.</summary>
+    private readonly int _maxPending;
+
     /// <summary>Initializes a new instance of the <see cref="SelectAsyncSequentialObservable{TSource, TResult}"/> class.</summary>
     /// <param name="source">The source observable.</param>
     /// <param name="selector">The asynchronous projection function.</param>
+    /// <remarks>At most 65,536 source values may wait while a projection runs; one more ends the sequence with an error.</remarks>
     public SelectAsyncSequentialObservable(IObservable<TSource> source, Func<TSource, Task<TResult>> selector)
+        : this(source, selector, PendingLimits.DefaultMaxPending)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SelectAsyncSequentialObservable{TSource, TResult}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="selector">The asynchronous projection function.</param>
+    /// <param name="maxPending">
+    /// The most source values that may wait while a projection runs, or <see langword="null"/> for no limit. One more
+    /// value ends the sequence with an <see cref="InvalidOperationException"/>.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+    public SelectAsyncSequentialObservable(IObservable<TSource> source, Func<TSource, Task<TResult>> selector, int? maxPending)
     {
         _source = source;
         _selector = selector is null ? null : (value, _) => selector(value);
+        _maxPending = PendingLimits.Resolve(maxPending, nameof(maxPending));
     }
 
     /// <summary>Initializes a new instance of the <see cref="SelectAsyncSequentialObservable{TSource, TResult}"/> class.</summary>
     /// <param name="source">The source observable.</param>
     /// <param name="selector">The asynchronous projection function. Its token fires when the subscription is disposed.</param>
+    /// <remarks>At most 65,536 source values may wait while a projection runs; one more ends the sequence with an error.</remarks>
     public SelectAsyncSequentialObservable(IObservable<TSource> source, Func<TSource, CancellationToken, Task<TResult>> selector)
+        : this(source, selector, PendingLimits.DefaultMaxPending)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SelectAsyncSequentialObservable{TSource, TResult}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="selector">The asynchronous projection function. Its token fires when the subscription is disposed.</param>
+    /// <param name="maxPending">
+    /// The most source values that may wait while a projection runs, or <see langword="null"/> for no limit. One more
+    /// value ends the sequence with an <see cref="InvalidOperationException"/>.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+    public SelectAsyncSequentialObservable(
+        IObservable<TSource> source,
+        Func<TSource, CancellationToken, Task<TResult>> selector,
+        int? maxPending)
     {
         _source = source;
         _selector = selector;
+        _maxPending = PendingLimits.Resolve(maxPending, nameof(maxPending));
     }
 
     /// <inheritdoc/>
@@ -44,7 +81,7 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
         InvalidOperationExceptionHelper.ThrowIfNull(_source);
         InvalidOperationExceptionHelper.ThrowIfNull(_selector);
         ArgumentExceptionHelper.ThrowIfNull(observer);
-        SelectAsyncSequentialSink sink = new(observer, _selector);
+        SelectAsyncSequentialSink sink = new(observer, _selector, _maxPending);
         sink.Attach(_source.Subscribe(sink));
         return sink;
     }
@@ -52,8 +89,12 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
     /// <summary>Processes source values and owns the subscription state.</summary>
     /// <param name = "downstream">The downstream observer.</param>
     /// <param name = "selector">The asynchronous operation.</param>
+    /// <param name = "maxPending">The most source values that may wait while a projection runs.</param>
     /// <remarks>The gate only guards the queue and the flags; the selector and the observer run without it held.</remarks>
-    internal sealed class SelectAsyncSequentialSink(IObserver<TResult> downstream, Func<TSource, CancellationToken, Task<TResult>> selector) : IObserver<TSource>, IDisposable
+    internal sealed class SelectAsyncSequentialSink(
+        IObserver<TResult> downstream,
+        Func<TSource, CancellationToken, Task<TResult>> selector,
+        int maxPending) : IObserver<TSource>, IDisposable
     {
         /// <summary>Guards the queue and the flags; never held while the selector or the observer runs.</summary>
         private readonly Lock _gate = new();
@@ -94,6 +135,7 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
                 }
 
                 _done = true;
+                _queue.Clear();
                 _ = _delivery.PostError(error);
             }
 
@@ -154,6 +196,7 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
         /// <returns>The processing task, or a completed task when no work starts.</returns>
         internal Task OnNextAsync(TSource value)
         {
+            bool overflowed;
             lock (_gate)
             {
                 if (_done || _disposed)
@@ -161,16 +204,32 @@ public sealed class SelectAsyncSequentialObservable<TSource, TResult> : IObserva
                     return Task.CompletedTask;
                 }
 
-                _queue.Enqueue(value);
-                if (_isProcessing)
+                overflowed = _queue.Count >= maxPending;
+                if (overflowed)
                 {
-                    return Task.CompletedTask;
+                    _done = true;
+                    _queue.Clear();
+                    _ = _delivery.PostError(PendingLimits.Overflow(maxPending));
                 }
+                else
+                {
+                    _queue.Enqueue(value);
+                    if (_isProcessing)
+                    {
+                        return Task.CompletedTask;
+                    }
 
-                _isProcessing = true;
+                    _isProcessing = true;
+                }
             }
 
-            return ProcessNextAsync();
+            if (!overflowed)
+            {
+                return ProcessNextAsync();
+            }
+
+            Flush();
+            return Task.CompletedTask;
         }
 
         /// <summary>Projects queued values one at a time, completing the sequence when the queue empties after the source finishes.</summary>

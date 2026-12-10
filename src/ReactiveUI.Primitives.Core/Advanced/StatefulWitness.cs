@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 
 namespace ReactiveUI.Primitives.Advanced;
 
@@ -55,13 +54,9 @@ public sealed class StatefulWitness<T, TState> : IObserver<T>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void OnNext(T value) => _onNext(value, _state);
 
-    /// <summary>Rethrows the supplied exception without losing its stack information.</summary>
-    /// <param name="error">The exception to rethrow.</param>
-    /// <param name="state">Unused callback state.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void Rethrow(Exception error, TState state)
-    {
-        _ = state;
-        ExceptionDispatchInfo.Capture(error).Throw();
-    }
+    /// <summary>Rethrows an error that has no handler, keeping its stack trace.</summary>
+    /// <param name="error">The error to rethrow.</param>
+    /// <param name="state">The unused observer state.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Rethrow(Exception error, TState state) => Witness.RethrowIfNotNull(error);
 }

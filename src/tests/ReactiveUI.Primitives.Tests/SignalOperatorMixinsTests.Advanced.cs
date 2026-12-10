@@ -28,9 +28,9 @@ public partial class SignalOperatorMixinsTests
         MapSignal<int, int> mappedPinned = new(new CurrentThreadObservable<int>(), static value => value);
         MapSignal<int, int> mappedPlain = new(new Signal<int>(), static value => value);
 
-        KeepSignal<int> keptFree = new(new OptionalCurrentThreadObservable<int>(false), static _ => true);
-        KeepSignal<int> keptPinned = new(new CurrentThreadObservable<int>(), static _ => true);
-        KeepSignal<int> keptPlain = new(new Signal<int>(), static _ => true);
+        FusedKeepSignal<int> keptFree = new(new OptionalCurrentThreadObservable<int>(false), static _ => true);
+        FusedKeepSignal<int> keptPinned = new(new CurrentThreadObservable<int>(), static _ => true);
+        FusedKeepSignal<int> keptPlain = new(new Signal<int>(), static _ => true);
 
         await Assert.That(mappedFree.IsRequiredSubscribeOnCurrentThread()).IsFalse();
         await Assert.That(mappedPinned.IsRequiredSubscribeOnCurrentThread()).IsTrue();
@@ -47,7 +47,7 @@ public partial class SignalOperatorMixinsTests
     {
         var predicateCalls = 0;
         InvalidOperationException lateError = new(LateErrorMessage);
-        KeepSignal<int> kept = new(
+        FusedKeepSignal<int> kept = new(
             new ScriptedObservable<int>(observer =>
             {
                 observer.OnCompleted();

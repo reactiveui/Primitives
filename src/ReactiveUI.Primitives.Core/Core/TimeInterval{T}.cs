@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Core;
 /// <summary>Pairs a value with a producer-defined time interval.</summary>
 /// <typeparam name="T">The annotated value type.</typeparam>
 [Serializable]
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("TimeInterval<{typeof(T).Name,nq}>: {ToString(),nq}")]
 public readonly struct TimeInterval<T> : IEquatable<TimeInterval<T>>
 {
     /// <summary>Initializes a new instance of the <see cref="TimeInterval{T}"/> struct.</summary>
@@ -27,11 +27,6 @@ public readonly struct TimeInterval<T> : IEquatable<TimeInterval<T>>
 
     /// <summary>Gets the time interval associated with the value.</summary>
     public TimeSpan Interval { get; }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Compares two annotated values for equality.</summary>
     /// <param name="first">First value.</param>

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Tests;
 
@@ -15,7 +16,7 @@ public class SinkSubscriptionTests
     public async Task SetStoresTheFirstSubscription()
     {
         IDisposable? field = null;
-        TrackingDisposable first = new();
+        CountingDisposable first = new();
         SinkSubscription.Set(ref field, first);
         await Assert.That(field!).IsSameReferenceAs(first);
         await Assert.That(first.DisposeCount).IsEqualTo(0);
@@ -27,8 +28,8 @@ public class SinkSubscriptionTests
     public async Task SetDisposesASecondSubscriptionAndKeepsTheFirst()
     {
         IDisposable? field = null;
-        TrackingDisposable first = new();
-        TrackingDisposable second = new();
+        CountingDisposable first = new();
+        CountingDisposable second = new();
         SinkSubscription.Set(ref field, first);
         SinkSubscription.Set(ref field, second);
         await Assert.That(field!).IsSameReferenceAs(first);
@@ -42,7 +43,7 @@ public class SinkSubscriptionTests
     public async Task DisposeReleasesTheHeldSubscriptionOnce()
     {
         IDisposable? field = null;
-        TrackingDisposable held = new();
+        CountingDisposable held = new();
         SinkSubscription.Set(ref field, held);
         SinkSubscription.Dispose(ref field);
         SinkSubscription.Dispose(ref field);
@@ -56,19 +57,9 @@ public class SinkSubscriptionTests
     {
         IDisposable? field = null;
         SinkSubscription.Dispose(ref field);
-        TrackingDisposable late = new();
+        CountingDisposable late = new();
         SinkSubscription.Set(ref field, late);
         await Assert.That(late.DisposeCount).IsEqualTo(1);
         await Assert.That(ReferenceEquals(late, field)).IsFalse();
-    }
-
-    /// <summary>A disposable that counts how many times it has been disposed.</summary>
-    private sealed class TrackingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref = "Dispose"/> has been called.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

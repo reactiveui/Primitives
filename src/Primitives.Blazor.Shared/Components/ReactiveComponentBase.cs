@@ -16,7 +16,7 @@ namespace ReactiveUI.Primitives.Blazor.Components;
 /// Callbacks run on the renderer dispatcher; callback exceptions reach the enclosing error boundary. Component disposal releases tracked
 /// subscriptions.
 /// </remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ReactiveComponentBase: {DebuggerDisplay,nq}")]
 public class ReactiveComponentBase : ComponentBase, IDisposable
 {
     /// <summary>Tracks subscriptions owned by the component.</summary>

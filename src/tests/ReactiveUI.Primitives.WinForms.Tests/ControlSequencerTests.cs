@@ -2,10 +2,9 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
-using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Tests.Shared;
 using TUnit.Assertions.Enums;
 
 namespace ReactiveUI.Primitives.WinForms.Tests;
@@ -78,7 +77,6 @@ public sealed class ControlSequencerTests
         await Assert.That(sequencer.Now.Offset).IsEqualTo(TimeSpan.Zero);
         await Assert.That(timestamp).IsGreaterThanOrEqualTo(before);
         await Assert.That(timestamp).IsLessThanOrEqualTo(after);
-        await Assert.That(GetDebuggerDisplay(sequencer)).IsEqualTo(sequencer.ToString());
     }
 
     /// <summary>Work rejected before handle creation is retried in order when the handle becomes ready.</summary>
@@ -103,10 +101,10 @@ public sealed class ControlSequencerTests
             },
             null);
         List<int> values = [];
-        RecordingWorkItem cancelled = new(() => values.Add(0));
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(1)));
+        CancellableWorkItem cancelled = new(() => values.Add(0));
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(1)));
         sequencer.Schedule(cancelled);
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)), 0);
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)), 0);
         cancelled.Dispose();
         await Assert.That(sequencer.Control).IsSameReferenceAs(control);
         await Assert.That(drains).IsEmpty();
@@ -126,7 +124,7 @@ public sealed class ControlSequencerTests
     public async Task TryPostWithoutAHandleDoesNotInvoke()
     {
         using var control = CreateControl();
-        var accepted = ControlSequencer.TryPost(
+        var accepted = ControlDispatch.TryPost(
             control,
             false,
             static () => { },
@@ -143,7 +141,7 @@ public sealed class ControlSequencerTests
         var calls = 0;
         Action callback = () => calls++;
         Action? posted = null;
-        var accepted = ControlSequencer.TryPost(control, true, callback, (_, drain) => posted = drain);
+        var accepted = ControlDispatch.TryPost(control, true, callback, (_, drain) => posted = drain);
         await Assert.That(accepted).IsTrue();
         await Assert.That<Action?>(posted).IsSameReferenceAs(callback);
         await Assert.That(calls).IsEqualTo(0);
@@ -161,7 +159,7 @@ public sealed class ControlSequencerTests
     {
         using var control = CreateControl();
         InvalidOperationException failure = new("Handle lost.");
-        bool Post() => ControlSequencer.TryPost(
+        bool Post() => ControlDispatch.TryPost(
             control,
             true,
             static () => { },
@@ -192,7 +190,7 @@ public sealed class ControlSequencerTests
     {
         var control = CreateControl();
         control.Dispose();
-        await Assert.That(() => ControlSequencer.TryPost(control, true, static () => { }, static (_, _) => { }))
+        await Assert.That(() => ControlDispatch.TryPost(control, true, static () => { }, static (_, _) => { }))
             .ThrowsExactly<ObjectDisposedException>();
     }
 
@@ -208,7 +206,7 @@ public sealed class ControlSequencerTests
         Queue<(IWorkItem Item, long Due)> delayed = new();
         ControlSequencer sequencer = new(control, static _ => false, (item, due) => delayed.Enqueue((item, due)));
         var calls = 0;
-        RecordingWorkItem item = new(() => calls++);
+        CancellableWorkItem item = new(() => calls++);
         sequencer.Schedule(item, long.MaxValue);
         await Assert.That(calls).IsEqualTo(0);
         var pending = delayed.Dequeue();
@@ -298,12 +296,6 @@ public sealed class ControlSequencerTests
         return completion.Task;
     }
 
-    /// <summary>Invokes the getter used by the debugger without reflection.</summary>
-    /// <param name="sequencer">The sequencer to display.</param>
-    /// <returns>The debugger display text.</returns>
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_DebuggerDisplay")]
-    private static extern string GetDebuggerDisplay(ControlSequencer sequencer);
-
     /// <summary>Creates a control without changing the caller's synchronization context.</summary>
     /// <returns>The control.</returns>
     private static Control CreateControl()
@@ -317,20 +309,5 @@ public sealed class ControlSequencerTests
         {
             SynchronizationContext.SetSynchronizationContext(previous);
         }
-    }
-
-    /// <summary>Records execution and supports cancellation.</summary>
-    /// <param name="action">The callback to run.</param>
-    private sealed class RecordingWorkItem(Action action) : IWorkItem, IsDisposed
-    {
-        /// <inheritdoc/>
-        public bool IsDisposed { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => IsDisposed = true;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Execute() => action();
     }
 }

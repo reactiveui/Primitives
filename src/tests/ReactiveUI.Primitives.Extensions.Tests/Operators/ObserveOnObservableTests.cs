@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive.Disposables;
 using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Concurrency;
@@ -117,6 +116,38 @@ public class ObserveOnObservableTests
         await Assert.That(source.Subscription.IsDisposed).IsTrue();
     }
 
+    /// <summary>Verifies a source that completes during subscribe still forwards completion, before the sink holds its handle.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSourceCompletesDuringSubscribe_ThenForwardsCompletion()
+    {
+        var completed = 0;
+        using var sub = System.Reactive.Linq.Observable.Empty<int>().ObserveOnSafe(new InlineScheduler()).Subscribe(
+            static _ => { },
+            () => completed++);
+        await Assert.That(completed).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies disposing from inside the downstream observer stops the drain before the next queued value.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenDisposedFromOnNextDuringDrain_ThenLaterQueuedValuesAreDropped()
+    {
+        VirtualClock scheduler = new();
+        Subject<int> source = new();
+        List<int> values = [];
+        IDisposable? sub = null;
+        sub = source.ObserveOnSafe(scheduler).Subscribe(value =>
+        {
+            values.Add(value);
+            sub!.Dispose();
+        });
+        source.OnNext(1);
+        source.OnNext(SecondValue);
+        scheduler.AdvanceBy(1);
+        await Assert.That(values).IsCollectionEqualTo([1]);
+    }
+
     /// <summary>Verifies an unhandled downstream exception during scheduled delivery disposes upstream.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -129,26 +160,6 @@ public class ObserveOnObservableTests
         _ = Assert.Throws<InvalidOperationException>(() => source.Observer.OnNext(1));
 
         await Assert.That(source.DisposeCount).IsEqualTo(1);
-    }
-
-    /// <summary>Observable that errors during <c>Subscribe</c> and exposes the handle it returned.</summary>
-    /// <typeparam name = "T">The element type.</typeparam>
-    /// <param name = "error">The exception to emit synchronously.</param>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Design",
-        "SST2315:A type that owns a disposable should be disposable",
-        Justification = "The operator under test owns disposal of the exposed handle; this double only hands it back.")]
-    private sealed class SyncErroringObservable<T>(Exception error) : IObservable<T>
-    {
-        /// <summary>Gets the subscription handle returned from the most recent subscribe.</summary>
-        public BooleanDisposable Subscription { get; } = new();
-
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            observer.OnError(error);
-            return Subscription;
-        }
     }
 
     /// <summary>Runs work inline while retaining the operator's queued delivery path.</summary>

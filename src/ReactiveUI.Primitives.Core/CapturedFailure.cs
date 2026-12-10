@@ -16,6 +16,12 @@ internal static class CapturedFailure
     /// <param name="error">The failure to rethrow.</param>
     /// <param name="fallback">The value the caller would otherwise return; never returned.</param>
     /// <returns>Never returns; the return after the throw is unreachable.</returns>
+    /// <remarks>
+    /// Excluded from coverage because the return after the throw can never run, yet the compiler needs it to type
+    /// the method for a value-returning caller. The method holds only the throw and that return, so the exclusion
+    /// covers nothing else. <c>CommandSignal</c> and <c>BlockingValueWitness</c> rethrow through here, and their
+    /// failure tests check the original exception arrives.
+    /// </remarks>
     [ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static TResult Rethrow<TResult>(Exception error, TResult fallback)

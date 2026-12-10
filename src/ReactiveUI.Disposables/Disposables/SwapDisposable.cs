@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Disposables;
 
 /// <summary>Holds a replaceable disposable and disposes each displaced value.</summary>
 /// <remarks>Assignments after disposal are disposed immediately.</remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("SwapDisposable: IsDisposed = {IsDisposed}")]
 public sealed class SwapDisposable : IsDisposed
 {
     /// <summary>The current inner disposable.</summary>
@@ -26,11 +26,6 @@ public sealed class SwapDisposable : IsDisposed
         get => Volatile.Read(ref _current);
         set => DisposableSlotHelper.SwapAndDisposePrevious(ref _current, ref _disposed, value);
     }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -33,7 +33,7 @@ public sealed class SingleDisposable : IsDisposed
     /// <param name="disposable">The disposable.</param>
     /// <param name="action">Action to invoke before the assigned disposable is disposed.</param>
     public SingleDisposable(IDisposable disposable, Action? action)
-        : this(action) => _state.Create(disposable);
+        : this(action) => _state.Assign(disposable);
 
     /// <summary>Gets a value indicating whether this instance is disposed.</summary>
     public bool IsDisposed => _state.IsDisposed;
@@ -43,7 +43,7 @@ public sealed class SingleDisposable : IsDisposed
     /// <exception cref="ArgumentNullException"><paramref name="disposable"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The slot holds an earlier assignment.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Create(IDisposable disposable) => _state.Create(disposable);
+    public void Create(IDisposable disposable) => _state.Assign(disposable);
 
     /// <summary>Runs the constructor-supplied action, then disposes the assigned value and blocks further assignments; repeated calls have no further effect.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

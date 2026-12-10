@@ -6,8 +6,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 #if REACTIVE_SHIM
+using ReactiveUI.Primitives.Reactive.Internal;
+
 namespace ReactiveUI.Primitives.Reactive.Advanced;
 #else
+using ReactiveUI.Primitives.Internal;
+
 namespace ReactiveUI.Primitives.Advanced;
 #endif
 
@@ -16,7 +20,6 @@ public static class TaskFaultObservation
 {
     /// <summary>Registers fault observation without changing the task's outcome.</summary>
     /// <param name="task">The task that may outlive its consumer.</param>
-    [ExcludeFromCodeCoverage]
     public static void Register(Task task)
     {
         ArgumentExceptionHelper.ThrowIfNull(task);
@@ -113,28 +116,35 @@ public static class TaskFaultObservation
         var registration = cancellationToken.UnsafeRegister(
             static (state, token) => ((TaskCompletionSource<TResult>)state!).TrySetCanceled(token),
             tcs);
-        var cancellationTask = tcs.Task;
-
-        try
-        {
-            var readyTask = await Task.WhenAny(asyncTask, cancellationTask).ConfigureAwait(false);
-
-            // Faults from work that outlives cancellation are still observed.
-            if (readyTask == cancellationTask)
-            {
-                Register(asyncTask);
-            }
-
-            return (await readyTask.ConfigureAwait(false), tcs.Task.IsCanceled || readyTask.IsCanceled);
-        }
-        finally
-        {
 #if NET8_0_OR_GREATER
-            await registration.DisposeAsync().ConfigureAwait(false);
+        return await AsyncDisposal.DisposeAfterAsync(registration, RaceCancellationAsync(asyncTask, tcs.Task))
+            .ConfigureAwait(false);
 #else
-            registration.Dispose();
-#endif
+        using (registration)
+        {
+            return await RaceCancellationAsync(asyncTask, tcs.Task).ConfigureAwait(false);
         }
+#endif
+    }
+
+    /// <summary>Awaits whichever of <paramref name="asyncTask"/> and <paramref name="cancellationTask"/> completes first.</summary>
+    /// <typeparam name="TResult">The result type.</typeparam>
+    /// <param name="asyncTask">The asynchronous task.</param>
+    /// <param name="cancellationTask">The task the cancellation registration cancels.</param>
+    /// <returns>The task result, and whether the wait ended in cancellation.</returns>
+    private static async Task<(TResult Value, bool IsCanceled)> RaceCancellationAsync<TResult>(
+        Task<TResult> asyncTask,
+        Task<TResult> cancellationTask)
+    {
+        var readyTask = await Task.WhenAny(asyncTask, cancellationTask).ConfigureAwait(false);
+
+        // Faults from work that outlives cancellation are still observed.
+        if (readyTask == cancellationTask)
+        {
+            Register(asyncTask);
+        }
+
+        return (await readyTask.ConfigureAwait(false), cancellationTask.IsCanceled || readyTask.IsCanceled);
     }
 
     /// <summary>Starts an observable wait on the task pool, cancelling the wait itself when <paramref name="token"/> fires.</summary>

@@ -94,19 +94,25 @@ public partial class LinqExtensionsTests
         MergeDeliveryAssertions.LatestSourcesDeliverEveryCombinationWithoutOverlap(
             static (left, right, observer) => left.CombineLatest(right, static (a, b) => (a, b)).Subscribe(observer));
 
-    /// <summary>Only the first error reaches the observer, and nothing is delivered after it.</summary>
+    /// <summary>Only the first error from a CombineLatest or Zip pair reaches the observer, and nothing is delivered after it.</summary>
+    /// <param name="zip">Whether to use Zip rather than CombineLatest.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CombineLatestPairDeliversOnlyTheFirstError()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task PairDeliversOnlyTheFirstError(bool zip)
     {
         IObserver<int>? left = null;
         IObserver<int>? right = null;
         RecordingWitness<int> downstream = new();
         InvalidOperationException expected = new("first");
+        var leftSource = new ScriptedObservable<int>(observer => left = observer);
+        var rightSource = new ScriptedObservable<int>(observer => right = observer);
 
-        using var subscription = new ScriptedObservable<int>(observer => left = observer)
-            .CombineLatest(new ScriptedObservable<int>(observer => right = observer), static (a, b) => a + b)
-            .Subscribe(downstream);
+        var combined = zip
+            ? leftSource.Zip(rightSource, static (a, b) => a + b)
+            : leftSource.CombineLatest(rightSource, static (a, b) => a + b);
+        using var subscription = combined.Subscribe(downstream);
         left!.OnNext(One);
         right!.OnError(expected);
         left.OnError(new InvalidOperationException("second"));
@@ -117,10 +123,14 @@ public partial class LinqExtensionsTests
         await Assert.That(downstream.Values.Count).IsEqualTo(0);
     }
 
-    /// <summary>Pair values pushed from other threads while a delivery runs are combined in arrival order once it returns.</summary>
+    /// <summary>Pair values pushed from other threads on either side while a delivery runs are combined in arrival order once it returns.</summary>
+    /// <param name="rightQueued">Whether the right side, rather than the left, receives the queued values.</param>
+    /// <param name="expected">The combined values in delivery order.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CombineLatestPairValuesQueuedDuringDeliveryFollowInOrder()
+    [Arguments(true, "100,101,102")]
+    [Arguments(false, "1,101,201")]
+    public async Task CombineLatestPairValuesQueuedDuringDeliveryFollowInOrder(bool rightQueued, string expected)
     {
         IObserver<int>? left = null;
         IObserver<int>? right = null;
@@ -129,11 +139,15 @@ public partial class LinqExtensionsTests
 
         await MergeDeliveryAssertions.CombinedValuesQueuedDuringDeliveryFollowInOrder(
             combined,
-            () => right!.OnNext(0),
-            () => left!.OnNext(One),
-            () => right!.OnNext(One),
-            () => right!.OnNext(Two),
-            "100,101,102");
+            () => Queued(0),
+            () => Other(One),
+            () => Queued(One),
+            () => Queued(Two),
+            expected);
+
+        void Queued(int value) => (rightQueued ? right : left)!.OnNext(value);
+
+        void Other(int value) => (rightQueued ? left : right)!.OnNext(value);
     }
 
     /// <summary>Triple values pushed from other threads while a delivery runs are combined in arrival order once it returns.</summary>
@@ -162,49 +176,24 @@ public partial class LinqExtensionsTests
             "100,101,103");
     }
 
-    /// <summary>Left pair values pushed from other threads while a delivery runs are combined in arrival order once it returns.</summary>
+    /// <summary>A pair observer that throws on a direct delivery from either side leaves the combination able to deliver the next value.</summary>
+    /// <param name="rightDelivers">Whether the right side, rather than the left, makes the throwing delivery.</param>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task CombineLatestPairLeftValuesQueuedDuringDeliveryFollowInOrder()
-    {
-        IObserver<int>? left = null;
-        IObserver<int>? right = null;
-        var combined = new ScriptedObservable<int>(observer => left = observer)
-            .CombineLatest(new ScriptedObservable<int>(observer => right = observer), static (a, b) => (a * OneHundred) + b);
-
-        await MergeDeliveryAssertions.CombinedValuesQueuedDuringDeliveryFollowInOrder(
-            combined,
-            () => left!.OnNext(0),
-            () => right!.OnNext(One),
-            () => left!.OnNext(One),
-            () => left!.OnNext(Two),
-            "1,101,201");
-    }
-
-    /// <summary>A pair observer that throws on a direct right delivery leaves the combination able to deliver the next value.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task CombineLatestPairObserverThrowingOnDirectRightDeliveryLeavesItUsable()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task CombineLatestPairObserverThrowingOnDirectDeliveryLeavesItUsable(bool rightDelivers)
     {
         IObserver<int>? left = null;
         IObserver<int>? right = null;
         var combined = new ScriptedObservable<int>(observer => left = observer)
             .CombineLatest(new ScriptedObservable<int>(observer => right = observer), static (a, b) => a + b);
 
-        await MergeDeliveryAssertions.ThrowingObserverLeavesCombinationUsable(combined, () => left!.OnNext(One), () => right!.OnNext(One), () => right!.OnNext(Two));
-    }
+        await MergeDeliveryAssertions.ThrowingObserverLeavesCombinationUsable(combined, () => Primed(One), () => Delivering(One), () => Delivering(Two));
 
-    /// <summary>A pair observer that throws on a direct delivery leaves the combination able to deliver the next value.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task CombineLatestPairObserverThrowingOnDirectDeliveryLeavesItUsable()
-    {
-        IObserver<int>? left = null;
-        IObserver<int>? right = null;
-        var combined = new ScriptedObservable<int>(observer => left = observer)
-            .CombineLatest(new ScriptedObservable<int>(observer => right = observer), static (a, b) => a + b);
+        void Delivering(int value) => (rightDelivers ? right : left)!.OnNext(value);
 
-        await MergeDeliveryAssertions.ThrowingObserverLeavesCombinationUsable(combined, () => right!.OnNext(One), () => left!.OnNext(One), () => left!.OnNext(Two));
+        void Primed(int value) => (rightDelivers ? left : right)!.OnNext(value);
     }
 
     /// <summary>A triple observer that throws on a direct delivery leaves the combination able to deliver the next value.</summary>

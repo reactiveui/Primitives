@@ -190,7 +190,6 @@ public sealed class FromAsyncSubscription<T> : IDisposable
     /// <summary>Registers the callback that receives a pending task's terminal state.</summary>
     /// <param name="task">The pending task.</param>
     /// <param name="observation">The terminal-state observer.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static void RegisterObservation(Task<T> task, FromAsyncTaskObservation<T> observation) =>
         _ = task.ContinueWith(
             static (completedTask, state) => ((FromAsyncTaskObservation<T>)state!).Observe(completedTask),

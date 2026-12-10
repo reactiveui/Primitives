@@ -95,6 +95,50 @@ public sealed class SerializeSignalTests
         await Assert.That(string.Join(",", log)).IsEqualTo("start1,end1,start2,end2");
     }
 
+    /// <summary>A value that arrives behind a running delivery after completion was queued is dropped, not delivered.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ValueQueuedAfterCompletionIsDropped()
+    {
+        List<int> values = [];
+        IObserver<int>? producer = null;
+        CallbackRecordingWitness<int> downstream = new(value =>
+        {
+            values.Add(value);
+            if (value != 1)
+            {
+                return;
+            }
+
+            // Both calls land behind the running delivery: completion is queued, so the later value is refused.
+            producer!.OnCompleted();
+            producer.OnNext(Second);
+        });
+        using var subscription = new ScriptedObservable<int>(observer => producer = observer).Serialize().Subscribe(downstream);
+
+        producer!.OnNext(1);
+
+        await Assert.That(values.SequenceEqual([1])).IsTrue();
+        await Assert.That(downstream.Completions).IsEqualTo(1);
+    }
+
+    /// <summary>The single-argument witness constructor applies the default limit and serializes like the operator.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task WitnessWithDefaultLimitDeliversValues()
+    {
+        List<int> values = [];
+        CallbackRecordingWitness<int> downstream = new(values.Add);
+        ReactiveUI.Primitives.Advanced.SerializeWitness<int> witness = new(downstream);
+
+        witness.OnNext(1);
+        witness.OnNext(Second);
+        witness.OnCompleted();
+
+        await Assert.That(values.SequenceEqual([1, Second])).IsTrue();
+        await Assert.That(downstream.Completions).IsEqualTo(1);
+    }
+
     /// <summary>Producers on separate threads never overlap downstream, and each producer's values arrive in order.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
@@ -192,6 +236,113 @@ public sealed class SerializeSignalTests
         await owner;
 
         await Assert.That(downstream.Completions).IsEqualTo(1);
+    }
+
+    /// <summary>Disposal drops values queued behind a running delivery and refuses values sent after it.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DisposeDropsQueuedValues()
+    {
+        const int Delivered = 1;
+        const int Queued = 2;
+        const int AfterDispose = 3;
+        using ManualResetEventSlim inside = new(false);
+        using ManualResetEventSlim release = new(false);
+        IObserver<int>? producer = null;
+        ConcurrentQueue<int> delivered = new();
+        CallbackRecordingWitness<int> downstream = new(value =>
+        {
+            delivered.Enqueue(value);
+            if (value != Delivered)
+            {
+                return;
+            }
+
+            inside.Set();
+            release.Wait();
+        });
+        var subscription = new ScriptedObservable<int>(observer => producer = observer).Serialize().Subscribe(downstream);
+
+        var owner = BackgroundThread.Start(() => producer!.OnNext(Delivered));
+        inside.Wait();
+        await BackgroundThread.Start(() => producer!.OnNext(Queued));
+        subscription.Dispose();
+        producer!.OnNext(AfterDispose);
+        release.Set();
+        await owner;
+
+        await Assert.That(delivered.SequenceEqual([Delivered])).IsTrue();
+    }
+
+    /// <summary>One value past the pending limit sends an error downstream and releases the upstream subscription.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task MoreValuesWaitingThanTheLimitSendsAnErrorAndUnsubscribes()
+    {
+        const int Overflow = 3;
+        RecordingDisposable upstream = new();
+        IObserver<int>? producer = null;
+        List<int> delivered = [];
+        CallbackRecordingWitness<int> downstream = new(value =>
+        {
+            delivered.Add(value);
+            if (value != 1)
+            {
+                return;
+            }
+
+            // Values raised while the observer runs wait in the queue, so the second one passes the limit of one.
+            producer!.OnNext(Second);
+            producer.OnNext(Overflow);
+        });
+        using var subscription = new ScriptedObservable<int>(observer => producer = observer, upstream)
+            .Serialize(1)
+            .Subscribe(downstream);
+
+        producer!.OnNext(1);
+
+        await Assert.That(downstream.Error).IsTypeOf<InvalidOperationException>();
+        await Assert.That(upstream.DisposeCount).IsEqualTo(1);
+        await Assert.That(delivered.Contains(Overflow)).IsFalse();
+    }
+
+    /// <summary>A <see langword="null"/> limit lets every value raised by the observer wait and be delivered.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task NullLimitDeliversEveryWaitingValue()
+    {
+        const int Raised = 5;
+        IObserver<int>? producer = null;
+        List<int> delivered = [];
+        CallbackRecordingWitness<int> downstream = new(value =>
+        {
+            delivered.Add(value);
+            if (value != 0)
+            {
+                return;
+            }
+
+            for (var i = 1; i <= Raised; i++)
+            {
+                producer!.OnNext(i);
+            }
+        });
+        using var subscription = new ScriptedObservable<int>(observer => producer = observer).Serialize(null).Subscribe(downstream);
+
+        producer!.OnNext(0);
+
+        await Assert.That(delivered.Count).IsEqualTo(Raised + 1);
+        await Assert.That(downstream.Error).IsNull();
+    }
+
+    /// <summary>A zero limit is rejected.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ZeroLimitIsRejected()
+    {
+        ScriptedObservable<int> source = new(static _ => { });
+
+        await Assert.That(() => source.Serialize(0)).ThrowsExactly<ArgumentOutOfRangeException>();
     }
 
     /// <summary>Disposing the subscription releases the upstream subscription exactly once.</summary>

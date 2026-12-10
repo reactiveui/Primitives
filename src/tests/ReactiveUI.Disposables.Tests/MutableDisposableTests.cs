@@ -72,4 +72,43 @@ public class MutableDisposableTests
         await Assert.That(holder.IsDisposed).IsTrue();
         await Assert.That(disposed).IsEqualTo(1);
     }
+
+    /// <summary>Verifies that <see cref = "MutableDisposable"/> replacement does NOT dispose the previous inner.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMutableDisposableReplaced_ThenPreviousNotDisposed()
+    {
+        MutableDisposable holder = new();
+        CountingDisposable first = new();
+        CountingDisposable second = new();
+        holder.Disposable = first;
+        holder.Disposable = second;
+        await Assert.That(first.DisposeCount).IsEqualTo(0);
+        holder.Dispose();
+        await Assert.That(second.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that assigning after dispose immediately disposes the value.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMutableDisposableAfterDispose_ThenAssignmentDisposesValue()
+    {
+        MutableDisposable holder = new();
+        holder.Dispose();
+        CountingDisposable late = new();
+        holder.Disposable = late;
+        await Assert.That(late.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that <see cref = "MutableDisposable"/> double-dispose is a no-op.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMutableDisposableDisposedTwice_ThenNoOp()
+    {
+        CountingDisposable inner = new();
+        MutableDisposable holder = new() { Disposable = inner };
+        holder.Dispose();
+        holder.Dispose();
+        await Assert.That(inner.DisposeCount).IsEqualTo(1);
+    }
 }

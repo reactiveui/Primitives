@@ -12,7 +12,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// Callbacks run in posted control-thread batches without inline reentrancy; work queued before handle creation waits for the handle.
 /// </remarks>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ControlSequencer")]
 public sealed class ControlSequencer : ISequencer, IThreadAffineSequencer
 {
     /// <summary>The sequencer created for each control other than <see cref="Main"/>'s, kept while its control lives.</summary>
@@ -68,10 +68,6 @@ public sealed class ControlSequencer : ISequencer, IThreadAffineSequencer
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <summary>Returns the sequencer for <paramref name="control"/>, created once per control.</summary>
     /// <param name="control">The control whose UI thread runs the scheduled work.</param>
     /// <returns>
@@ -100,66 +96,18 @@ public sealed class ControlSequencer : ISequencer, IThreadAffineSequencer
     /// <param name="main">The shared main-thread sequencer, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The sequencer for <paramref name="control"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="control"/> is <see langword="null"/>.</exception>
-    internal static ControlSequencer For(Control control, ControlSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(control);
-
-        return main is not null && ReferenceEquals(main.Control, control)
-            ? main
-            : ByControl.GetValue(control, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ControlSequencer For(Control control, ControlSequencer? main) =>
+        SequencerLookup.For(control, main, main?.Control, ByControl, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread sequencer for a hidden control on the calling thread, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared sequencer.</param>
     /// <param name="apartment">The calling thread's apartment state.</param>
     /// <returns>The shared sequencer.</returns>
     /// <exception cref="InvalidOperationException"><paramref name="apartment"/> is not <see cref="ApartmentState.STA"/>.</exception>
-    internal static ControlSequencer BindMain(ref ControlSequencer? slot, ApartmentState apartment)
-    {
-        if (apartment != ApartmentState.STA)
-        {
-            throw new InvalidOperationException(
-                "The calling thread is not a Windows Forms UI thread. Read ControlSequencer.Main first on the STA thread that runs the message loop.");
-        }
-
-        Control control = new();
-        _ = control.Handle;
-        ControlSequencer created = new(control);
-        var bound = Interlocked.CompareExchange(ref slot, created, null);
-        if (bound is null)
-        {
-            return created;
-        }
-
-        control.Dispose();
-        return bound;
-    }
-
-    /// <summary>Posts work when the control is live and its handle is available.</summary>
-    /// <param name="control">The control whose disposal state is checked.</param>
-    /// <param name="handleCreated">Whether the control handle is available.</param>
-    /// <param name="drain">The callback to post.</param>
-    /// <param name="beginInvoke">Posts the callback to the control.</param>
-    /// <returns>False if the handle is unavailable or disappears while posting.</returns>
-    internal static bool TryPost(Control control, bool handleCreated, Action drain, Action<Control, Action> beginInvoke)
-    {
-        ObjectDisposedExceptionHelper.ThrowIf(control.IsDisposed, control);
-
-        if (!handleCreated)
-        {
-            return false;
-        }
-
-        try
-        {
-            beginInvoke(control, drain);
-            return true;
-        }
-        catch (InvalidOperationException) when (!control.IsDisposed)
-        {
-            return false;
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ControlSequencer BindMain(ref ControlSequencer? slot, ApartmentState apartment) =>
+        ControlDispatch.BindMain(ref slot, apartment, static control => new ControlSequencer(control));
 
     /// <summary>Posts queued work once the control handle becomes available.</summary>
     /// <param name="sender">The event source.</param>
@@ -167,18 +115,12 @@ public sealed class ControlSequencer : ISequencer, IThreadAffineSequencer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void OnHandleCreated(object? sender, EventArgs e) => _state.PostDrain();
 
-    /// <summary>Invokes the platform's asynchronous control dispatch.</summary>
-    /// <param name="control">The target control.</param>
-    /// <param name="drain">The callback to post.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void BeginInvoke(Control control, Action drain) => _ = control.BeginInvoke(drain);
-
     /// <summary>Marshals the cached drain callback onto the control's UI thread.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns>True when the drain was posted.</returns>
     /// <exception cref="ObjectDisposedException">The control has been disposed.</exception>
-    private bool Post(Action drain) =>
-        _post is null ? TryPost(Control, Control.IsHandleCreated, drain, BeginInvoke) : _post(drain);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool Post(Action drain) => ControlDispatch.Post(Control, _post, drain);
 
     /// <summary>Runs one queued batch on the coalescing engine.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

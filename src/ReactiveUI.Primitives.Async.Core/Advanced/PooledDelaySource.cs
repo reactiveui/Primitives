@@ -16,8 +16,11 @@ public sealed class PooledDelaySource : IValueTaskSource
     /// <summary>State value for <see cref="_completed"/> meaning "no terminal event yet".</summary>
     private const int StateOpen = 0;
 
-    /// <summary>State value for <see cref="_completed"/> meaning "either timer or cancellation claimed completion".</summary>
+    /// <summary>State value for <see cref="_completed"/> meaning "the timer or a pre-cancelled token claimed completion".</summary>
     private const int StateClaimed = 1;
+
+    /// <summary>State value for <see cref="_completed"/> meaning "cancellation claimed completion while a timer was running".</summary>
+    private const int StateCancelled = 2;
 
     /// <summary>One reusable delay source per thread; concurrent rentals allocate when this slot is empty.</summary>
     [ThreadStatic]
@@ -26,7 +29,7 @@ public sealed class PooledDelaySource : IValueTaskSource
     /// <summary>The completion source, whose continuations run asynchronously.</summary>
     private ManualResetValueTaskSourceCore<bool> _core = new() { RunContinuationsAsynchronously = true };
 
-    /// <summary>Tracks completion: <see cref="StateOpen"/> until the timer or cancellation claims completion; then <see cref="StateClaimed"/>.</summary>
+    /// <summary>Tracks completion: <see cref="StateOpen"/> until the timer or cancellation claims it; then <see cref="StateClaimed"/> or <see cref="StateCancelled"/>.</summary>
     private int _completed;
 
     /// <summary>The active timer, or <see langword="null"/> when the source isn't currently in use.</summary>
@@ -137,7 +140,6 @@ public sealed class PooledDelaySource : IValueTaskSource
     /// <param name="delay">The duration to wait.</param>
     /// <param name="cancellationToken">Cancellation for the wait.</param>
     /// <returns>The delay operation.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static ValueTask DelayOnSystemClockAsync(TimeSpan delay, CancellationToken cancellationToken) =>
         new(Task.Delay(delay, cancellationToken));
 
@@ -156,7 +158,7 @@ public sealed class PooledDelaySource : IValueTaskSource
     /// <param name="cancellationToken">The cancellation token that fired.</param>
     private void OnCancelled(CancellationToken cancellationToken)
     {
-        if (!ConcurrencyRaceHelpers.TryClaim(ref _completed, StateOpen, StateClaimed))
+        if (!ConcurrencyRaceHelpers.TryClaim(ref _completed, StateOpen, StateCancelled))
         {
             return;
         }
@@ -167,13 +169,20 @@ public sealed class PooledDelaySource : IValueTaskSource
     /// <summary>Resets per-call state and caches the instance in the per-thread slot.</summary>
     private void ReturnToPool()
     {
+        // Disposing the registration waits for a running cancellation callback, but disposing a timer does not wait
+        // for its callback. A cancelled delay's timer can still fire later, so that source is dropped, not reused:
+        // its late callback must not complete the next delay.
         _cancellationRegistration.Dispose();
         _cancellationRegistration = default;
         _timer?.Dispose();
         _timer = null;
+        if (_completed == StateCancelled)
+        {
+            return;
+        }
+
         _completed = StateOpen;
         _core.Reset();
-
         _threadCached ??= this;
     }
 }

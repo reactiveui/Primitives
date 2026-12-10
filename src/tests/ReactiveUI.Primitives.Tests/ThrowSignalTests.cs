@@ -26,4 +26,23 @@ public sealed class ThrowSignalTests
         await Assert.That(observer.Errors[0]).IsSameReferenceAs(error);
         await Assert.That(observer.Completed).IsEqualTo(0);
     }
+
+    /// <summary>A scheduled error arrives once, as the only terminal notification; it is not followed by a completion.</summary>
+    /// <returns>The test operation.</returns>
+    [Test]
+    public async Task Subscribe_WhenScheduled_ThenSendsTheErrorWithoutACompletion()
+    {
+        InvalidOperationException error = new("source failure");
+        VirtualClock clock = new();
+        ThrowSignal<int> source = new(error, clock);
+        RecordingWitness<int> observer = new();
+
+        using var subscription = source.Subscribe(observer);
+        await Assert.That(observer.Errors.Count).IsEqualTo(0);
+        clock.AdvanceBy(TimeSpan.FromTicks(1));
+
+        await Assert.That(observer.Errors.Count).IsEqualTo(1);
+        await Assert.That(observer.Errors[0]).IsSameReferenceAs(error);
+        await Assert.That(observer.Completed).IsEqualTo(0);
+    }
 }

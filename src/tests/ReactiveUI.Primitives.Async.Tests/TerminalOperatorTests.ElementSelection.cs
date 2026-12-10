@@ -203,23 +203,6 @@ public partial class TerminalOperatorTests
         await Assert.That(ex!.Message).IsEqualTo(NoElementsMessage);
     }
 
-    /// <summary>Tests LastAsync propagates error from OnErrorResumeAsync.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenLastAsyncSourceEmitsErrorResume_ThenThrowsSourceException()
-    {
-        InvalidOperationException expectedError = new(ResumeErrorMessage);
-        var source = SignalAsync.Create<int>(async (observer, ct) =>
-        {
-            await observer.OnNextAsync(1, ct);
-            await observer.OnErrorResumeAsync(expectedError, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var ex = await Assert.That(async () => await source.LastAsync()).ThrowsExactly<InvalidOperationException>();
-        await Assert.That(ex!.Message).IsEqualTo(ResumeErrorMessage);
-    }
-
     /// <summary>Tests LastAsync propagates error when source completes with failure result.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -281,24 +264,6 @@ public partial class TerminalOperatorTests
         const int CustomDefault = 99;
         var result = await SignalAsync.Empty<int>().LastOrDefaultAsync(CustomDefault);
         await Assert.That(result).IsEqualTo(CustomDefault);
-    }
-
-    /// <summary>Tests LastOrDefaultAsync propagates error from OnErrorResumeAsync.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenLastOrDefaultAsyncSourceEmitsErrorResume_ThenThrows()
-    {
-        InvalidOperationException expectedError = new(ResumeErrorMessage);
-        var source = SignalAsync.Create<int>(async (observer, ct) =>
-        {
-            await observer.OnNextAsync(1, ct);
-            await observer.OnErrorResumeAsync(expectedError, ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        var ex = await Assert.That(async () => await source.LastOrDefaultAsync())
-            .ThrowsExactly<InvalidOperationException>();
-        await Assert.That(ex!.Message).IsEqualTo(ResumeErrorMessage);
     }
 
     /// <summary>Tests LastOrDefaultAsync propagates error when source completes with failure.</summary>

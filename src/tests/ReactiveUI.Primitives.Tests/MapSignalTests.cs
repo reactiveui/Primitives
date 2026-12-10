@@ -4,12 +4,12 @@
 
 using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Signals;
-using CoreKeepSignal = ReactiveUI.Primitives.Signals.KeepSignal<int>;
+using CoreKeepSignal = ReactiveUI.Primitives.Advanced.FusedKeepSignal<int>;
 using CoreMapSignal = ReactiveUI.Primitives.Signals.MapSignal<int, int>;
 
 namespace ReactiveUI.Primitives.Tests;
 
-/// <summary>Tests for <c>MapSignal</c>, <c>KeepSignal</c>, and signal disposal idempotency.</summary>
+/// <summary>Tests for <c>MapSignal</c>, <c>FusedKeepSignal</c>, and signal disposal idempotency.</summary>
 public sealed partial class MapSignalTests
 {
     /// <summary>Second element constant.</summary>

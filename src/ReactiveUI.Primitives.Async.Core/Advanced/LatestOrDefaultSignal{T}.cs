@@ -26,21 +26,11 @@ public sealed class LatestOrDefaultSignal<T> : IObservableAsync<T>
     }
 
     /// <inheritdoc/>
-    async ValueTask<IAsyncDisposable> IObservableAsync<T>.SubscribeAsync(
+    ValueTask<IAsyncDisposable> IObservableAsync<T>.SubscribeAsync(
         IObserverAsync<T> observer,
         CancellationToken cancellationToken)
     {
         LatestOrDefaultWitness<T> sink = new(observer, _defaultValue, cancellationToken);
-
-        if (observer is IWitnessAsync<T> downstreamBase)
-        {
-            downstreamBase.LinkUpstreamCancellation(sink.InternalDisposedToken);
-        }
-
-        await observer.OnNextAsync(_defaultValue, cancellationToken).ConfigureAwait(false);
-
-        var subscription = await _source.SubscribeAsync(sink, cancellationToken).ConfigureAwait(false);
-        await sink.AssignSourceSubscriptionAsync(subscription).ConfigureAwait(false);
-        return sink;
+        return SeededSubscription.SubscribeAsync(_source, sink, observer, _defaultValue, cancellationToken);
     }
 }

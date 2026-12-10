@@ -35,7 +35,6 @@ internal static class ScheduledWait
 
     /// <summary>Blocks the current thread for the requested delay.</summary>
     /// <param name="dueTime">The delay.</param>
-    [ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Wait(TimeSpan dueTime) => Thread.Sleep(dueTime);
 }

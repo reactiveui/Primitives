@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -18,6 +19,16 @@ public class BroadcasterTests
 
     /// <summary>The literal three.</summary>
     private const int Three = 3;
+
+    /// <summary>Adding or removing from any earlier snapshot leaves the set a plain list would hold, in the same order.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task RetryingUpdatesFromStaleSnapshotsMatchTheListModel() =>
+        await Assert.That(static () => ObserverSetModel.Steps.Sample(static step =>
+            ObserverSetModel.UpdateFromSnapshotMatchesTheList(
+                Broadcaster<int>.AddWithRetry,
+                Broadcaster<int>.RemoveWithRetry,
+                step))).ThrowsNothing();
 
     /// <summary>A stale observer snapshot cannot replace a newer addition.</summary>
     /// <param name="observerCount">The number of observers in the original snapshot.</param>

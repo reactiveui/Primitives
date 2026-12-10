@@ -73,12 +73,10 @@ public sealed class TakeUntilSignal<T, TOther> : IObservable<T>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        return (!CurrentThreadRequirement.IsRequired(_source) && !CurrentThreadRequirement.IsRequired(_other))
-            || !CurrentThreadSequencer.IsScheduleRequired
-            ? SubscribeCore(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.SubscribeCore(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            CurrentThreadRequirement.IsRequired(_source) || CurrentThreadRequirement.IsRequired(_other),
+            (Self: this, observer),
+            static s => s.Self.SubscribeCore(s.observer));
     }
 
     /// <summary>Subscribes the stop arm and, unless it has fired, the source.</summary>

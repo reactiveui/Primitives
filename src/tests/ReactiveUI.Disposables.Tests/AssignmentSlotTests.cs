@@ -18,18 +18,18 @@ public class AssignmentSlotTests
     public async Task Constructors_AssignOnceAndDisposeOnce()
     {
         var callbacks = 0;
-        BooleanDisposable assigned = new();
+        FlagDisposable assigned = new();
         AssignmentSlot empty = new();
         AssignmentSlot withAction = new(() => callbacks++);
         AssignmentSlot withDisposable = new(assigned);
         AssignmentSlot withBoth = new(new ActionDisposable(() => callbacks++), () => callbacks++);
 
-        empty.Create(new BooleanDisposable());
+        empty.Create(new FlagDisposable());
         withBoth.Dispose();
         withBoth.Dispose();
         withAction.Dispose();
 
-        await Assert.That(() => withDisposable.Create(new BooleanDisposable())).Throws<InvalidOperationException>();
+        await Assert.That(() => withDisposable.Create(new FlagDisposable())).Throws<InvalidOperationException>();
         await Assert.That(() => empty.Create(null!)).Throws<ArgumentNullException>();
         await Assert.That(callbacks).IsEqualTo(ActionAndDisposal);
         await Assert.That(withBoth.IsDisposed).IsTrue();
@@ -41,7 +41,7 @@ public class AssignmentSlotTests
     [Test]
     public async Task Create_AfterDispose_DisposesTheIncomingValue()
     {
-        BooleanDisposable late = new();
+        FlagDisposable late = new();
         AssignmentSlot slot = new();
         slot.Dispose();
 

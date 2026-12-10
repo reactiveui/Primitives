@@ -11,7 +11,7 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// (snapshot and projecting) and the arity-8 through arity-16 overloads. Each source contributes a value
 /// of one, so the projected result equals the arity once every source has produced a value.
 /// </summary>
-public partial class SyncLatestOperatorTests
+public class SyncLatestOperatorTests
 {
     /// <summary>Index of source 3 in the per-test source list.</summary>
     private const int SourceIndex2 = 2;
@@ -40,21 +40,6 @@ public partial class SyncLatestOperatorTests
     /// <summary>Index of source 11 in the per-test source list.</summary>
     private const int SourceIndex10 = 10;
 
-    /// <summary>Index of source 12 in the per-test source list.</summary>
-    private const int SourceIndex11 = 11;
-
-    /// <summary>Index of source 13 in the per-test source list.</summary>
-    private const int SourceIndex12 = 12;
-
-    /// <summary>Index of source 14 in the per-test source list.</summary>
-    private const int SourceIndex13 = 13;
-
-    /// <summary>Index of source 15 in the per-test source list.</summary>
-    private const int SourceIndex14 = 14;
-
-    /// <summary>Index of source 16 in the per-test source list.</summary>
-    private const int SourceIndex15 = 15;
-
     /// <summary>Number of sources combined by the arity-8 overload.</summary>
     private const int ArityEight = 8;
 
@@ -66,21 +51,6 @@ public partial class SyncLatestOperatorTests
 
     /// <summary>Number of sources combined by the arity-11 overload.</summary>
     private const int ArityEleven = 11;
-
-    /// <summary>Number of sources combined by the arity-12 overload.</summary>
-    private const int ArityTwelve = 12;
-
-    /// <summary>Number of sources combined by the arity-13 overload.</summary>
-    private const int ArityThirteen = 13;
-
-    /// <summary>Number of sources combined by the arity-14 overload.</summary>
-    private const int ArityFourteen = 14;
-
-    /// <summary>Number of sources combined by the arity-15 overload.</summary>
-    private const int ArityFifteen = 15;
-
-    /// <summary>Number of sources combined by the arity-16 overload.</summary>
-    private const int AritySixteen = 16;
 
     /// <summary>Value emitted by the second source in the enumerable tests.</summary>
     private const int SecondValue = 2;

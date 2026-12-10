@@ -258,19 +258,6 @@ public class FirstMatchFromCandidatesAsyncPathTests
         await Assert.That(results).IsCollectionEqualTo([HitKey]);
     }
 
-    /// <summary>Observable that calls <c>OnError</c> on its subscriber from inside <c>Subscribe</c>.</summary>
-    /// <typeparam name = "T">The element type.</typeparam>
-    /// <param name = "error">The exception to deliver to the subscriber.</param>
-    private sealed class SyncErroringObservable<T>(Exception error) : IObservable<T>
-    {
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            observer.OnError(error);
-            return EmptyDisposable.Instance;
-        }
-    }
-
     /// <summary>Observable that calls <c>OnCompleted</c> on its subscriber from inside <c>Subscribe</c>.</summary>
     /// <typeparam name = "T">The element type.</typeparam>
     private sealed class SyncCompletingObservable<T> : IObservable<T>

@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace ReactiveUI.Primitives.Concurrency;
@@ -76,15 +75,26 @@ internal sealed class SequencerClock
         released.Wait();
     }
 
-    /// <summary>Creates a timer through the provider.</summary>
+    /// <summary>Creates a timer through the provider without capturing the caller's execution context.</summary>
     /// <param name="callback">The callback invoked when the timer fires.</param>
     /// <param name="state">The callback state.</param>
     /// <param name="dueTime">The delay before the first firing.</param>
     /// <param name="period">The interval between later firings.</param>
     /// <returns>The timer.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-        _provider.CreateTimer(callback, state, dueTime, period);
+    internal ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            return _provider.CreateTimer(callback, state, dueTime, period);
+        }
+
+        // The sequencers share one timer across every caller, so a captured context would run later callers' work
+        // under the first caller's async-local state.
+        using (ExecutionContext.SuppressFlow())
+        {
+            return _provider.CreateTimer(callback, state, dueTime, period);
+        }
+    }
 
     /// <summary>Converts a timestamp delta counted at <paramref name="frequency"/> ticks per second to <see cref="Stopwatch.Frequency"/> units.</summary>
     /// <param name="delta">The timestamp delta.</param>
@@ -95,7 +105,6 @@ internal sealed class SequencerClock
 
     /// <summary>Blocks the calling thread on the system clock.</summary>
     /// <param name="dueTime">The delay.</param>
-    [ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void SleepOnSystemClock(TimeSpan dueTime) => Thread.Sleep(dueTime);
 }

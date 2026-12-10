@@ -53,11 +53,10 @@ public sealed class AfterSignal : IRequireCurrentThread<long>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? Run(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.Run(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            (Self: this, observer),
+            static s => s.Self.Run(s.observer));
     }
 
     /// <summary>Schedules the timer on the sequencer.</summary>

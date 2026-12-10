@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,6 +17,15 @@ public sealed class ReactiveComponentBaseTests
 {
     /// <summary>The first value pushed to a source.</summary>
     private const int FirstValue = 1;
+
+    /// <summary>The most values a generated script sends.</summary>
+    private const int MaxScriptValues = 6;
+
+    /// <summary>How many ways a generated script ends: left open, completed, or failed.</summary>
+    private const int EndingKinds = 3;
+
+    /// <summary>How many generated scripts run; each one starts its own renderer.</summary>
+    private const int ScriptIterations = 50;
 
     /// <summary>The debugger reflects disposal without attaching the component to a renderer.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
@@ -163,6 +173,68 @@ public sealed class ReactiveComponentBaseTests
 
         component.Dispose();
         await Assert.That(component.IsDisposedState).IsTrue();
+    }
+
+    /// <summary>
+    /// For any values, any ending and any disposal point, the component's callbacks see only what the source sent
+    /// before the component was disposed, in order, with at most one ending.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task CallbacksSeeOnlyNotificationsBeforeDisposalForAnyScript() =>
+        await Assert.That(static () => Gen.Select(Gen.Int.Array[0, MaxScriptValues], Gen.Int[0, EndingKinds - 1], Gen.Int[0, MaxScriptValues + 1])
+            .SampleAsync(CallbacksRespectDisposalAsync, iter: ScriptIterations)).ThrowsNothing();
+
+    /// <summary>Runs one generated script against a fresh component on its own renderer.</summary>
+    /// <param name="values">The values the source sends.</param>
+    /// <param name="ending">How the source ends: zero leaves it open, one completes it, two fails it.</param>
+    /// <param name="disposeAt">How many values are sent before the component is disposed; past the end means never.</param>
+    /// <returns>Whether the callbacks saw only what was sent before disposal.</returns>
+    private static async Task<bool> CallbacksRespectDisposalAsync(int[] values, int ending, int disposeAt)
+    {
+        await using ComponentHarness harness = new();
+        var component = await harness.AttachAsync();
+        ManualSource<int> source = new();
+        List<int> received = [];
+        var endings = 0;
+        return await harness.Dispatcher.InvokeAsync(() =>
+        {
+            _ = component.ObserveSignals(source, received.Add, _ => endings++, () => endings++, refreshAfterCallbacks: true);
+            for (var index = 0; index < values.Length; index++)
+            {
+                if (index == disposeAt)
+                {
+                    component.Dispose();
+                }
+
+                source.Push(values[index]);
+            }
+
+            if (values.Length == disposeAt)
+            {
+                component.Dispose();
+            }
+
+            EndSource(source, ending);
+            var sentBeforeDisposal = Math.Min(disposeAt, values.Length);
+            var expectedEndings = ending != 0 && disposeAt > values.Length ? 1 : 0;
+            return received.SequenceEqual(values.Take(sentBeforeDisposal)) && endings == expectedEndings;
+        });
+    }
+
+    /// <summary>Ends a manual source: zero leaves it open, one completes it, two fails it.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="ending">The ending kind.</param>
+    private static void EndSource(ManualSource<int> source, int ending)
+    {
+        if (ending == 1)
+        {
+            source.Complete();
+        }
+        else if (ending == EndingKinds - 1)
+        {
+            source.Fail(new InvalidOperationException("Fuzzed component failure"));
+        }
     }
 
     /// <summary>Invokes the getter used by the debugger without reflection.</summary>

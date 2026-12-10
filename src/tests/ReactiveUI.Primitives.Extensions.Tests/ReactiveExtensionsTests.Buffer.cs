@@ -42,6 +42,125 @@ public partial class ReactiveExtensionsTests
         }
     }
 
+    /// <summary>Verifies a frame of exactly the limit is delivered, and one character more sends an error and unsubscribes.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenBufferUntilFrameIsLongerThanTheLimit_ThenErrorsAndUnsubscribes()
+    {
+        const int MaxLength = 4;
+        using Subject<char> subject = new();
+        List<string> results = [];
+        Exception? caught = null;
+        using var sub = subject.BufferUntil('<', '>', MaxLength).Subscribe(results.Add, ex => caught = ex);
+
+        foreach (var character in "<ab><abcd>")
+        {
+            subject.OnNext(character);
+        }
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(results).IsCollectionEqualTo(["<ab>"]);
+            await Assert.That(caught).IsTypeOf<InvalidOperationException>();
+            await Assert.That(subject.HasObservers).IsFalse();
+        }
+    }
+
+    /// <summary>Verifies a <see langword="null"/> limit lets a frame grow to any length.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenBufferUntilLimitIsNull_ThenLongFramesAreDelivered()
+    {
+        const int BodyLength = 1_000;
+        const int DelimiterCount = 2;
+        using Subject<char> subject = new();
+        List<string> results = [];
+        using var sub = subject.BufferUntil('<', '>', null).Subscribe(results.Add);
+
+        subject.OnNext('<');
+        for (var i = 0; i < BodyLength; i++)
+        {
+            subject.OnNext('a');
+        }
+
+        subject.OnNext('>');
+
+        await Assert.That(results.Count).IsEqualTo(1);
+        await Assert.That(results[0].Length).IsEqualTo(BodyLength + DelimiterCount);
+    }
+
+    /// <summary>Verifies a zero limit is rejected.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenBufferUntilLimitIsZero_ThenThrows()
+    {
+        using Subject<char> subject = new();
+
+        await Assert.That(() => subject.BufferUntil('<', '>', 0)).ThrowsExactly<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Verifies one value past the batch limit sends an error, drops the batch and unsubscribes.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenBufferUntilIdleBatchIsLargerThanTheLimit_ThenErrorsAndUnsubscribes()
+    {
+        VirtualClock scheduler = new();
+        using Subject<int> subject = new();
+        List<IList<int>> results = [];
+        Exception? caught = null;
+        using var sub = subject.BufferUntilIdle(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler, SampleValue2)
+            .Subscribe(results.Add, ex => caught = ex);
+
+        subject.OnNext(1);
+        subject.OnNext(SampleValue2);
+        subject.OnNext(SampleValue3);
+        scheduler.AdvanceBy(SchedulerWindowTicks * SampleValue2);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(results).IsEmpty();
+            await Assert.That(caught).IsTypeOf<InvalidOperationException>();
+            await Assert.That(subject.HasObservers).IsFalse();
+        }
+    }
+
+    /// <summary>Verifies a <see langword="null"/> batch limit keeps every value until the source goes quiet.</summary>
+    /// <param name="inactive">Whether to call the <c>BufferUntilInactive</c> name rather than <c>BufferUntilIdle</c>.</param>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task WhenBufferUntilIdleLimitIsNull_ThenWholeBatchIsDelivered(bool inactive)
+    {
+        VirtualClock scheduler = new();
+        using Subject<int> subject = new();
+        List<IList<int>> results = [];
+        var window = TimeSpan.FromTicks(SchedulerWindowTicks);
+        var buffered = inactive
+            ? subject.BufferUntilInactive(window, scheduler, null)
+            : subject.BufferUntilIdle(window, scheduler, null);
+        using var sub = buffered.Subscribe(results.Add);
+
+        subject.OnNext(1);
+        subject.OnNext(SampleValue2);
+        subject.OnNext(SampleValue3);
+        scheduler.AdvanceBy(SchedulerWindowTicks * SampleValue2);
+
+        await Assert.That(results).Count().IsEqualTo(1);
+        await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2, SampleValue3]);
+    }
+
+    /// <summary>Verifies a zero batch limit is rejected.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenBufferUntilIdleLimitIsZero_ThenThrows()
+    {
+        using Subject<int> subject = new();
+
+        await Assert.That(() => subject.BufferUntilIdle(TimeSpan.FromTicks(SchedulerWindowTicks), new VirtualClock(), 0))
+            .ThrowsExactly<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Exercises <c>BufferUntilObservable</c>'s <c>OnError</c> forwarding -
     /// the observer hands the source's error straight to the downstream subscriber.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
@@ -146,46 +265,42 @@ public partial class ReactiveExtensionsTests
         await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2, SampleValue3]);
     }
 
-    /// <summary>Tests BufferUntilIdle with scheduler forwards source error after flushing buffered items.</summary>
+    /// <summary>Tests BufferUntilIdle and BufferUntilInactive flush buffered items when the source errors or completes, then forward that terminal.</summary>
+    /// <param name="inactive">Whether to use BufferUntilInactive rather than BufferUntilIdle.</param>
+    /// <param name="fails">Whether the source errors rather than completes.</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenBufferUntilIdleWithSchedulerSourceErrors_ThenFlushesAndForwardsError()
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task WhenBufferWithSchedulerSourceTerminates_ThenFlushesAndForwardsTerminal(bool inactive, bool fails)
     {
         VirtualClock scheduler = new();
         Subject<int> subject = new();
         List<IList<int>> results = [];
         Exception? observedError = null;
-        _ = subject.BufferUntilIdle(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler)
-            .Subscribe(results.Add, ex => observedError = ex);
-        subject.OnNext(1);
-        subject.OnNext(SampleValue2);
-        subject.OnError(new InvalidOperationException("test error"));
-        using (Assert.Multiple())
-        {
-            await Assert.That(results).Count().IsEqualTo(1);
-            await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2]);
-            await Assert.That(observedError).IsNotNull();
-        }
-    }
-
-    /// <summary>Tests BufferUntilIdle with scheduler flushes buffered items on source completion.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenBufferUntilIdleWithSchedulerSourceCompletes_ThenFlushesAndCompletes()
-    {
-        VirtualClock scheduler = new();
-        Subject<int> subject = new();
-        List<IList<int>> results = [];
         var completed = false;
-        _ = subject.BufferUntilIdle(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler).Subscribe(results.Add, () => completed = true);
+        var window = TimeSpan.FromTicks(SchedulerWindowTicks);
+        _ = (inactive ? subject.BufferUntilInactive(window, scheduler) : subject.BufferUntilIdle(window, scheduler))
+            .Subscribe(results.Add, ex => observedError = ex, () => completed = true);
         subject.OnNext(1);
         subject.OnNext(SampleValue2);
-        subject.OnCompleted();
+        if (fails)
+        {
+            subject.OnError(new InvalidOperationException("test error"));
+        }
+        else
+        {
+            subject.OnCompleted();
+        }
+
         using (Assert.Multiple())
         {
             await Assert.That(results).Count().IsEqualTo(1);
             await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2]);
-            await Assert.That(completed).IsTrue();
+            await Assert.That(observedError is not null).IsEqualTo(fails);
+            await Assert.That(completed).IsEqualTo(!fails);
         }
     }
 
@@ -221,50 +336,6 @@ public partial class ReactiveExtensionsTests
         scheduler.AdvanceBy(SchedulerAdvancePastWindowTicks);
         await Assert.That(results).Count().IsEqualTo(1);
         await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2, SampleValue3]);
-    }
-
-    /// <summary>Tests BufferUntilInactive flushes remaining items on error.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenBufferUntilInactiveSourceErrors_ThenFlushesAndForwardsError()
-    {
-        VirtualClock scheduler = new();
-        Subject<int> subject = new();
-        List<IList<int>> results = [];
-        Exception? observedError = null;
-        _ = subject.BufferUntilInactive(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler)
-            .Subscribe(results.Add, ex => observedError = ex);
-        subject.OnNext(1);
-        subject.OnNext(SampleValue2);
-        subject.OnError(new InvalidOperationException("test"));
-        using (Assert.Multiple())
-        {
-            await Assert.That(results).Count().IsEqualTo(1);
-            await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2]);
-            await Assert.That(observedError).IsNotNull();
-        }
-    }
-
-    /// <summary>Tests BufferUntilInactive flushes remaining items on completion.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenBufferUntilInactiveSourceCompletes_ThenFlushesAndCompletes()
-    {
-        VirtualClock scheduler = new();
-        Subject<int> subject = new();
-        List<IList<int>> results = [];
-        var completed = false;
-        _ = subject.BufferUntilInactive(TimeSpan.FromTicks(SchedulerWindowTicks), scheduler)
-            .Subscribe(results.Add, () => completed = true);
-        subject.OnNext(1);
-        subject.OnNext(SampleValue2);
-        subject.OnCompleted();
-        using (Assert.Multiple())
-        {
-            await Assert.That(results).Count().IsEqualTo(1);
-            await Assert.That(results[0]).IsCollectionEqualTo([1, SampleValue2]);
-            await Assert.That(completed).IsTrue();
-        }
     }
 
     /// <summary>Tests Conflate non-throttled path emits immediately when update period has passed.</summary>

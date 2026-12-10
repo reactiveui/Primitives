@@ -40,13 +40,13 @@ public class KeepNotNullWitnessTests
         await Assert.That(subscription.DisposeCount).IsEqualTo(1);
     }
 
-    /// <summary>Verifies <see cref="KeepNotNullSignal{T}"/> and <see cref="FusedKeepNotNullSignal{T}"/> list, live, reduction, and switch-fusion paths.</summary>
+    /// <summary>Verifies <see cref="FusedKeepNotNullSignal{T}"/> list, live, reduction, and switch-fusion paths.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public async Task KeepNotNullSignalAndFusedKeepNotNullSignal_HandleListLiveAndReductions()
     {
-        await Assert.That(static () => new KeepNotNullSignal<string>(null!)).Throws<ArgumentNullException>();
-        KeepNotNullSignal<string> listSignal = new(ReactiveUI.Primitives.Signals.Signal.FromEnumerable(["a", null, "b"]));
+        await Assert.That(static () => new FusedKeepNotNullSignal<string>(null!)).Throws<ArgumentNullException>();
+        FusedKeepNotNullSignal<string> listSignal = new(ReactiveUI.Primitives.Signals.Signal.FromEnumerable(["a", null, "b"]));
         await Assert.That(() => listSignal.Subscribe(null!)).Throws<ArgumentNullException>();
 
         RecordingWitness<string> listObserver = new();
@@ -56,7 +56,7 @@ public class KeepNotNullWitnessTests
 
         using ReactiveUI.Primitives.Signals.Signal<string?> live = new();
         RecordingWitness<string> liveObserver = new();
-        using (new KeepNotNullSignal<string>(live).Subscribe(liveObserver))
+        using (new FusedKeepNotNullSignal<string>(live).Subscribe(liveObserver))
         {
             live.OnNext(null);
             live.OnNext("ok");

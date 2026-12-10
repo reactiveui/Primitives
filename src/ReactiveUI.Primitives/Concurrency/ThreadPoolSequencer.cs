@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>A sequencer that schedules work on the thread pool.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ThreadPoolSequencer: IsDisposed = {IsDisposed}")]
 public sealed class ThreadPoolSequencer : ISequencer, IDisposable
 {
     /// <summary>Gets the shared thread-pool scheduler instance.</summary>
@@ -46,13 +46,13 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <param name="timeProvider">The provider supplying the current time, timestamps and the delay timer.</param>
     /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
     public ThreadPoolSequencer(TimeProvider timeProvider)
-        : this(new SequencerClock(timeProvider), QueueOnThreadPool)
+        : this(new SequencerClock(timeProvider), null)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class; callers use <see cref="Instance"/>.</summary>
     internal ThreadPoolSequencer()
-        : this(SequencerClock.Default, QueueOnThreadPool)
+        : this(SequencerClock.Default, null)
     {
     }
 
@@ -67,7 +67,7 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class that shares an existing clock.</summary>
     /// <param name="clock">The clock supplying time and the delay timer.</param>
     internal ThreadPoolSequencer(SequencerClock clock)
-        : this(clock, QueueOnThreadPool)
+        : this(clock, null)
     {
     }
 
@@ -88,12 +88,14 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class.</summary>
     /// <param name="clock">The clock supplying time and the delay timer.</param>
-    /// <param name="queueImmediate">Queues an immediate callback.</param>
-    internal ThreadPoolSequencer(SequencerClock clock, Action<WaitCallback, object> queueImmediate)
+    /// <param name="queueImmediate">Queues an immediate callback, or <see langword="null"/> to queue on the thread pool.</param>
+    internal ThreadPoolSequencer(SequencerClock clock, Action<WaitCallback, object>? queueImmediate)
     {
         _clock = clock;
         _timestamp = clock.GetTimestamp;
-        _queueImmediate = queueImmediate;
+
+        // One conversion site, so the compiler's cached delegate is created by the first sequencer and reused after.
+        _queueImmediate = queueImmediate ?? QueueOnThreadPool;
         _changeTimer = ChangeTimer;
     }
 
@@ -102,11 +104,6 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
 
     /// <summary>Gets the scheduler's monotonic timestamp.</summary>
     public long Timestamp => _timestamp();
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Gets a value indicating whether the sequencer has been disposed.</summary>
     private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
@@ -185,7 +182,6 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <summary>Queues the runtime callback on the thread pool.</summary>
     /// <param name="callback">The callback to queue.</param>
     /// <param name="state">The callback state.</param>
-    [ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void QueueOnThreadPool(WaitCallback callback, object state) =>
         ThreadPool.UnsafeQueueUserWorkItem(callback, state);

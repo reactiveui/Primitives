@@ -66,11 +66,10 @@ public sealed class TakeWhileSignal<T> : IObservable<T>
             return EmptyDisposable.Instance;
         }
 
-        return !CurrentThreadRequirement.IsRequired(_source) || !CurrentThreadSequencer.IsScheduleRequired
-            ? SubscribeCore(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.SubscribeCore(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            CurrentThreadRequirement.IsRequired(_source),
+            (Self: this, observer),
+            static s => s.Self.SubscribeCore(s.observer));
     }
 
     /// <summary>Emits leading range values while <paramref name="predicate"/> holds.</summary>

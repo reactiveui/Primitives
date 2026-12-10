@@ -61,7 +61,6 @@ public sealed class ShuffleObservable<T>(IObservable<T[]> source) : IObservable<
         /// <summary>Randomly reorders the array in place.</summary>
         /// <param name="array">The array to shuffle in place.</param>
 #if NET8_0_OR_GREATER
-        [ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ShuffleInPlace(T[] array) => Random.Shared.Shuffle(array);
 #else
@@ -77,7 +76,6 @@ public sealed class ShuffleObservable<T>(IObservable<T[]> source) : IObservable<
         /// <summary>Returns a random index below the exclusive bound.</summary>
         /// <param name="exclusiveUpperBound">The exclusive upper bound.</param>
         /// <returns>A nonnegative index below the bound.</returns>
-        [ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int NextIndex(int exclusiveUpperBound) => (_threadRandom ??= new()).Next(exclusiveUpperBound);
 #endif

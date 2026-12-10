@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -50,15 +51,5 @@ public sealed class TimerSlotHelperTests
         TimerSlotHelper.ReleaseIfDisposed(ref timer, ref disposed);
 
         await Assert.That(timer).IsNull();
-    }
-
-    /// <summary>Counts how many times it is disposed.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of dispose calls.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

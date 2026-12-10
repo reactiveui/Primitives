@@ -6,7 +6,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>Sequencer that posts work through a <see cref="SynchronizationContext"/>.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("SynchronizationContextSequencer")]
 public sealed class SynchronizationContextSequencer : ISequencer
 {
     /// <summary>Schedules delayed marshal callbacks.</summary>
@@ -56,11 +56,6 @@ public sealed class SynchronizationContextSequencer : ISequencer
     /// <summary>Gets the scheduler's monotonic timestamp.</summary>
     public long Timestamp => _delaySequencer.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <inheritdoc/>
     public void Schedule(IWorkItem item)
     {
@@ -97,7 +92,6 @@ public sealed class SynchronizationContextSequencer : ISequencer
 
     /// <summary>Posts a work item to the captured context.</summary>
     /// <param name="item">The callback state.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private void Post(IWorkItem item) => Context.Post(static state => ExecutePosted((IWorkItem)state!), item);
 

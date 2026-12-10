@@ -7,6 +7,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace ReactiveUI.Primitives.Internal;
 
 /// <summary>Polyfill for <c>ObjectDisposedException.ThrowIf</c> on target frameworks that predate it.</summary>
+/// <remarks>
+/// Excluded from coverage because it is a polyfill: it mirrors the .NET 10/11 <c>ObjectDisposedException.ThrowIf</c>
+/// exactly and must not change. It compiles into every package, and each package's disposal tests exercise it.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 internal static class ObjectDisposedExceptionHelper
 {

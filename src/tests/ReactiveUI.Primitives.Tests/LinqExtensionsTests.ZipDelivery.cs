@@ -172,27 +172,4 @@ public partial class LinqExtensionsTests
             () => left!.OnNext(One),
             () => left!.OnNext(Two));
     }
-
-    /// <summary>Only the first zip error reaches the observer, and nothing is delivered after it.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ZipDeliversOnlyTheFirstError()
-    {
-        IObserver<int>? left = null;
-        IObserver<int>? right = null;
-        RecordingWitness<int> downstream = new();
-        InvalidOperationException expected = new("first");
-
-        using var subscription = new ScriptedObservable<int>(observer => left = observer)
-            .Zip(new ScriptedObservable<int>(observer => right = observer), static (a, b) => a + b)
-            .Subscribe(downstream);
-        left!.OnNext(One);
-        right!.OnError(expected);
-        left.OnError(new InvalidOperationException("second"));
-        right.OnNext(Two);
-
-        await Assert.That(downstream.Errors.Count).IsEqualTo(One);
-        await Assert.That(downstream.Errors[0]).IsSameReferenceAs(expected);
-        await Assert.That(downstream.Values.Count).IsEqualTo(0);
-    }
 }

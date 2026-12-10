@@ -55,7 +55,7 @@ public sealed class ScheduledEnumerableSignal<T> : IObservable<T>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        CancellationDisposable cancel = new();
+        CancellingDisposable cancel = new();
         var scheduled = Scheduler.Schedule(
             (Self: this, observer, cancel),
             static (_, s) =>
@@ -69,7 +69,7 @@ public sealed class ScheduledEnumerableSignal<T> : IObservable<T>
     /// <summary>Emits enumerable values while honoring subscription cancellation.</summary>
     /// <param name="observer">The destination observer.</param>
     /// <param name="cancel">The subscription cancellation.</param>
-    private void Emit(IObserver<T> observer, CancellationDisposable cancel)
+    private void Emit(IObserver<T> observer, CancellingDisposable cancel)
     {
         foreach (var value in Values)
         {

@@ -20,6 +20,8 @@
   <!-- The RxVoid/ISequencer-aware shared async source, compiled here under the .Reactive namespace (REACTIVE_SHIM). -->
   <ItemGroup>
     <Compile Include="..\Primitives.Async.Shared\**\*.cs" Link="Primitives.Async.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+    <!-- The scheduling seam is internal to ReactiveUI.Primitives.Reactive, so this assembly compiles the same source. -->
+    <Compile Include="..\ReactiveUI.Primitives.Reactive\Concurrency\SequencerSchedulingExtensions.cs" Link="Concurrency\SequencerSchedulingExtensions.cs"/>
   </ItemGroup>
 
   <!-- Under REACTIVE_SHIM the shared async files shift to ReactiveUI.Primitives.Async.Reactive; these imports let

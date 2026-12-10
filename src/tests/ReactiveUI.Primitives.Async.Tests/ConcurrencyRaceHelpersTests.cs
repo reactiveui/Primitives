@@ -105,4 +105,15 @@ public sealed class ConcurrencyRaceHelpersTests
             _ = releaseGate.TrySetResult();
         }
     }
+
+    /// <summary>Verifies disposed cancellation sources report unsuccessful cancellation.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenTryCancelAsyncSourceDisposed_ThenReturnsFalse()
+    {
+        CancellationTokenSource source = new();
+        source.Dispose();
+        var cancelled = await ConcurrencyRaceHelpers.TryCancelAsync(source);
+        await Assert.That(cancelled).IsFalse();
+    }
 }

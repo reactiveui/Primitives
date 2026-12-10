@@ -7,7 +7,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies the three- through nine-source <c>SyncLatest</c> combinators over their latest values.</summary>
-public partial class SyncLatestTests
+public class SyncLatestTests
 {
     /// <summary>The number of sources combined by the three-source overload.</summary>
     private const int ThreeSources = 3;

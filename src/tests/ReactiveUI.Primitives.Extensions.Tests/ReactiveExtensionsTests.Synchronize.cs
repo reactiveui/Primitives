@@ -12,22 +12,26 @@ namespace ReactiveUI.Primitives.Extensions.Tests;
 /// <summary>Tests for ReactiveExtensionsTests.</summary>
 public partial class ReactiveExtensionsTests
 {
-    /// <summary>Syncronizes the asynchronous runs with asynchronous tasks in subscriptions.</summary>
+    /// <summary>Both async subscribe forms run every asynchronous handler to completion.</summary>
+    /// <param name="synchronous">Whether to use <c>SubscribeSynchronous</c> rather than <c>SubscribeAsync</c>.</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task SubscribeSynchronus_RunsWithAsyncTasksInSubscriptions()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AsyncSubscribe_RunsWithAsyncTasksInSubscriptions(bool synchronous)
     {
         // Each handler completes after updating the shared counters.
         var result = 0;
         var itterations = 0;
         Subject<bool> subject = new();
         TaskCompletionSource allHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var disposable = subject.SubscribeSynchronous(async x =>
+        Func<bool, ValueTask> handler = async x =>
         {
             await Task.Yield();
             _ = x ? Interlocked.Increment(ref result) : Interlocked.Decrement(ref result);
             _ = Interlocked.Increment(ref itterations) == SampleValue6 && allHandled.TrySetResult();
-        });
+        };
+        using var disposable = synchronous ? subject.SubscribeSynchronous(handler) : subject.SubscribeAsync(handler);
         subject.OnNext(true);
         subject.OnNext(false);
         subject.OnNext(true);
@@ -40,17 +44,21 @@ public partial class ReactiveExtensionsTests
         await Assert.That(Volatile.Read(ref result)).IsZero();
     }
 
-    /// <summary>Syncronizes the asynchronous runs with asynchronous tasks in subscriptions.</summary>
+    /// <summary>Both synchronize forms let every asynchronous handler finish and release its lock.</summary>
+    /// <param name="synchronous">Whether to use <c>SynchronizeSynchronous</c> rather than <c>SynchronizeAsync</c>.</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task SynchronizeSynchronous_RunsWithAsyncTasksInSubscriptions()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Synchronize_RunsWithAsyncTasksInSubscriptions(bool synchronous)
     {
         // Each handler completes after updating the shared counters.
         var result = 0;
         var itterations = 0;
         Subject<bool> subject = new();
         List<Task> tasks = [];
-        using var disposable = subject.SynchronizeSynchronous().Subscribe(x => tasks.Add(HandleAsync(x)));
+        var synchronized = synchronous ? subject.SynchronizeSynchronous() : subject.SynchronizeAsync();
+        using var disposable = synchronized.Subscribe(x => tasks.Add(HandleAsync(x)));
 
         async Task HandleAsync((bool Value, IDisposable Sync) x)
         {
@@ -80,34 +88,6 @@ public partial class ReactiveExtensionsTests
             await Assert.That(Volatile.Read(ref result)).IsZero();
             await Assert.That(Volatile.Read(ref itterations)).IsEqualTo(SampleValue6);
         }
-    }
-
-    /// <summary>Syncronizes the asynchronous runs with asynchronous tasks in subscriptions.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task SubscribeAsync_RunsWithAsyncTasksInSubscriptions()
-    {
-        // Each handler completes after updating the shared counters.
-        var result = 0;
-        var itterations = 0;
-        Subject<bool> subject = new();
-        TaskCompletionSource allHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var disposable = subject.SubscribeAsync(async x =>
-        {
-            await Task.Yield();
-            _ = x ? Interlocked.Increment(ref result) : Interlocked.Decrement(ref result);
-            _ = Interlocked.Increment(ref itterations) == SampleValue6 && allHandled.TrySetResult();
-        });
-        subject.OnNext(true);
-        subject.OnNext(false);
-        subject.OnNext(true);
-        subject.OnNext(false);
-        subject.OnNext(true);
-        subject.OnNext(false);
-        await allHandled.Task;
-
-        // Then
-        await Assert.That(Volatile.Read(ref result)).IsZero();
     }
 
     /// <summary>Tests WithLimitedConcurrency.</summary>

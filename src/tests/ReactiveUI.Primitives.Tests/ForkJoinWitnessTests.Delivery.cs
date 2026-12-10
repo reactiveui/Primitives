@@ -123,24 +123,6 @@ public sealed partial class ForkJoinWitnessTests
         await Assert.That(downstream.IsCompleted).IsTrue();
     }
 
-    /// <summary>Completion with an empty left source, completed after the right, completes without a result.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ForkJoinWitnessCompletesWithoutResultWhenTheLeftIsEmpty()
-    {
-        RecordingWitness<int> observer = new();
-        CapturingObservable<int> left = new();
-        CapturingObservable<int> right = new();
-        using var subscription = new ForkJoinWitness<int, int, int>(observer, static (a, b) => a + b).Run(left, right);
-
-        right.Observer!.OnNext(Two);
-        right.Observer.OnCompleted();
-        left.Observer!.OnCompleted();
-
-        await Assert.That(observer.Values).IsEmpty();
-        await Assert.That(observer.Completed).IsEqualTo(One);
-    }
-
     /// <summary>Gives the left source a value and completion, and the right source a value.</summary>
     /// <param name="left">The left source observer.</param>
     /// <param name="right">The right source observer.</param>

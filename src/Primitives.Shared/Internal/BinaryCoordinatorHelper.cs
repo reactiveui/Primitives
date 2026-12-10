@@ -121,7 +121,7 @@ internal static class BinaryCoordinatorHelper
         TOwner owner,
         Action<TOwner, TItem> apply,
         IObserver<TOutput> observer,
-        IDisposable? subscriptions)
+        IDisposable subscriptions)
     {
         while (true)
         {
@@ -141,7 +141,7 @@ internal static class BinaryCoordinatorHelper
                     }
                     finally
                     {
-                        subscriptions?.Dispose();
+                        subscriptions.Dispose();
                     }
 
                     return;
@@ -155,7 +155,7 @@ internal static class BinaryCoordinatorHelper
                     }
                     finally
                     {
-                        subscriptions?.Dispose();
+                        subscriptions.Dispose();
                     }
 
                     return;

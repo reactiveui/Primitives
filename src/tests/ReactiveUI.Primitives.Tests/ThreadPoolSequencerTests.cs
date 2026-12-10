@@ -28,11 +28,32 @@ public class ThreadPoolSequencerTests
     /// <summary>The smallest step of the virtual clock.</summary>
     private static readonly TimeSpan OneTick = TimeSpan.FromTicks(1);
 
+    /// <summary>How long a test waits for work queued on the thread pool before failing.</summary>
+    private static readonly TimeSpan HandOffTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>A sequencer rejects a missing provider.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
     public async Task ConstructorRejectsANullProvider() =>
         await Assert.That(static () => new ThreadPoolSequencer((TimeProvider)null!)).ThrowsExactly<ArgumentNullException>();
+
+    /// <summary>Sequencers built with the public provider constructor each read time from their own provider.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task PublicConstructorReadsTheGivenProvider()
+    {
+        VirtualClock first = new(DateTimeOffset.UnixEpoch);
+        VirtualClock second = new(DateTimeOffset.UnixEpoch + TwoSeconds);
+        using ThreadPoolSequencer firstSequencer = new(first);
+        using ThreadPoolSequencer secondSequencer = new(second);
+
+        await Assert.That(firstSequencer.Now).IsEqualTo(DateTimeOffset.UnixEpoch);
+        await Assert.That(secondSequencer.Now).IsEqualTo(DateTimeOffset.UnixEpoch + TwoSeconds);
+
+        TaskCompletionSource<bool> ran = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var scheduled = secondSequencer.Schedule(ran, static state => state.SetResult(Thread.CurrentThread.IsThreadPoolThread));
+        await Assert.That(await ran.Task.WaitAsync(HandOffTimeout)).IsTrue();
+    }
 
     /// <summary>The current time and timestamp follow the provider.</summary>
     /// <returns>A task representing the asynchronous test.</returns>

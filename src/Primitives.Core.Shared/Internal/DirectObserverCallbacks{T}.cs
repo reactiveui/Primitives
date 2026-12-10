@@ -2,6 +2,8 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 #if PRIMITIVES_CORE
 namespace ReactiveUI.Primitives.Core.Internal;
 #elif REACTIVE_SHIM
@@ -18,4 +20,17 @@ namespace ReactiveUI.Primitives.Internal;
 internal readonly record struct DirectObserverCallbacks<T>(
     Action<T> OnNext,
     Action<Exception> OnError,
-    Action OnCompleted);
+    Action OnCompleted) : IDirectSink<T>
+{
+    /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Next(T value) => OnNext(value);
+
+    /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Error(Exception error) => OnError(error);
+
+    /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Completed() => OnCompleted();
+}

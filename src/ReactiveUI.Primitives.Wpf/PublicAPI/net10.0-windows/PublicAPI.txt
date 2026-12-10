@@ -2,7 +2,7 @@
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("Windows7.0")]
 namespace ReactiveUI.Primitives.Concurrency;
 
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("DispatcherSequencer")]
 public sealed class DispatcherSequencer : ReactiveUI.Primitives.Concurrency.ISequencer, ReactiveUI.Primitives.Concurrency.IThreadAffineSequencer
 {
     public DispatcherSequencer(System.Windows.Threading.Dispatcher dispatcher) { }

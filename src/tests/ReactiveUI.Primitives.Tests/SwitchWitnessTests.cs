@@ -251,21 +251,6 @@ public sealed partial class SwitchWitnessTests
         await Assert.That(inner.Disposed).IsTrue();
     }
 
-    /// <summary>An observable that captures its observer for manual notification.</summary>
-    /// <typeparam name="T">The value type.</typeparam>
-    private sealed class CapturingObservable<T> : IObservable<T>
-    {
-        /// <summary>Gets the captured observer.</summary>
-        public IObserver<T>? Observer { get; private set; }
-
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            Observer = observer;
-            return EmptyDisposable.Instance;
-        }
-    }
-
     /// <summary>An observable that captures its observer and records subscription disposal.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     private sealed class DisposalObservable<T> : IObservable<T>

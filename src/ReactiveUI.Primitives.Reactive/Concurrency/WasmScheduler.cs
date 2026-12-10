@@ -56,12 +56,7 @@ public sealed class WasmScheduler : LocalScheduler, ISchedulerPeriodic, IDisposa
         ArgumentExceptionHelper.ThrowIfNull(timeProvider);
 
         _timeProvider = timeProvider;
-        _drainTimer = CreateTimer(
-            _timeProvider,
-            static state => ((WasmScheduler)state!).RunDrain(),
-            this,
-            Timeout.InfiniteTimeSpan,
-            Timeout.InfiniteTimeSpan);
+        _drainTimer = CreateDrainTimer(_timeProvider, this);
     }
 
     /// <summary>Represents queued work that disposal cancels before execution.</summary>
@@ -227,16 +222,34 @@ public sealed class WasmScheduler : LocalScheduler, ISchedulerPeriodic, IDisposa
     /// <param name="dueTime">The initial delay.</param>
     /// <param name="period">The repeat interval.</param>
     /// <returns>The timer's cancellation handle.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ITimer CreateTimer(TimeProvider provider, TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period) =>
         provider.CreateTimer(callback, state, dueTime, period);
+
+    /// <summary>Creates the disarmed drain timer without capturing the constructing caller's execution context.</summary>
+    /// <param name="provider">The time provider.</param>
+    /// <param name="scheduler">The scheduler the timer drains.</param>
+    /// <returns>The drain timer.</returns>
+    private static ITimer CreateDrainTimer(TimeProvider provider, WasmScheduler scheduler)
+    {
+        TimerCallback drain = static state => ((WasmScheduler)state!).RunDrain();
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            return CreateTimer(provider, drain, scheduler, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+
+        // Every caller's work drains through this one timer, so a captured context would run it under the
+        // constructing caller's async-local state.
+        using (ExecutionContext.SuppressFlow())
+        {
+            return CreateTimer(provider, drain, scheduler, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
 
     /// <summary>Updates a timer's next firing and repeat interval.</summary>
     /// <param name="timer">The timer to update.</param>
     /// <param name="dueTime">The initial delay.</param>
     /// <param name="period">The repeat interval.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void ChangeTimer(ITimer timer, TimeSpan dueTime, TimeSpan period) => _ = timer.Change(dueTime, period);
 
@@ -251,7 +264,6 @@ public sealed class WasmScheduler : LocalScheduler, ISchedulerPeriodic, IDisposa
     }
 
     /// <summary>Retries drain claims after competing state updates.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private void PostDrain()
     {
         int state;

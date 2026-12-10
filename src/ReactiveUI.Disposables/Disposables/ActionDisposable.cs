@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Disposables;
 
 /// <summary>An <see cref="IDisposable"/> that runs the supplied <see cref="Action"/> on the first <see cref="Dispose"/> call and does nothing on later calls.</summary>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ActionDisposable: IsDisposed = {IsDisposed}")]
 public sealed class ActionDisposable : IsDisposed
 {
     /// <summary>The action to invoke once on dispose.</summary>
@@ -19,11 +19,6 @@ public sealed class ActionDisposable : IsDisposed
 
     /// <summary>Gets a value indicating whether this instance has been disposed.</summary>
     public bool IsDisposed => Volatile.Read(ref _action) is null;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

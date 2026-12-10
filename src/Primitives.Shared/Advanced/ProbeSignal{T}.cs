@@ -73,10 +73,9 @@ public sealed class ProbeSignal<T> : IRequireCurrentThread<T>
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
         ProbeCoordinator<T> coordinator = new(_source, _period, _sequencer, observer);
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? coordinator.Run()
-            : CurrentThreadSequencer.RunTrampoline(
-                coordinator,
-                static c => c.Run());
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            coordinator,
+            static c => c.Run());
     }
 }

@@ -1,7 +1,7 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ReactiveUI.Primitives.Blazor.Tests")]
 namespace ReactiveUI.Primitives.Blazor.Components
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ReactiveComponentBase: {DebuggerDisplay,nq}")]
     public class ReactiveComponentBase : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
     {
         protected ReactiveComponentBase() { }
@@ -22,7 +22,7 @@ namespace ReactiveUI.Primitives.Blazor.Components
 }
 namespace ReactiveUI.Primitives.Blazor.Concurrency
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("BlazorRendererSequencer: {DebuggerDisplay,nq}")]
     public sealed class BlazorRendererSequencer : ReactiveUI.Primitives.Concurrency.ISequencer
     {
         public BlazorRendererSequencer(Microsoft.AspNetCore.Components.Dispatcher dispatcher) { }

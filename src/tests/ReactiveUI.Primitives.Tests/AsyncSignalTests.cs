@@ -131,43 +131,18 @@ public class AsyncSignalTests
         await Assert.That(s.HasObservers).IsFalse();
     }
 
-    /// <summary>Disposing the signal drops its observers, and disposing a live subscription afterwards is safe.</summary>
+    /// <summary>
+    /// Disposing the signal or its last subscription drops the observers; only disposing the signal marks it disposed,
+    /// and disposing the other one afterwards is safe.
+    /// </summary>
+    /// <param name="signalFirst">Whether the signal is disposed before the subscription.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task HasObservers_Dispose1()
-    {
-        AsyncSignal<int> s = new();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        var d = s.Subscribe(static _ => { });
-        await Assert.That(s.HasObservers).IsTrue();
-        await Assert.That(s.IsDisposed).IsFalse();
-        s.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
-        d.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
-    }
-
-    /// <summary>Disposing the last subscription clears the observers and leaves the signal undisposed.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task HasObservers_Dispose2()
-    {
-        AsyncSignal<int> s = new();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        var d = s.Subscribe(static _ => { });
-        await Assert.That(s.HasObservers).IsTrue();
-        await Assert.That(s.IsDisposed).IsFalse();
-        d.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        s.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
-    }
+    [Arguments(true)]
+    [Arguments(false)]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task HasObservers_Dispose(bool signalFirst) =>
+        SignalDisposalAssertions.HasObserversFollowsDisposalAsync(new AsyncSignal<int>(), signalFirst);
 
     /// <summary>Disposing a signal that was never subscribed to reports no observers.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>

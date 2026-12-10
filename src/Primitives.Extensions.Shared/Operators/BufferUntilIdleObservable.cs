@@ -6,27 +6,65 @@ using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Disposables;
 
 #if REACTIVE_SHIM
+using ReactiveUI.Primitives.Reactive.Internal;
+
 namespace ReactiveUI.Primitives.Extensions.Reactive.Operators;
 #else
+using ReactiveUI.Primitives.Internal;
+
 namespace ReactiveUI.Primitives.Extensions.Operators;
 #endif
 
 /// <summary>Buffers elements until the source has been idle for the specified duration.</summary>
 /// <typeparam name="T">The type of elements in the source sequence.</typeparam>
-/// <param name="source">The source observable.</param>
-/// <param name="idleTime">The duration of inactivity required to flush the buffer.</param>
-/// <param name="scheduler">The scheduler to run the idle timer on.</param>
-public sealed class BufferUntilIdleObservable<T>(
-    IObservable<T> source,
-    TimeSpan idleTime,
-    ISequencer scheduler) : IObservable<IList<T>>
+/// <remarks>A batch may hold at most 65,536 elements by default; one more ends the sequence with an error.</remarks>
+[System.Diagnostics.DebuggerDisplay("BufferUntilIdleObservable<{typeof(T).Name,nq}>: IdleTime = {_idleTime}, MaxCount = {_maxCount}")]
+public sealed class BufferUntilIdleObservable<T> : IObservable<IList<T>>
 {
+    /// <summary>The source observable.</summary>
+    private readonly IObservable<T> _source;
+
+    /// <summary>The duration of inactivity required to flush the buffer.</summary>
+    private readonly TimeSpan _idleTime;
+
+    /// <summary>The scheduler to run the idle timer on.</summary>
+    private readonly ISequencer _scheduler;
+
+    /// <summary>The most elements one batch may hold.</summary>
+    private readonly int _maxCount;
+
     /// <summary>Initializes a new instance of the <see cref="BufferUntilIdleObservable{T}"/> class using <see cref="Sequencer.Default"/>.</summary>
     /// <param name="source">The source observable.</param>
     /// <param name="idleTime">The duration of inactivity required to flush the buffer.</param>
     public BufferUntilIdleObservable(IObservable<T> source, TimeSpan idleTime)
         : this(source, idleTime, Sequencer.Default)
     {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="BufferUntilIdleObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="idleTime">The duration of inactivity required to flush the buffer.</param>
+    /// <param name="scheduler">The scheduler to run the idle timer on.</param>
+    public BufferUntilIdleObservable(IObservable<T> source, TimeSpan idleTime, ISequencer scheduler)
+        : this(source, idleTime, scheduler, PendingLimits.DefaultMaxPending)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="BufferUntilIdleObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="idleTime">The duration of inactivity required to flush the buffer.</param>
+    /// <param name="scheduler">The scheduler to run the idle timer on.</param>
+    /// <param name="maxCount">
+    /// The most elements one batch may hold, or <see langword="null"/> for no limit. One more element ends the
+    /// sequence with an <see cref="InvalidOperationException"/>.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is zero or negative.</exception>
+    public BufferUntilIdleObservable(IObservable<T> source, TimeSpan idleTime, ISequencer scheduler, int? maxCount)
+    {
+        _source = source;
+        _idleTime = idleTime;
+        _scheduler = scheduler;
+        _maxCount = PendingLimits.Resolve(maxCount, nameof(maxCount));
     }
 
     /// <summary>Creates a buffer-until-idle sequence, defaulting a <see langword="null"/> <paramref name="scheduler"/> to <see cref="Sequencer.Default"/>.</summary>
@@ -41,15 +79,30 @@ public sealed class BufferUntilIdleObservable<T>(
         ISequencer? scheduler) =>
         new(source, idleTime, scheduler ?? Sequencer.Default);
 
+    /// <summary>Creates a buffer-until-idle sequence, defaulting a <see langword="null"/> <paramref name="scheduler"/> to <see cref="Sequencer.Default"/>.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="idleTime">The duration of inactivity required to flush the buffer.</param>
+    /// <param name="scheduler">The optional scheduler to run the idle timer on.</param>
+    /// <param name="maxCount">The most elements one batch may hold, or <see langword="null"/> for no limit.</param>
+    /// <returns>A sequence of buffered lists.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is zero or negative.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static BufferUntilIdleObservable<T> Create(
+        IObservable<T> source,
+        TimeSpan idleTime,
+        ISequencer? scheduler,
+        int? maxCount) =>
+        new(source, idleTime, scheduler ?? Sequencer.Default, maxCount);
+
     /// <inheritdoc/>
     public IDisposable Subscribe(IObserver<IList<T>> observer)
     {
-        InvalidOperationExceptionHelper.ThrowIfNull(source);
-        InvalidOperationExceptionHelper.ThrowIfNull(scheduler);
+        InvalidOperationExceptionHelper.ThrowIfNull(_source);
+        InvalidOperationExceptionHelper.ThrowIfNull(_scheduler);
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        BufferUntilIdleSink sink = new(observer, idleTime, scheduler);
-        sink.SetSubscription(source.Subscribe(sink));
+        BufferUntilIdleSink sink = new(observer, _idleTime, _scheduler, _maxCount);
+        sink.SetSubscription(_source.Subscribe(sink));
         return sink;
     }
 
@@ -57,11 +110,13 @@ public sealed class BufferUntilIdleObservable<T>(
     /// <param name="downstream">The downstream observer.</param>
     /// <param name="idleTime">The idle time period.</param>
     /// <param name="scheduler">The sequencer that times the idle period.</param>
+    /// <param name="maxCount">The most elements one batch may hold.</param>
     /// <remarks>Buffers and terminals are queued in order under the gate and delivered after it is released.</remarks>
     private sealed class BufferUntilIdleSink(
         IObserver<IList<T>> downstream,
         TimeSpan idleTime,
-        ISequencer scheduler) : IObserver<T>, IDisposable
+        ISequencer scheduler,
+        int maxCount) : IObserver<T>, IDisposable
     {
         /// <summary>Guards the buffer, the terminal state and the order notifications are queued in; never held while the observer runs.</summary>
         private readonly Lock _gate = new();
@@ -87,6 +142,7 @@ public sealed class BufferUntilIdleObservable<T>(
         /// <inheritdoc/>
         public void OnNext(T value)
         {
+            bool overflowed;
             lock (_gate)
             {
                 if (_state.Done)
@@ -94,10 +150,27 @@ public sealed class BufferUntilIdleObservable<T>(
                     return;
                 }
 
-                _buffer.Add(value);
+                overflowed = _buffer.Count >= maxCount;
+                if (overflowed)
+                {
+                    // The source has not gone quiet within the limit, so the batch would otherwise grow without bound.
+                    _buffer = [];
+                    _ = _state.QueueErrorLocked(PendingLimits.BatchOverflow(maxCount));
+                }
+                else
+                {
+                    _buffer.Add(value);
+                }
             }
 
-            ScheduleFlush();
+            if (!overflowed)
+            {
+                ScheduleFlush();
+                return;
+            }
+
+            _state.Flush();
+            SinkSubscription.Dispose(ref _subscription);
         }
 
         /// <inheritdoc/>

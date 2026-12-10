@@ -75,6 +75,10 @@ internal static class TaskPolyfillExtensions
     /// <summary>Schedules cancellation when the timeout elapses.</summary>
     /// <param name="source">The cancellation source.</param>
     /// <param name="timeout">The timeout duration.</param>
+    /// <remarks>
+    /// Excluded from coverage because this file is a polyfill that compiles only when <c>!NET6_0_OR_GREATER</c>, so it
+    /// never exists in the net10.0 and net11.0 builds that coverage runs on.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static void ScheduleTimeout(CancellationTokenSource source, TimeSpan timeout) => source.CancelAfter(timeout);

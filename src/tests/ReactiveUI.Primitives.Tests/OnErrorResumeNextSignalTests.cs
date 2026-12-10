@@ -273,7 +273,7 @@ public sealed partial class OnErrorResumeNextSignalTests
     private sealed class CompletingSource<T> : IObservable<T>
     {
         /// <summary>Gets the subscription returned to the caller.</summary>
-        internal BooleanDisposable? Subscription { get; private set; }
+        internal FlagDisposable? Subscription { get; private set; }
 
         /// <inheritdoc/>
         public IDisposable Subscribe(IObserver<T> observer)
@@ -292,7 +292,7 @@ public sealed partial class OnErrorResumeNextSignalTests
         private IObserver<T>? _observer;
 
         /// <summary>Gets the subscription returned to the caller.</summary>
-        internal BooleanDisposable? Subscription { get; private set; }
+        internal FlagDisposable? Subscription { get; private set; }
 
         /// <inheritdoc/>
         public IDisposable Subscribe(IObserver<T> observer)

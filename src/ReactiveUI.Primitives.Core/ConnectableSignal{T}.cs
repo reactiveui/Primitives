@@ -15,7 +15,7 @@ namespace ReactiveUI.Primitives;
 /// The gate only records the active connection. The source is subscribed and unsubscribed after the gate is released, so a
 /// source that connects or disconnects from another thread while it is being subscribed cannot deadlock the caller.
 /// </remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ConnectableSignal<{typeof(T).Name,nq}>")]
 public sealed class ConnectableSignal<T> : IObservable<T>
 {
     /// <summary>Synchronizes connection state; never held while the source is subscribed or unsubscribed.</summary>
@@ -46,11 +46,6 @@ public sealed class ConnectableSignal<T> : IObservable<T>
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _hub = hub ?? throw new ArgumentNullException(nameof(hub));
     }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Subscribes the hub to the source, returning the live handle when a connection is open.</summary>
     /// <returns>A handle that disconnects the source subscription.</returns>

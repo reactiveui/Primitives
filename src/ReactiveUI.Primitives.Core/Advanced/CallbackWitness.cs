@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 
 namespace ReactiveUI.Primitives.Advanced;
 
@@ -39,15 +38,9 @@ public sealed class CallbackWitness<T> : IObserver<T>
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void OnError(Exception error) => (_onError ?? Rethrow)(error);
+    public void OnError(Exception error) => (_onError ?? Witness.RethrowIfNotNull)(error);
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void OnNext(T value) => _onNext(value);
-
-    /// <summary>Rethrows the supplied exception without losing its stack information.</summary>
-    /// <param name="error">The exception to rethrow.</param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void Rethrow(Exception error) => ExceptionDispatchInfo.Capture(error).Throw();
 }

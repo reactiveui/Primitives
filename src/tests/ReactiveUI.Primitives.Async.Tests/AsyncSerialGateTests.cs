@@ -2,6 +2,8 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using CsCheck;
+
 namespace ReactiveUI.Primitives.Async.Tests;
 
 /// <summary>Tests gate acquisition, reentry, contention and idempotent disposal.</summary>
@@ -79,6 +81,21 @@ public partial class AsyncSerialGateTests
 
         await Assert.That(gate).IsNotNull();
     }
+
+    /// <summary>
+    /// Verifies <see cref="AsyncSerialGate.TryRetain"/> against a model: starting from any observed count, stale or
+    /// not, it retains exactly when both the observed and the real count are positive.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task TryRetainMatchesTheModelForStaleAndCurrentCounts() =>
+        await Assert.That(static () => Gen.Select(Gen.Int[-2, 4], Gen.Int[-2, 4]).Sample(static (actual, observed) =>
+        {
+            var refs = actual;
+            var retained = AsyncSerialGate.TryRetain(ref refs, observed);
+            var expected = observed > 0 && actual > 0;
+            return retained == expected && refs == (expected ? actual + 1 : actual);
+        })).ThrowsNothing();
 
     /// <summary>Verifies <see cref="AsyncSerialGate.AdvanceRetainAttempt"/> updates the observed count when the compare-exchange loses a race.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>

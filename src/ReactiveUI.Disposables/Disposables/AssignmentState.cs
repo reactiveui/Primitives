@@ -4,13 +4,19 @@
 
 namespace ReactiveUI.Primitives.Disposables;
 
-/// <summary>The state of a disposable slot that accepts one assignment, embedded as a mutable field by the slot that owns it.</summary>
-/// <remarks>A second assignment throws, and a value assigned after disposal is disposed immediately. Keep the field non-readonly.</remarks>
+/// <summary>
+/// A disposable slot that accepts one assignment, kept as a field inside the type that owns it, so it costs no
+/// separate allocation.
+/// </summary>
+/// <remarks>
+/// A second assignment throws, and a value assigned after disposal is disposed immediately. Keep the field
+/// non-readonly and never copy it: a copy is a separate slot.
+/// </remarks>
 [System.Diagnostics.DebuggerDisplay("AssignmentState: IsDisposed = {IsDisposed}")]
-internal record struct AssignmentState : IDisposable
+public record struct AssignmentState : IDisposable
 {
     /// <summary>Marker used once the slot has been disposed.</summary>
-    private static readonly IDisposable DisposedSentinel = new DisposedMarker();
+    private static readonly IDisposable DisposedSentinel = DisposedMarker.Instance;
 
     /// <summary>Action invoked before disposal.</summary>
     private readonly Action? _action;
@@ -43,7 +49,7 @@ internal record struct AssignmentState : IDisposable
     /// <param name="disposable">The disposable.</param>
     /// <exception cref="ArgumentNullException"><paramref name="disposable"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The slot holds an earlier assignment.</exception>
-    internal void Create(IDisposable disposable)
+    public void Assign(IDisposable disposable)
     {
         ArgumentExceptionHelper.ThrowIfNull(disposable);
 
@@ -60,16 +66,5 @@ internal record struct AssignmentState : IDisposable
         }
 
         throw new InvalidOperationException($"The {nameof(disposable)} slot has already been assigned.");
-    }
-
-    /// <summary>Disposable marker for disposed slots.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private sealed class DisposedMarker : IDisposable
-    {
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            // Disposing the terminal marker has no effect.
-        }
     }
 }

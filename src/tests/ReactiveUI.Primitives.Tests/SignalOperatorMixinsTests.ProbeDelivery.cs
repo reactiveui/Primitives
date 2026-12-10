@@ -33,10 +33,13 @@ public partial class SignalOperatorMixinsTests
         await Assert.That(downstream.Completions).IsEqualTo(1);
     }
 
-    /// <summary>A stale sample tick that finds no new value since the last sample delivers nothing.</summary>
+    /// <summary>With no new value since the last sample, a stale tick delivers nothing and completion delivers only the completion.</summary>
+    /// <param name="completes">Whether the source completes rather than a stale tick running.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task ProbeStaleTickWithoutANewValueDeliversNothing()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ProbeWithNothingWaitingDeliversNoValue(bool completes)
     {
         ManualSequencer sequencer = new();
         IObserver<int>? source = null;
@@ -47,10 +50,17 @@ public partial class SignalOperatorMixinsTests
 
         source!.OnNext(One);
         sequencer.RunPending();
-        sequencer.RunStaleTick();
+        if (completes)
+        {
+            source.OnCompleted();
+        }
+        else
+        {
+            sequencer.RunStaleTick();
+        }
 
         await Assert.That(downstream.Values.SequenceEqual([One])).IsTrue();
-        await Assert.That(downstream.Completed).IsEqualTo(0);
+        await Assert.That(downstream.Completed).IsEqualTo(completes ? 1 : 0);
     }
 
     /// <summary>Completion delivers the value waiting since the last tick, and a later stale tick delivers nothing further.</summary>
@@ -94,24 +104,31 @@ public partial class SignalOperatorMixinsTests
         await Assert.That(downstream.Completed).IsEqualTo(1);
     }
 
-    /// <summary>Completion with no value waiting since the last tick delivers only the completion.</summary>
+    /// <summary>
+    /// A tick that runs after completion but before the timer is released delivers nothing more. The downstream
+    /// completion handler runs the pending tick, which is the window a timer thread can hit.
+    /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task ProbeCompletionWithNothingWaitingDeliversOnlyCompletion()
+    public async Task ProbeTickRunningAfterCompletionDeliversNothing()
     {
         ManualSequencer sequencer = new();
         IObserver<int>? source = null;
-        RecordingWitness<int> downstream = new();
+        List<int> values = [];
+        var completions = 0;
         using var subscription = new ScriptedObservable<int>(observer => source = observer)
             .Probe(TimeSpan.FromTicks(Ten), sequencer)
-            .Subscribe(downstream);
+            .Subscribe(values.Add, static _ => { }, () =>
+            {
+                completions++;
+                sequencer.RunPending();
+            });
 
         source!.OnNext(One);
-        sequencer.RunPending();
         source.OnCompleted();
 
-        await Assert.That(downstream.Values.SequenceEqual([One])).IsTrue();
-        await Assert.That(downstream.Completed).IsEqualTo(1);
+        await Assert.That(values.SequenceEqual([One])).IsTrue();
+        await Assert.That(completions).IsEqualTo(1);
     }
 
     /// <summary>An error raised from another thread while a sample is delivered does not wait for the observer and follows the sample.</summary>

@@ -55,11 +55,10 @@ public sealed class AnySignal<T> : IRequireCurrentThread<bool>
             return EmptyDisposable.Instance;
         }
 
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? SubscribeCore(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.SubscribeCore(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            (Self: this, observer),
+            static s => s.Self.SubscribeCore(s.observer));
     }
 
     /// <summary>Subscribes the any sink to the source.</summary>

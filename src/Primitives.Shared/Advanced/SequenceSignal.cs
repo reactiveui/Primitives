@@ -40,13 +40,12 @@ public sealed class SequenceSignal : IRequireCurrentThread<int>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? Scheduler.Schedule((this, observer), static (_, state) => state.Item1.Emit(state.observer))
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.Scheduler.Schedule(
-                    (s.Self, s.observer),
-                    static (_, state) => state.Self.Emit(state.observer)));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            (Self: this, observer),
+            static s => s.Self.Scheduler.Schedule(
+                (s.Self, s.observer),
+                static (_, state) => state.Self.Emit(state.observer)));
     }
 
     /// <summary>Emits the sequence on the scheduled callback.</summary>

@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -462,15 +463,5 @@ public sealed class WitnessLatestOnSignalTests
             Entries.Add($"N{value}");
             OnValue?.Invoke(value);
         }
-    }
-
-    /// <summary>A disposable that counts how many times it has been disposed.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of dispose calls.</summary>
-        internal int DisposeCount { get; private set; }
-
-        /// <summary>Counts a dispose call.</summary>
-        public void Dispose() => DisposeCount++;
     }
 }

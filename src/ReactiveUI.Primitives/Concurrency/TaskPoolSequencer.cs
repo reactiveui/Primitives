@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 
 /// <summary>A sequencer that schedules work on the task pool.</summary>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("TaskPoolSequencer")]
 public sealed class TaskPoolSequencer : ISequencer
 {
     /// <summary>Task factory used to schedule asynchronous work.</summary>
@@ -58,11 +58,6 @@ public sealed class TaskPoolSequencer : ISequencer
 
     /// <summary>Gets the scheduler's monotonic timestamp.</summary>
     public long Timestamp => _delaySequencer.Timestamp;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Schedules a work item to be executed through the task factory.</summary>
     /// <param name="item">Work item to execute.</param>
@@ -119,7 +114,6 @@ public sealed class TaskPoolSequencer : ISequencer
 
     /// <summary>Queues a callback on the task factory's scheduler.</summary>
     /// <param name="state">The callback state.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private void Queue(DispatchState state) =>
         _ = _taskFactory.StartNew(
             static value => ((DispatchState)value!).Run(),

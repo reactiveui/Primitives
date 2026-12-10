@@ -14,11 +14,9 @@ internal static class Constants
     internal const string ActivationExtensionsDisplayName =
         "ReactiveUI.Primitives.ObservableEvents.ObservableGeneratorExtensions";
 
-    /// <summary>The assembly attribute that requests static event wrappers, as written in source.</summary>
-    internal const string StaticRequestAttributeName = "GenerateStaticEventObservables";
-
-    /// <summary>The same attribute written with the suffix the language lets a user leave off.</summary>
-    internal const string StaticRequestAttributeQualifiedName = "GenerateStaticEventObservablesAttribute";
+    /// <summary>The metadata name of the assembly attribute that requests static event wrappers.</summary>
+    internal const string StaticRequestAttributeMetadataName =
+        "ReactiveUI.Primitives.ObservableEvents.GenerateStaticEventObservablesAttribute";
 
     /// <summary>The hint name of the file carrying the activation API.</summary>
     internal const string ActivationHintName = "ObservableEvents.Activation.g.cs";

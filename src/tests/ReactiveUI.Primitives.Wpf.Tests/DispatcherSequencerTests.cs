@@ -2,11 +2,10 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
-using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Tests.Shared;
 using TUnit.Assertions.Enums;
 
 namespace ReactiveUI.Primitives.Wpf.Tests;
@@ -38,14 +37,14 @@ public sealed class DispatcherSequencerTests
         await Assert.That(sequencer.Priority).IsEqualTo(DispatcherPriority.Background);
         await Assert.That(new DispatcherSequencer(dispatcher).Priority).IsEqualTo(DispatcherPriority.Normal);
         await Assert.That(sequencer.Now.Offset).IsEqualTo(TimeSpan.Zero);
-        await Assert.That(sequencer.DebuggerDisplay).IsEqualTo(typeof(DispatcherSequencer).FullName);
+        await Assert.That(sequencer.ToString()).IsEqualTo(typeof(DispatcherSequencer).FullName);
     }
 
     /// <summary>A thread without a dispatcher gets an error rather than a sequencer that could never run work.</summary>
     /// <returns>The test operation.</returns>
     [Test]
     public async Task CurrentThrowsWhenTheThreadHasNoDispatcher() =>
-        await Assert.That(static () => RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Current))
+        await Assert.That(static () => WpfDispatcherThreads.RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Current))
             .ThrowsExactly<InvalidOperationException>();
 
     /// <summary>Each thread gets its own cached sequencer bound to that thread's dispatcher.</summary>
@@ -53,8 +52,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task CurrentIsCachedPerThreadAndBoundToThatThreadsDispatcher()
     {
-        var first = await RunOnNewThread(CaptureCurrent);
-        var second = await RunOnNewThread(CaptureCurrent);
+        var first = await WpfDispatcherThreads.RunOnNewThread(CaptureCurrent);
+        var second = await WpfDispatcherThreads.RunOnNewThread(CaptureCurrent);
 
         await Assert.That(first.Repeat).IsSameReferenceAs(first.Sequencer);
         await Assert.That(first.Sequencer.Dispatcher).IsSameReferenceAs(first.Dispatcher);
@@ -73,14 +72,14 @@ public sealed class DispatcherSequencerTests
             return;
         }
 
-        var captured = await RunOnNewThread(static () =>
+        var captured = await WpfDispatcherThreads.RunOnNewThread(static () =>
         {
             _ = Dispatcher.CurrentDispatcher;
             return (DispatcherSequencer.Main, DispatcherSequencer.Current);
         });
 
         await Assert.That(captured.Main).IsSameReferenceAs(captured.Current);
-        await Assert.That(static () => RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Main))
+        await Assert.That(static () => WpfDispatcherThreads.RunOnNewThread<DispatcherSequencer?>(static () => DispatcherSequencer.Main))
             .ThrowsExactly<InvalidOperationException>();
     }
 
@@ -99,8 +98,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task BindMainKeepsTheFirstBinding()
     {
-        var first = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
-        var second = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var first = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var second = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
         DispatcherSequencer? slot = null;
 
         var bound = DispatcherSequencer.BindMain(ref slot, first);
@@ -119,7 +118,7 @@ public sealed class DispatcherSequencerTests
     {
         // Read the local answer before any await: the continuation may resume on another thread.
         var localAccess = new DispatcherSequencer(Dispatcher.CurrentDispatcher).CheckAccess();
-        var remote = await RunOnNewThread(static () => new DispatcherSequencer(Dispatcher.CurrentDispatcher));
+        var remote = await WpfDispatcherThreads.RunOnNewThread(static () => new DispatcherSequencer(Dispatcher.CurrentDispatcher));
 
         await Assert.That(localAccess).IsTrue();
         await Assert.That(remote.CheckAccess()).IsFalse();
@@ -136,8 +135,8 @@ public sealed class DispatcherSequencerTests
     [Test]
     public async Task ForCachesOneSequencerPerDispatcher()
     {
-        var mainDispatcher = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
-        var other = await RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var mainDispatcher = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
+        var other = await WpfDispatcherThreads.RunOnNewThread(static () => Dispatcher.CurrentDispatcher);
         DispatcherSequencer main = new(mainDispatcher);
 
         var cached = DispatcherSequencer.For(other, main);
@@ -179,10 +178,10 @@ public sealed class DispatcherSequencerTests
             },
             null);
         List<int> values = [];
-        RecordingWorkItem cancelled = new(() => values.Add(0));
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(1)));
+        CancellableWorkItem cancelled = new(() => values.Add(0));
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(1)));
         sequencer.Schedule(cancelled);
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)), 0);
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)), 0);
         cancelled.Dispose();
         await Assert.That(values).IsEmpty();
         await Assert.That(drains).Count().IsEqualTo(1);
@@ -206,10 +205,10 @@ public sealed class DispatcherSequencerTests
             },
             null);
         List<int> values = [];
-        sequencer.Schedule(new RecordingWorkItem(() =>
+        sequencer.Schedule(new CancellableWorkItem(() =>
         {
             values.Add(1);
-            sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)));
+            sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)));
         }));
         drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo([1], EqualityComparer<int>.Default, CollectionOrdering.Matching);
@@ -232,7 +231,7 @@ public sealed class DispatcherSequencerTests
             static _ => throw new InvalidOperationException("Unexpected immediate dispatch."),
             (item, due) => delayed.Enqueue((item, due)));
         var calls = 0;
-        RecordingWorkItem item = new(() => calls++);
+        CancellableWorkItem item = new(() => calls++);
         sequencer.Schedule(item, long.MaxValue);
         await Assert.That(calls).IsEqualTo(0);
         var pending = delayed.Dequeue();
@@ -250,42 +249,4 @@ public sealed class DispatcherSequencerTests
     /// <returns>The thread's dispatcher and both reads.</returns>
     private static (Dispatcher Dispatcher, DispatcherSequencer Sequencer, DispatcherSequencer Repeat) CaptureCurrent() =>
         (Dispatcher.CurrentDispatcher, DispatcherSequencer.Current, DispatcherSequencer.Current);
-
-    /// <summary>Runs a function on a fresh STA thread and returns its result or exception.</summary>
-    /// <typeparam name="T">The result type.</typeparam>
-    /// <param name="func">The function to run.</param>
-    /// <returns>The function's result.</returns>
-    private static Task<T> RunOnNewThread<T>(Func<T> func)
-    {
-        TaskCompletionSource<T> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Thread thread = new(() =>
-        {
-            try
-            {
-                completion.SetResult(func());
-            }
-            catch (Exception ex)
-            {
-                completion.SetException(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
-
-    /// <summary>Records execution and supports cancellation.</summary>
-    /// <param name="action">The callback to run.</param>
-    private sealed class RecordingWorkItem(Action action) : IWorkItem, IsDisposed
-    {
-        /// <inheritdoc/>
-        public bool IsDisposed { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => IsDisposed = true;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Execute() => action();
-    }
 }

@@ -8,6 +8,10 @@
 namespace System.Diagnostics.CodeAnalysis;
 
 /// <summary>Specifies that the listed members are not <see langword="null"/> when the method returns the given value.</summary>
+/// <remarks>
+/// Excluded from coverage because this file compiles only when <c>!NET5_0_OR_GREATER</c>, so it never
+/// exists in the net10.0 and net11.0 builds that coverage runs on. On older frameworks it stands in for the runtime type.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 [DebuggerNonUserCode]
 [AttributeUsage(

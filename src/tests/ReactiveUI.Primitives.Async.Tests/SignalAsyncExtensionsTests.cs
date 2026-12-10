@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Async.Signals;
 namespace ReactiveUI.Primitives.Async.Tests;
 
 /// <summary>Tests asynchronous signal extension overloads and enumeration disposal.</summary>
-public sealed class SignalAsyncExtensionsTests
+public sealed partial class SignalAsyncExtensionsTests
 {
     /// <summary>The second distinct value in an ordered sequence.</summary>
     private const int SecondValue = 2;
@@ -203,5 +203,19 @@ public sealed class SignalAsyncExtensionsTests
             .ThrowsExactly<InvalidOperationException>();
 
         await Assert.That(error).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Verifies empty observable async enumerable conversion exits without values.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenEmptySignalConvertedToAsyncEnumerable_ThenEnumerationCompletes()
+    {
+        List<int> items = [];
+        await foreach (var item in SignalAsync.Empty<int>().ToAsyncEnumerable(Channel.CreateUnbounded<int>))
+        {
+            items.Add(item);
+        }
+
+        await Assert.That(items).IsEmpty();
     }
 }

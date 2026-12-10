@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// <summary>Schedules immediate batches and delayed work on a single-threaded event loop.</summary>
 /// <remarks>Immediate batches yield between event-loop turns.</remarks>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("WasmSequencer: IsDisposed = {IsDisposed}")]
 public sealed class WasmSequencer : ISequencer, IDisposable
 {
     /// <summary>Serializes timer arming and disposal.</summary>
@@ -85,11 +85,6 @@ public sealed class WasmSequencer : ISequencer, IDisposable
 
     /// <inheritdoc/>
     public long Timestamp => _clock.GetTimestamp();
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Gets a value indicating whether the sequencer has been disposed.</summary>
     private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;

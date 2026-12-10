@@ -50,4 +50,26 @@ public class ObserverHandlerTests
         await Assert.That(remaining.Values.Single()).IsEqualTo(1);
         await Assert.That(remaining.Completed).IsEqualTo(1);
     }
+
+    /// <summary>A handler built for a subscribed observer detaches that observer and leaves the others subscribed.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DirectObserverHandler_Dispose_DetachesTheSubscribedObserver()
+    {
+        using AsyncSignal<int> signal = new();
+        RecordingWitness<int> detached = new();
+        RecordingWitness<int> remaining = new();
+        _ = signal.Subscribe(detached);
+        using var subscription = signal.Subscribe(remaining);
+        ObserverHandler<int> handler = new(signal, detached);
+
+        handler.Dispose();
+        signal.OnNext(1);
+        signal.OnCompleted();
+
+        await Assert.That(detached.Values.Count).IsEqualTo(0);
+        await Assert.That(detached.Completed).IsEqualTo(0);
+        await Assert.That(remaining.Values.Single()).IsEqualTo(1);
+        await Assert.That(remaining.Completed).IsEqualTo(1);
+    }
 }

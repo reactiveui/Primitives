@@ -9,10 +9,13 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// <summary>Tests the independent lifetimes of concurrent signals and observer leases.</summary>
 public sealed class ConcurrentSignalAsyncTests
 {
-    /// <summary>Signal disposal preserves subscriptions until their own leases are disposed.</summary>
+    /// <summary>
+    /// Signal disposal stops delivery to active subscriptions, and each subscription's own lease can still be disposed
+    /// safely afterwards.
+    /// </summary>
     /// <returns>The test operation.</returns>
     [Test]
-    public async Task DisposeAsync_ActiveSubscription_DoesNotDisposeObserverLease()
+    public async Task DisposeAsync_ActiveSubscription_StopsDeliveryAndLeavesTheLeaseSafeToDispose()
     {
         const int IgnoredValue = 2;
         ConcurrentSignalAsync<int> signal = new();
@@ -24,6 +27,6 @@ public sealed class ConcurrentSignalAsyncTests
         await subscription.DisposeAsync();
         await signal.OnNextAsync(IgnoredValue, CancellationToken.None);
 
-        await Assert.That(values).IsCollectionEqualTo([1]);
+        await Assert.That(values).IsEmpty();
     }
 }

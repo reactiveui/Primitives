@@ -94,13 +94,26 @@ public class SingleReplaceableDisposableTests
         await Assert.That(second.DisposeCount).IsEqualTo(1);
     }
 
-    /// <summary>Counts every disposal invocation.</summary>
-    private sealed class CountingDisposable : IDisposable
+    /// <summary>
+    /// Starting from a stale slot value, the replacement loop rereads the slot, installs the incoming value and disposes
+    /// only the value it displaced.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CreateFrom_StaleObservation_RereadsAndReplacesTheCurrentValue()
     {
-        /// <summary>Gets the number of disposal invocations.</summary>
-        public int DisposeCount { get; private set; }
+        CountingDisposable stale = new();
+        CountingDisposable current = new();
+        CountingDisposable incoming = new();
+        SingleReplaceableDisposable slot = new(stale);
+        slot.Create(current);
 
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
+        slot.CreateFrom(stale, incoming);
+
+        await Assert.That(stale.DisposeCount).IsEqualTo(1);
+        await Assert.That(current.DisposeCount).IsEqualTo(1);
+        await Assert.That(incoming.DisposeCount).IsEqualTo(0);
+        slot.Dispose();
+        await Assert.That(incoming.DisposeCount).IsEqualTo(1);
     }
 }

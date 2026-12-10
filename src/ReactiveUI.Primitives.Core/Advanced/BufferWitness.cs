@@ -190,8 +190,9 @@ public sealed class BufferWitness<T>(IObserver<IList<T>> observer, int count, in
             open[i] = new(window.Items, window.Count + 1);
         }
 
-        // Windows fill in the order they opened, so at most the oldest completes per value.
-        if (open.Count == 0 || open[0].Count != _count)
+        // Windows fill in the order they opened, so at most the oldest completes per value. A window opens every skip
+        // values and lasts count values, and skip < count here, so the list is never empty at this point.
+        if (open[0].Count != _count)
         {
             return;
         }

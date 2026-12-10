@@ -59,7 +59,6 @@ public sealed class BackgroundJobSignal<T> : IObservableAsync<T>
     /// <param name="observer">The observer receiving job notifications.</param>
     /// <param name="cancellationToken">The cancellation token for the job.</param>
     /// <returns>A task representing the job.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private async ValueTask ExecuteAfterYieldAsync(IObserverAsync<T> observer, CancellationToken cancellationToken)
     {
         await Task.Yield();
@@ -71,7 +70,6 @@ public sealed class BackgroundJobSignal<T> : IObservableAsync<T>
     /// <param name="taskScheduler">The scheduler that runs the job.</param>
     /// <param name="cancellationToken">The cancellation token for the job.</param>
     /// <returns>A task representing the job.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private async ValueTask ExecuteOnSchedulerAsync(
         IObserverAsync<T> observer,
         TaskScheduler taskScheduler,

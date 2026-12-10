@@ -9,6 +9,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="CsCheck" />
+    <Compile Include="..\Shared\ProtocolWitness.cs" Link="Shared\ProtocolWitness.cs" />
+    <Compile Include="..\Shared\NotificationScript.cs" Link="Shared\NotificationScript.cs" />
+    <Compile Include="..\Shared\ScriptEnding.cs" Link="Shared\ScriptEnding.cs" />
     <PackageReference Include="System.Reactive" />
     <PackageReference Include="Microsoft.Reactive.Testing" />
   </ItemGroup>

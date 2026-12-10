@@ -43,12 +43,10 @@ public sealed class SelectManyEnumerableSignal<TSource, TResult> : IObservable<T
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(selector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new SelectManyEnumerableSignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(
+            source,
+            selector,
+            static (s, a) => new SelectManyEnumerableSignal<TSource, TResult>(s, a));
     }
 
     /// <inheritdoc/>

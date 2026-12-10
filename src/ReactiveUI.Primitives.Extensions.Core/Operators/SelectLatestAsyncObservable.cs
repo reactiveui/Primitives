@@ -169,7 +169,6 @@ public sealed class SelectLatestAsyncObservable<TSource, TResult>(IObservable<TS
         /// <summary>Registers completion delivery for the pending projection.</summary>
         /// <param name="task">The pending projection.</param>
         /// <param name="sink">The completion recipient.</param>
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void RegisterCompletion(Task task, SelectLatestAsyncSink sink) =>
             _ = task.ContinueWith(static (_, state) => ((SelectLatestAsyncSink)state!).SignalCompleted(), sink, TaskScheduler.Default);

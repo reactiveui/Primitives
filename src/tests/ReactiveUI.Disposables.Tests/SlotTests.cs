@@ -18,10 +18,10 @@ public partial class SlotTests
     public async Task Create_ReplacesAndDisposeReleasesTheCurrentValue()
     {
         var callbacks = 0;
-        BooleanDisposable initial = new();
-        BooleanDisposable replacement = new();
+        FlagDisposable initial = new();
+        FlagDisposable replacement = new();
         Slot slot = new(initial, () => callbacks++);
-        Slot fromDisposable = new(new BooleanDisposable());
+        Slot fromDisposable = new(new FlagDisposable());
 
         slot.Create(replacement);
         slot.Dispose();
@@ -41,7 +41,7 @@ public partial class SlotTests
     public async Task Create_AfterDispose_DisposesTheIncomingValue()
     {
         var callbacks = 0;
-        BooleanDisposable late = new();
+        FlagDisposable late = new();
         Slot empty = new();
         Slot slot = new(() => callbacks++);
 

@@ -45,12 +45,7 @@ public sealed class MapIndexedSignal<TSource, TResult> : IRequireCurrentThread<T
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(selector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new MapIndexedSignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(source, selector, static (s, a) => new MapIndexedSignal<TSource, TResult>(s, a));
     }
 
     /// <inheritdoc/>

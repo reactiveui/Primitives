@@ -82,11 +82,10 @@ public sealed class ShiftSignal<T> : IRequireCurrentThread<T>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? RunCore(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.RunCore(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            (Self: this, observer),
+            static s => s.Self.RunCore(s.observer));
     }
 
     /// <summary>Subscribes to the source and schedules each notification by the delay.</summary>

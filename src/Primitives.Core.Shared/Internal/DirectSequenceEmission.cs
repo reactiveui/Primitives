@@ -97,13 +97,13 @@ internal static class DirectSequenceEmission
     {
         if (typeof(TSource) == typeof(int) && source is RangeSignal range)
         {
-            EmitRangeProjected(range, context, projectInt, observer);
+            EmitRangeProjected(range, context, projectInt, new ObserverSink<TResult>(observer));
             return true;
         }
 
         if (source is FromEnumerableSignal<TSource> enumerable && enumerable.TryGetReadOnlyValues(out var values))
         {
-            EmitListProjected(values, context, projectItem, observer);
+            EmitListProjected(values, context, projectItem, new ObserverSink<TResult>(observer));
             return true;
         }
 
@@ -253,7 +253,7 @@ internal static class DirectSequenceEmission
     {
         if (typeof(TSource) == typeof(int) && source is RangeSignal range)
         {
-            EmitRangeProjectedCallbacks(range, context, projectInt, callbacks);
+            EmitRangeProjected(range, context, projectInt, callbacks);
             return true;
         }
 
@@ -261,7 +261,7 @@ internal static class DirectSequenceEmission
             && source is FromEnumerableSignal<TSource> enumerable
             && enumerable.TryGetReadOnlyValues(out var values))
         {
-            EmitListProjectedCallbacks(values, context, projectItem, callbacks);
+            EmitListProjected(values, context, projectItem, callbacks);
             return true;
         }
 
@@ -419,18 +419,20 @@ internal static class DirectSequenceEmission
         observer.OnCompleted();
     }
 
-    /// <summary>Emits projected integer range elements to <paramref name="observer"/>.</summary>
+    /// <summary>Emits projected integer range elements to <paramref name="sink"/>.</summary>
     /// <typeparam name="TContext">The caller context type.</typeparam>
     /// <typeparam name="TResult">The projected element type.</typeparam>
+    /// <typeparam name="TSink">The downstream sink: an observer or a set of callbacks.</typeparam>
     /// <param name="range">The integer range source.</param>
     /// <param name="context">The caller context.</param>
     /// <param name="projectInt">Projects each integer element.</param>
-    /// <param name="observer">The downstream observer.</param>
-    private static void EmitRangeProjected<TContext, TResult>(
+    /// <param name="sink">The downstream sink.</param>
+    private static void EmitRangeProjected<TContext, TResult, TSink>(
         RangeSignal range,
         TContext context,
         Func<int, TContext, TResult> projectInt,
-        IObserver<TResult> observer)
+        TSink sink)
+        where TSink : struct, IDirectSink<TResult>
     {
         var start = range.Start;
         var count = range.Count;
@@ -443,29 +445,31 @@ internal static class DirectSequenceEmission
             }
             catch (Exception error) when (!UnaryWitnessDelivery.IsFatal(error))
             {
-                observer.OnError(error);
+                sink.Error(error);
                 return;
             }
 
-            observer.OnNext(projected);
+            sink.Next(projected);
         }
 
-        observer.OnCompleted();
+        sink.Completed();
     }
 
-    /// <summary>Emits projected list elements to <paramref name="observer"/>.</summary>
+    /// <summary>Emits projected list elements to <paramref name="sink"/>.</summary>
     /// <typeparam name="TSource">The source element type.</typeparam>
     /// <typeparam name="TContext">The caller context type.</typeparam>
     /// <typeparam name="TResult">The projected element type.</typeparam>
+    /// <typeparam name="TSink">The downstream sink: an observer or a set of callbacks.</typeparam>
     /// <param name="values">The indexable values.</param>
     /// <param name="context">The caller context.</param>
     /// <param name="projectItem">Projects each list element.</param>
-    /// <param name="observer">The downstream observer.</param>
-    private static void EmitListProjected<TSource, TContext, TResult>(
+    /// <param name="sink">The downstream sink.</param>
+    private static void EmitListProjected<TSource, TContext, TResult, TSink>(
         IReadOnlyList<TSource> values,
         TContext context,
         Func<TSource, TContext, TResult> projectItem,
-        IObserver<TResult> observer)
+        TSink sink)
+        where TSink : struct, IDirectSink<TResult>
     {
         for (var i = 0; i < values.Count; i++)
         {
@@ -477,14 +481,14 @@ internal static class DirectSequenceEmission
             }
             catch (Exception error) when (!UnaryWitnessDelivery.IsFatal(error))
             {
-                observer.OnError(error);
+                sink.Error(error);
                 return;
             }
 
-            observer.OnNext(projected);
+            sink.Next(projected);
         }
 
-        observer.OnCompleted();
+        sink.Completed();
     }
 
     /// <summary>Invokes side effects on each range value, forwards it to <paramref name="observer"/>, and completes.</summary>
@@ -651,74 +655,6 @@ internal static class DirectSequenceEmission
         }
 
         observer.OnCompleted();
-    }
-
-    /// <summary>Emits projected integer range elements to <paramref name="callbacks"/>.</summary>
-    /// <typeparam name="TContext">The caller context type.</typeparam>
-    /// <typeparam name="TResult">The projected element type.</typeparam>
-    /// <param name="range">The integer range source.</param>
-    /// <param name="context">The caller context.</param>
-    /// <param name="projectInt">Projects each integer element.</param>
-    /// <param name="callbacks">The downstream callbacks.</param>
-    private static void EmitRangeProjectedCallbacks<TContext, TResult>(
-        RangeSignal range,
-        TContext context,
-        Func<int, TContext, TResult> projectInt,
-        DirectObserverCallbacks<TResult> callbacks)
-    {
-        var start = range.Start;
-        var count = range.Count;
-        for (var i = 0; i < count; i++)
-        {
-            TResult projected;
-            try
-            {
-                projected = projectInt(start + i, context);
-            }
-            catch (Exception error) when (!UnaryWitnessDelivery.IsFatal(error))
-            {
-                callbacks.OnError(error);
-                return;
-            }
-
-            callbacks.OnNext(projected);
-        }
-
-        callbacks.OnCompleted();
-    }
-
-    /// <summary>Emits projected list elements to <paramref name="callbacks"/>.</summary>
-    /// <typeparam name="TSource">The source element type.</typeparam>
-    /// <typeparam name="TContext">The caller context type.</typeparam>
-    /// <typeparam name="TResult">The projected element type.</typeparam>
-    /// <param name="values">The indexable values.</param>
-    /// <param name="context">The caller context.</param>
-    /// <param name="projectItem">Projects each list element.</param>
-    /// <param name="callbacks">The downstream callbacks.</param>
-    private static void EmitListProjectedCallbacks<TSource, TContext, TResult>(
-        IReadOnlyList<TSource> values,
-        TContext context,
-        Func<TSource, TContext, TResult> projectItem,
-        DirectObserverCallbacks<TResult> callbacks)
-    {
-        for (var i = 0; i < values.Count; i++)
-        {
-            TResult projected;
-            var element = values[i];
-            try
-            {
-                projected = projectItem(element, context);
-            }
-            catch (Exception error) when (!UnaryWitnessDelivery.IsFatal(error))
-            {
-                callbacks.OnError(error);
-                return;
-            }
-
-            callbacks.OnNext(projected);
-        }
-
-        callbacks.OnCompleted();
     }
 
     /// <summary>Accumulates integer range elements and emits running or final state to <paramref name="observer"/>.</summary>

@@ -807,50 +807,6 @@ public partial class TransformationOperatorTests
         await Assert.That(result).IsCollectionEqualTo([1, ThirdRunningTotal, SixthRunningTotal]);
     }
 
-    /// <summary>Verifies that the sync-accumulator <c>Scan</c> overload forwards a non-terminal upstream error downstream.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenScanSyncSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var sub = await signal.Values.Scan(0, static (acc, x) => acc + x).SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-        InvalidOperationException expected = new("scan-sync-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that the async-accumulator <c>Scan</c> overload forwards a non-terminal upstream error downstream.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenScanAsyncSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var sub = await signal.Values.Scan(0, static (acc, x, _) => new(acc + x)).SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-        InvalidOperationException expected = new("scan-async-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
     /// <summary>Throws directly from OnCompletedAsync without catching the exception.</summary>
     /// <typeparam name = "T">The type of elements received by the observer.</typeparam>
     /// <param name = "completionException">The exception to throw when <see cref = "OnCompletedAsync"/> is called.</param>

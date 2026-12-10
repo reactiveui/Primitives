@@ -17,7 +17,7 @@ namespace ReactiveUI.Primitives.Signals;
 /// and every later notification once in emission order, and are delivered after the gate is released; no observer runs while
 /// it is held.
 /// </remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ReplaySignal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
 public sealed class ReplaySignal<T> : ISignal<T>
 {
     /// <summary>The maximum number of values replayed to a new subscriber.</summary>
@@ -147,11 +147,6 @@ public sealed class ReplaySignal<T> : ISignal<T>
 
     /// <summary>Gets the gate that orders replay and live posting.</summary>
     internal Lock Gate => _observerLock;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Creates a connectable replay signal backed by an unbounded <see cref="ReplaySignal{T}"/> hub.</summary>
     /// <param name="source">The source sequence to replay.</param>

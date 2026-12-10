@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// <summary>Scheduler queue that keeps scheduled items ordered by absolute due time.</summary>
 /// <typeparam name="TAbsolute">Absolute time representation type.</typeparam>
 /// <remarks>This type is not thread safe; concurrent callers must provide their own synchronization.</remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("SequencerQueue<{typeof(TAbsolute).Name,nq}>: {DebuggerDisplay,nq}")]
 public class SequencerQueue<TAbsolute>
     where TAbsolute : IComparable<TAbsolute>
 {
