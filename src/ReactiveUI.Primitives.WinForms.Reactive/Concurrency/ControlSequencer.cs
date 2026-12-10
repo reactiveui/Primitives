@@ -95,66 +95,18 @@ public sealed class ControlSequencer : LocalScheduler, IThreadAffineSequencer
     /// <param name="main">The shared main-thread scheduler, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The scheduler for <paramref name="control"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="control"/> is <see langword="null"/>.</exception>
-    internal static ControlSequencer For(Control control, ControlSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(control);
-
-        return main is not null && ReferenceEquals(main.Control, control)
-            ? main
-            : ByControl.GetValue(control, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ControlSequencer For(Control control, ControlSequencer? main) =>
+        SequencerLookup.For(control, main, main?.Control, ByControl, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread scheduler for a hidden control on the calling thread, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared scheduler.</param>
     /// <param name="apartment">The calling thread's apartment state.</param>
     /// <returns>The shared scheduler.</returns>
     /// <exception cref="InvalidOperationException"><paramref name="apartment"/> is not <see cref="ApartmentState.STA"/>.</exception>
-    internal static ControlSequencer BindMain(ref ControlSequencer? slot, ApartmentState apartment)
-    {
-        if (apartment != ApartmentState.STA)
-        {
-            throw new InvalidOperationException(
-                "The calling thread is not a Windows Forms UI thread. Read ControlSequencer.Main first on the STA thread that runs the message loop.");
-        }
-
-        Control control = new();
-        _ = control.Handle;
-        ControlSequencer created = new(control);
-        var bound = Interlocked.CompareExchange(ref slot, created, null);
-        if (bound is null)
-        {
-            return created;
-        }
-
-        control.Dispose();
-        return bound;
-    }
-
-    /// <summary>Posts work when the control is live and its handle is available.</summary>
-    /// <param name="control">The control whose disposal state is checked.</param>
-    /// <param name="handleCreated">Whether the control handle is available.</param>
-    /// <param name="drain">The callback to post.</param>
-    /// <param name="beginInvoke">Posts the callback to the control.</param>
-    /// <returns>False if the handle is unavailable or disappears while posting.</returns>
-    internal static bool TryPost(Control control, bool handleCreated, Action drain, Action<Control, Action> beginInvoke)
-    {
-        ObjectDisposedExceptionHelper.ThrowIf(control.IsDisposed, control);
-
-        if (!handleCreated)
-        {
-            return false;
-        }
-
-        try
-        {
-            beginInvoke(control, drain);
-            return true;
-        }
-        catch (InvalidOperationException) when (!control.IsDisposed)
-        {
-            return false;
-        }
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static ControlSequencer BindMain(ref ControlSequencer? slot, ApartmentState apartment) =>
+        ControlDispatch.BindMain(ref slot, apartment, static control => new ControlSequencer(control));
 
     /// <summary>Posts queued work once the control handle becomes available.</summary>
     /// <param name="sender">The event source.</param>
@@ -162,19 +114,12 @@ public sealed class ControlSequencer : LocalScheduler, IThreadAffineSequencer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void OnHandleCreated(object? sender, EventArgs e) => _dispatch.RequestDrain(new DispatchHost(this));
 
-    /// <summary>Invokes the platform's asynchronous control dispatch.</summary>
-    /// <param name="control">The target control.</param>
-    /// <param name="drain">The callback to post.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void BeginInvoke(Control control, Action drain) => _ = control.BeginInvoke(drain);
-
     /// <summary>Posts the drain callback to the control, or through the test hook when one was supplied.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns>Whether the control accepted the callback.</returns>
     /// <exception cref="ObjectDisposedException">The control has been disposed.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool Post(Action drain) =>
-        _post is null ? TryPost(Control, Control.IsHandleCreated, drain, BeginInvoke) : _post(drain);
+    private bool Post(Action drain) => ControlDispatch.Post(Control, _post, drain);
 
     /// <summary>Runs one control batch.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

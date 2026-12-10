@@ -68,4 +68,45 @@ public class SwapDisposableTests
         await Assert.That(holder.IsDisposed).IsTrue();
         await Assert.That(disposed).IsEqualTo(1);
     }
+
+    /// <summary>Verifies that assigning a new inner disposes the previous one.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSwapDisposableReplaced_ThenPreviousDisposed()
+    {
+        SwapDisposable holder = new();
+        CountingDisposable first = new();
+        CountingDisposable second = new();
+        holder.Disposable = first;
+        await Assert.That(holder.Disposable).IsSameReferenceAs(first);
+        holder.Disposable = second;
+        await Assert.That(first.DisposeCount).IsEqualTo(1);
+        await Assert.That(holder.Disposable).IsSameReferenceAs(second);
+        holder.Dispose();
+        await Assert.That(second.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that once disposed, subsequent assignments dispose the supplied value immediately.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSwapDisposableAfterDispose_ThenAssignmentDisposesValue()
+    {
+        SwapDisposable holder = new();
+        holder.Dispose();
+        CountingDisposable late = new();
+        holder.Disposable = late;
+        await Assert.That(late.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that double-dispose is a no-op on <see cref = "SwapDisposable"/>.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSwapDisposableDisposedTwice_ThenNoOp()
+    {
+        CountingDisposable inner = new();
+        SwapDisposable holder = new() { Disposable = inner };
+        holder.Dispose();
+        holder.Dispose();
+        await Assert.That(inner.DisposeCount).IsEqualTo(1);
+    }
 }

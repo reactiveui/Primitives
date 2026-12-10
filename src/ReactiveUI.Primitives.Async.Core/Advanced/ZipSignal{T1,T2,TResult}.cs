@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using ReactiveUI.Primitives.Async.Helpers;
 
 namespace ReactiveUI.Primitives.Async.Advanced;
 
@@ -85,7 +86,7 @@ public sealed class ZipSignal<T1, T2, TResult> : IObservableAsync<TResult>
         if (failure is not null)
         {
             await state.DisposeAsync().ConfigureAwait(false);
-            failure.Throw();
+            return CapturedFailure.Rethrow<IAsyncDisposable>(failure);
         }
 
         return state;

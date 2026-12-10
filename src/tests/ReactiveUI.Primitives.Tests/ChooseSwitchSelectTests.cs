@@ -91,10 +91,13 @@ public class ChooseSwitchSelectTests
         await Assert.That(values.SequenceEqual(_tenThenTwenty)).IsTrue();
     }
 
-    /// <summary>Verifies that SwitchSelect completes only once both the outer and the active inner have completed.</summary>
+    /// <summary>Verifies that SwitchSelect completes only once both the outer and the active inner have completed, in either order.</summary>
+    /// <param name="outerFirst">Whether the outer completes before the inner.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task SwitchSelectCompletesAfterOuterAndInner()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SwitchSelectCompletesAfterOuterAndInner(bool outerFirst)
     {
         Signal<string?> outer = new();
         Signal<int> inner = new();
@@ -104,9 +107,11 @@ public class ChooseSwitchSelectTests
             static ex => throw ex,
             () => completed++);
         outer.OnNext(KeyA);
-        outer.OnCompleted();
+        Action completeOuter = outer.OnCompleted;
+        Action completeInner = inner.OnCompleted;
+        (outerFirst ? completeOuter : completeInner)();
         await Assert.That(completed).IsEqualTo(0);
-        inner.OnCompleted();
+        (outerFirst ? completeInner : completeOuter)();
         await Assert.That(completed).IsEqualTo(Once);
     }
 
@@ -189,25 +194,6 @@ public class ChooseSwitchSelectTests
         inner.OnNext(Eleven);
         outer.OnNext(KeyB);
         await Assert.That(values.SequenceEqual(_tenOnly)).IsTrue();
-    }
-
-    /// <summary>Verifies completion when the inner completes before the outer.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SwitchSelectCompletesWhenInnerThenOuterComplete()
-    {
-        Signal<string?> outer = new();
-        Signal<int> inner = new();
-        var completed = 0;
-        _ = outer.SwitchSelect(_ => inner).Subscribe(
-            static _ => { },
-            static ex => throw ex,
-            () => completed++);
-        outer.OnNext(KeyA);
-        inner.OnCompleted();
-        await Assert.That(completed).IsEqualTo(0);
-        outer.OnCompleted();
-        await Assert.That(completed).IsEqualTo(Once);
     }
 
     /// <summary>Verifies completion when the outer completes before any value is emitted.</summary>

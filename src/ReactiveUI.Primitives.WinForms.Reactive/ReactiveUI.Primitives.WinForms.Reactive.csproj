@@ -13,6 +13,12 @@
     <Using Include="ReactiveUI.Primitives.Reactive.Concurrency"/>
   </ItemGroup>
 
+  <!-- Sequencer lookup and control posting shared with the Primitives flavour (REACTIVE_SHIM picks the namespace). -->
+  <ItemGroup>
+    <Compile Include="..\Primitives.Platform.Shared\**\*.cs" Link="Primitives.Platform.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+    <Compile Include="..\Primitives.WinForms.Shared\**\*.cs" Link="Primitives.WinForms.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ReactiveUI.Primitives.Reactive\ReactiveUI.Primitives.Reactive.csproj"/>
   </ItemGroup>

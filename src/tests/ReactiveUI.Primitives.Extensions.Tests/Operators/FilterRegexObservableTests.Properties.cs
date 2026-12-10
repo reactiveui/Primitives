@@ -8,7 +8,7 @@ using CsCheck;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Checks regex filtering for arbitrary input strings and invalid patterns.</summary>
-public class FilterRegexObservableTests
+public partial class FilterRegexObservableTests
 {
     /// <summary>The largest generated batch of strings.</summary>
     private const int BatchLimit = 24;

@@ -144,11 +144,11 @@ public sealed partial class EventGeneratorTests
             static reason => reason.Reason != IncrementalStepRunReason.Cached)).IsEmpty();
     }
 
-    /// <summary>Verifies activation source does not invalidate cached semantic extraction.</summary>
+    /// <summary>Verifies post-initialization output is only the embedded marker types, each hidden from other assemblies.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
     [RequiresAssemblyFiles]
-    public async Task EventGeneratorEmitsNoPostInitializationOutput()
+    public async Task EventGeneratorPostInitializationOutputIsEmbedded()
     {
         // Ordinary source output is switched off, so anything left is post-initialization output.
         var driver = CSharpGeneratorDriver.Create(
@@ -157,8 +157,12 @@ public sealed partial class EventGeneratorTests
             driverOptions: new(IncrementalGeneratorOutputKind.Source, trackIncrementalGeneratorSteps: false));
 
         var runResult = driver.RunGenerators(CreateCompilation([IncrementalSource])).GetRunResult();
+        var activation = runResult.Results.Single().GeneratedSources
+            .Single(static generated => generated.HintName == ActivationHintName).SourceText.ToString();
 
-        await Assert.That(runResult.GeneratedTrees).IsEmpty();
+        await Assert.That(runResult.GeneratedTrees.Length).IsEqualTo(PostInitializationFileCount);
+        await Assert.That(activation.Split("[global::Microsoft.CodeAnalysis.EmbeddedAttribute]").Length - 1)
+            .IsEqualTo(EmbeddedActivationTypes);
     }
 
     /// <summary>Verifies re-running against the very same compilation recomputes nothing at all.</summary>

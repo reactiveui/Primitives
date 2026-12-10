@@ -15,5 +15,6 @@ public sealed class AvaloniaScheduler : System.Reactive.Concurrency.LocalSchedul
     public override System.IDisposable Schedule<TState>(TState state, System.Func<System.Reactive.Concurrency.IScheduler, TState, System.IDisposable> action) { }
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public override System.IDisposable Schedule<TState>(TState state, System.TimeSpan dueTime, System.Func<System.Reactive.Concurrency.IScheduler, TState, System.IDisposable> action) { }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public static ReactiveUI.Primitives.Reactive.Concurrency.AvaloniaScheduler For(Avalonia.Threading.Dispatcher dispatcher) { }
 }

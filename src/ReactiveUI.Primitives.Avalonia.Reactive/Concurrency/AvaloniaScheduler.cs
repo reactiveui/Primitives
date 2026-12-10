@@ -81,14 +81,9 @@ public sealed class AvaloniaScheduler : LocalScheduler, IThreadAffineSequencer
     /// <see cref="DispatcherPriority.Background"/>, kept while the dispatcher lives.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    public static AvaloniaScheduler For(Dispatcher dispatcher)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return ReferenceEquals(dispatcher, Instance.Dispatcher)
-            ? Instance
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static AvaloniaScheduler For(Dispatcher dispatcher) =>
+        SequencerLookup.For(dispatcher, Instance, Instance.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Returns whether the calling thread owns <see cref="Dispatcher"/>.</summary>
     /// <returns><see langword="true"/> when the calling thread may run work for this scheduler inline.</returns>
@@ -124,6 +119,11 @@ public sealed class AvaloniaScheduler : LocalScheduler, IThreadAffineSequencer
     /// <param name="work">The callback to run when due.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real Avalonia dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private IDisposable StartDispatcherTimer(Action work, TimeSpan dueTime)
     {
@@ -139,6 +139,11 @@ public sealed class AvaloniaScheduler : LocalScheduler, IThreadAffineSequencer
 
     /// <summary>Posts the callback at the configured dispatcher priority.</summary>
     /// <param name="drain">The callback to post.</param>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real Avalonia dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void PostToDispatcher(Action drain) => Dispatcher.Post(drain, Priority);
@@ -152,7 +157,6 @@ public sealed class AvaloniaScheduler : LocalScheduler, IThreadAffineSequencer
         public bool Post(Action drain) => Owner.Post(drain);
 
         /// <inheritdoc/>
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IDisposable ScheduleOnDispatcher(Action work, TimeSpan dueTime) => Owner._scheduleDelayed(work, dueTime);
     }

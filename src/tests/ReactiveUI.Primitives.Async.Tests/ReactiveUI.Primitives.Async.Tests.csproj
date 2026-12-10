@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../../examples/StockLevels/StockLevels.csproj" />
     <PackageReference Include="CsCheck"/>
+    <Compile Include="..\Shared\NotificationScript.cs" Link="Shared\NotificationScript.cs"/>
+    <Compile Include="..\Shared\ScriptEnding.cs" Link="Shared\ScriptEnding.cs"/>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
     <PackageReference Include="System.Reactive"/>
     <PackageReference Include="Microsoft.Reactive.Testing"/>
@@ -34,6 +36,7 @@
     <ProjectReference Include="..\..\ReactiveUI.Primitives\ReactiveUI.Primitives.csproj"/>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Async\ReactiveUI.Primitives.Async.csproj"/>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.R3Bridge.Generator\ReactiveUI.Primitives.R3Bridge.Generator.csproj"/>
+    <ProjectReference Include="..\ReactiveUI.Primitives.ArityOperators\ReactiveUI.Primitives.ArityOperators.csproj"/>
   </ItemGroup>
 
 </Project>

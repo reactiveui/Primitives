@@ -33,7 +33,7 @@ internal sealed record InstanceTargetModel(
     bool SupportsNullableAnnotations,
     EquatableArray<EventModel> Events,
     EquatableArray<DiagnosticInfo> Diagnostics,
-    LocationInfo? Location)
+    LocationInfo? Location) : ITargetIdentity
 {
     /// <summary>Gets the activation signature independently of the host's event list.</summary>
     /// <returns>The overload model.</returns>

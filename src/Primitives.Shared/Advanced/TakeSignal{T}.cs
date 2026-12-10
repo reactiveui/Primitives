@@ -57,11 +57,12 @@ public sealed class TakeSignal<T> : IObservable<T>
             return ImmutableEmptySignal<T>.Instance;
         }
 
+        // A RangeSignal can only match when T is int: value-type sequences have no covariant view.
         return source switch
         {
             ImmutableEmptySignal<T> or ImmutableNeverSignal<T> => source,
             LoopSignal<T> loop => new RepeatSignal<T>(loop.Value, count),
-            RangeSignal range when typeof(T) == typeof(int) =>
+            RangeSignal range =>
                 count >= range.Count ? source : Unsafe.As<IObservable<T>>(new RangeSignal(range.Start, count)),
             TakeSignal<T> prev =>
                 count >= prev.Count ? source : new TakeSignal<T>(prev.Source, count),
@@ -86,11 +87,10 @@ public sealed class TakeSignal<T> : IObservable<T>
             return EmptyDisposable.Instance;
         }
 
-        return !CurrentThreadRequirement.IsRequired(_source) || !CurrentThreadSequencer.IsScheduleRequired
-            ? SubscribeCore(observer)
-            : CurrentThreadSequencer.RunTrampoline(
-                (Self: this, observer),
-                static s => s.Self.SubscribeCore(s.observer));
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            CurrentThreadRequirement.IsRequired(_source),
+            (Self: this, observer),
+            static s => s.Self.SubscribeCore(s.observer));
     }
 
     /// <summary>Emits at most <paramref name="maxCount"/> values from an indexable synchronous list.</summary>

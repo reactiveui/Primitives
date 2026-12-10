@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using ReactiveUI.Primitives.Advanced;
 
 namespace ReactiveUI.Primitives.Extensions.Operators;
 
@@ -31,12 +32,18 @@ public sealed class FilterRegexObservable(
         InvalidOperationExceptionHelper.ThrowIfNull(source);
         InvalidOperationExceptionHelper.ThrowIfNull(regex);
         ArgumentExceptionHelper.ThrowIfNull(observer);
-        return source.Subscribe(new FilterRegexWitness(observer, regex));
+        FilterRegexWitness witness = new(observer, regex);
+        witness.SetSubscription(source.Subscribe(witness));
+        return witness;
     }
 
     /// <summary>Compiles <paramref name="regexPattern"/> with <see cref="DefaultRegexMatchTimeout"/>.</summary>
     /// <param name="regexPattern">The regular expression pattern.</param>
     /// <returns>The bounded regular expression.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security",
+        "SES1303:Regular-expression pattern must not be built from non-constant data",
+        Justification = "This overload exists to take the caller's pattern; the match timeout bounds evaluation time.")]
     private static Regex CreateRegex(string regexPattern) =>
         new(regexPattern, RegexOptions.None, DefaultRegexMatchTimeout);
 
@@ -45,30 +52,85 @@ public sealed class FilterRegexObservable(
     /// <param name="regex">The regex used for filtering.</param>
     private sealed class FilterRegexWitness(
         IObserver<string> downstream,
-        Regex regex) : IObserver<string>
+        Regex regex) : IObserver<string>, IDisposable
     {
+        /// <summary>The upstream subscription.</summary>
+        private IDisposable? _subscription;
+
+        /// <summary>Non-zero once a terminal notification was sent or the subscription was disposed.</summary>
+        private int _stopped;
+
         /// <inheritdoc/>
         public void OnNext(string value)
         {
+            if (Volatile.Read(ref _stopped) != 0)
+            {
+                return;
+            }
+
+            bool isMatch;
             try
             {
-                if (value is not null && regex.IsMatch(value))
-                {
-                    downstream.OnNext(value);
-                }
+                isMatch = value is not null && regex.IsMatch(value);
             }
             catch (Exception ex)
             {
-                downstream.OnError(ex);
+                // A failed match (for example a timeout) ends the sequence, so later values never run the match again.
+                OnError(ex);
+                return;
+            }
+
+            if (isMatch)
+            {
+                downstream.OnNext(value!);
             }
         }
 
         /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => downstream.OnError(error);
+        public void OnError(Exception error)
+        {
+            if (!TryStop())
+            {
+                return;
+            }
+
+            downstream.OnError(error);
+        }
 
         /// <inheritdoc/>
+        public void OnCompleted()
+        {
+            if (!TryStop())
+            {
+                return;
+            }
+
+            downstream.OnCompleted();
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            _ = Interlocked.Exchange(ref _stopped, 1);
+            SinkSubscription.Dispose(ref _subscription);
+        }
+
+        /// <summary>Assigns the upstream subscription, disposing it at once when this witness has stopped.</summary>
+        /// <param name="subscription">The upstream subscription.</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted() => downstream.OnCompleted();
+        internal void SetSubscription(IDisposable subscription) => SinkSubscription.Set(ref _subscription, subscription);
+
+        /// <summary>Marks the witness stopped and releases the upstream subscription.</summary>
+        /// <returns><see langword="true"/> when this call stopped the witness.</returns>
+        private bool TryStop()
+        {
+            if (Interlocked.Exchange(ref _stopped, 1) != 0)
+            {
+                return false;
+            }
+
+            SinkSubscription.Dispose(ref _subscription);
+            return true;
+        }
     }
 }

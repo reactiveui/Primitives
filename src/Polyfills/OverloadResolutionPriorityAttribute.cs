@@ -10,6 +10,10 @@ namespace System.Runtime.CompilerServices;
 
 /// <summary>Specifies the relative priority of a member during overload resolution.</summary>
 /// <param name="priority">The overload resolution priority.</param>
+/// <remarks>
+/// Excluded from coverage because this file compiles only when <c>!NET9_0_OR_GREATER</c>, so it never
+/// exists in the net10.0 and net11.0 builds that coverage runs on. On older frameworks it stands in for the runtime type.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 [DebuggerNonUserCode]
 [AttributeUsage(

@@ -21,6 +21,9 @@ public sealed class ListWitness<T> : IObserver<T>
     /// <summary>Gets a value indicating whether the list contains observers.</summary>
     public bool HasObservers => _observers.Items.Length > 0;
 
+    /// <summary>Gets the observers this witness forwards to.</summary>
+    internal IObserver<T>[] Observers => _observers.Items;
+
     /// <inheritdoc/>
     public void OnCompleted()
     {

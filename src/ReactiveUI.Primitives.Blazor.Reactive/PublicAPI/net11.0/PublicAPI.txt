@@ -1,7 +1,7 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ReactiveUI.Primitives.Blazor.Reactive.Tests")]
 namespace ReactiveUI.Primitives.Blazor.Reactive.Components
 {
-    [System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+    [System.Diagnostics.DebuggerDisplay("ReactiveComponentBase: {DebuggerDisplay,nq}")]
     public class ReactiveComponentBase : Microsoft.AspNetCore.Components.ComponentBase, System.IDisposable
     {
         protected ReactiveComponentBase() { }

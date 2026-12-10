@@ -4,7 +4,6 @@
 
 using System.Reactive.Concurrency;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Components;
 using ReactiveUI.Primitives.Reactive.Concurrency;
 
@@ -14,7 +13,7 @@ namespace ReactiveUI.Primitives.Blazor.Reactive.Concurrency;
 /// <remarks>Immediate and delayed callbacks run on the renderer dispatcher; renderer task failures reach UnhandledExceptionHandler.</remarks>
 /// <seealso cref="System.Reactive.Concurrency.IScheduler" />
 [System.Diagnostics.DebuggerDisplay("BlazorRendererSequencer: InvokeAsync = {_invokeAsync}, UnhandledExceptionHandler = {UnhandledExceptionHandler}")]
-public sealed class BlazorRendererSequencer : LocalScheduler
+public sealed class BlazorRendererSequencer : LocalScheduler, IRendererFaultSink
 {
     /// <summary>Delegate used to marshal work through Blazor's renderer.</summary>
     private readonly Func<Action, Task> _invokeAsync;
@@ -54,74 +53,11 @@ public sealed class BlazorRendererSequencer : LocalScheduler
     public override IDisposable Schedule<TState>(TState state, TimeSpan dueTime, Func<IScheduler, TState, IDisposable> action) =>
         _dispatch.Schedule(new DispatchHost(this), this, state, dueTime, action);
 
-    /// <summary>Registers fault observation unless the renderer task has already succeeded.</summary>
-    /// <param name="task">The renderer task to observe.</param>
-    /// <param name="register">Registers the task and its owning sequencer for fault notification.</param>
-    internal void ObserveFaults(Task task, Action<Task, BlazorRendererSequencer> register)
-    {
-        if (task.IsCompletedSuccessfully)
-        {
-            return;
-        }
-
-        register(task, this);
-    }
-
-    /// <summary>Forwards a renderer task's base exception when the task faulted.</summary>
-    /// <param name="task">The renderer task whose state changed.</param>
-    internal void CompleteRendererTask(Task task)
-    {
-        if (!task.IsFaulted)
-        {
-            return;
-        }
-
-        HandleFault(task.Exception!.GetBaseException(), Rethrow);
-    }
-
-    /// <summary>Hands a fault to the handler, or rethrows it on the thread pool.</summary>
-    /// <param name="exception">The observed fault.</param>
-    /// <param name="rethrow">The fallback invoked when no fault handler is configured.</param>
-    internal void HandleFault(Exception exception, Action<Exception> rethrow)
-    {
-        var handler = UnhandledExceptionHandler;
-        if (handler is not null)
-        {
-            handler(exception);
-            return;
-        }
-
-        rethrow(exception);
-    }
-
-    /// <summary>Registers notification for a renderer task that faults.</summary>
-    /// <param name="task">The renderer task to observe.</param>
-    /// <param name="sequencer">The owner receiving the fault notification.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void RegisterFaultContinuation(Task task, BlazorRendererSequencer sequencer) =>
-        _ = task.ContinueWith(
-            static (completed, state) => ((BlazorRendererSequencer)state!).CompleteRendererTask(completed),
-            sequencer,
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-
-    /// <summary>Rethrows a fault on the thread pool with its captured stack.</summary>
-    /// <param name="exception">The fault to rethrow.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static void Rethrow(Exception exception) =>
-        _ = ThreadPool.UnsafeQueueUserWorkItem(
-            static state => ((ExceptionDispatchInfo)state!).Throw(),
-            ExceptionDispatchInfo.Capture(exception));
-
     /// <summary>Posts the drain callback through the renderer and observes its faults.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns>Always <see langword="true"/>.</returns>
-    private bool Post(Action drain)
-    {
-        ObserveFaults(_invokeAsync(drain), RegisterFaultContinuation);
-        return true;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool Post(Action drain) => RendererFaults.Post(_invokeAsync, drain, this);
 
     /// <summary>Runs one renderer batch.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

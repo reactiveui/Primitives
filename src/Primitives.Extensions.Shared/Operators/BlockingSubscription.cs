@@ -229,7 +229,6 @@ public static class BlockingSubscription
     /// <param name="done">The terminal signal.</param>
     /// <param name="timeout">The maximum wait duration.</param>
     /// <returns>True when the signal arrives; false on timeout.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool WaitForTerminal(ManualResetEventSlim done, TimeSpan timeout) => done.Wait(timeout);
 

@@ -24,7 +24,7 @@ public class DisposableFlagBenchmarks
         var disposed = 0;
         for (var i = 0; i < Count; i++)
         {
-            BooleanDisposable disposable = new();
+            FlagDisposable disposable = new();
             disposable.Dispose();
             disposable.Dispose();
             if (disposable.IsDisposed)
@@ -65,7 +65,7 @@ public class DisposableFlagBenchmarks
         for (var i = 0; i < Count; i++)
         {
             using CancellationTokenSource source = new();
-            CancellationDisposable disposable = new(source);
+            CancellingDisposable disposable = new(source);
             var token = disposable.Token;
             disposable.Dispose();
             disposable.Dispose();

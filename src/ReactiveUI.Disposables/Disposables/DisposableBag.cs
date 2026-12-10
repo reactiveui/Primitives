@@ -6,7 +6,7 @@ namespace ReactiveUI.Primitives.Disposables;
 
 /// <summary>A composite disposable that holds its first two entries in inline fields and spills further entries into a heap-allocated array.</summary>
 /// <remarks>Disposal is idempotent and disposes every contained entry, in registration order, exactly once.</remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("DisposableBag: IsDisposed = {IsDisposed}")]
 public sealed class DisposableBag : IsDisposed
 {
     /// <summary>Starting capacity of the overflow array once the two inline slots are taken.</summary>
@@ -62,11 +62,6 @@ public sealed class DisposableBag : IsDisposed
 
     /// <summary>Gets a value indicating whether this instance has been disposed.</summary>
     public bool IsDisposed => Volatile.Read(ref _disposed);
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Adds a disposable to the bag, disposing it immediately if the bag is disposed and ignoring a <see langword="null"/> argument.</summary>
     /// <param name="disposable">The disposable to add.</param>

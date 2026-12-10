@@ -116,20 +116,24 @@ public sealed partial class ForkJoinWitnessTests
         await Assert.That(observer.Completed).IsEqualTo(One);
     }
 
-    /// <summary>Verifies completion with a side that produced no value completes without a result.</summary>
+    /// <summary>Verifies completion with a side that produced no value completes without a result, whichever side is empty.</summary>
+    /// <param name="leftEmpty">Whether the left side, completed last, is the empty one.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task ForkJoinWitnessCompletesWithoutResultWhenASideIsEmpty()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ForkJoinWitnessCompletesWithoutResultWhenASideIsEmpty(bool leftEmpty)
     {
         RecordingWitness<int> observer = new();
         CapturingObservable<int> left = new();
         CapturingObservable<int> right = new();
         using var subscription = new ForkJoinWitness<int, int, int>(observer, static (a, b) => a + b).Run(left, right);
+        var (filled, empty) = leftEmpty ? (right, left) : (left, right);
 
-        left.Observer!.OnNext(One);
-        left.Observer.OnCompleted();
+        filled.Observer!.OnNext(One);
+        filled.Observer.OnCompleted();
 
-        right.Observer!.OnCompleted();
+        empty.Observer!.OnCompleted();
 
         await Assert.That(observer.Values).IsEmpty();
         await Assert.That(observer.Completed).IsEqualTo(One);
@@ -230,20 +234,5 @@ public sealed partial class ForkJoinWitnessTests
         await Assert.That(liveCompleted.Values.SequenceEqual([Three])).IsTrue();
         await Assert.That(liveCompleted.Completed).IsEqualTo(One);
         await Assert.That(liveFailed.Errors.SequenceEqual([boom])).IsTrue();
-    }
-
-    /// <summary>An observable that captures its observer for manual notification.</summary>
-    /// <typeparam name="T">The value type.</typeparam>
-    private sealed class CapturingObservable<T> : IObservable<T>
-    {
-        /// <summary>Gets the captured observer.</summary>
-        public IObserver<T>? Observer { get; private set; }
-
-        /// <inheritdoc/>
-        public IDisposable Subscribe(IObserver<T> observer)
-        {
-            Observer = observer;
-            return EmptyDisposable.Instance;
-        }
     }
 }

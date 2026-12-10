@@ -53,12 +53,7 @@ public sealed class SelectManySignal<TSource, TResult> : IObservable<TResult>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(selector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new SelectManySignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(source, selector, static (s, a) => new SelectManySignal<TSource, TResult>(s, a));
     }
 
     /// <summary>Creates a concurrent constant-inner <c>SelectMany</c> sequence with empty/never short-circuiting.</summary>
@@ -71,12 +66,7 @@ public sealed class SelectManySignal<TSource, TResult> : IObservable<TResult>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(other);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new SelectManySignal<TSource, TResult>(source, other),
-        };
+        return EmptyOrNever.Map(source, other, static (s, a) => new SelectManySignal<TSource, TResult>(s, a));
     }
 
     /// <inheritdoc/>

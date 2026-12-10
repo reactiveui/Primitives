@@ -11,7 +11,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// <summary>Avalonia UI-thread scheduler that coalesces scheduled work onto a dispatcher drain.</summary>
 /// <remarks>Callbacks run at Priority in posted dispatcher batches without inline reentrancy; cancellation suppresses unstarted work.</remarks>
 /// <seealso cref="ISequencer" />
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("AvaloniaScheduler")]
 public sealed class AvaloniaScheduler : ISequencer, IThreadAffineSequencer
 {
     /// <summary>Gets the shared scheduler for <see cref="Dispatcher.UIThread"/>.</summary>
@@ -70,11 +70,6 @@ public sealed class AvaloniaScheduler : ISequencer, IThreadAffineSequencer
     /// <inheritdoc/>
     public long Timestamp => DispatchSequencerState.Timestamp;
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <summary>Returns the scheduler for <paramref name="dispatcher"/>, created once per dispatcher.</summary>
     /// <param name="dispatcher">The dispatcher whose thread runs the scheduled work.</param>
     /// <returns>
@@ -82,14 +77,9 @@ public sealed class AvaloniaScheduler : ISequencer, IThreadAffineSequencer
     /// <see cref="DispatcherPriority.Background"/>, kept while the dispatcher lives.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    public static AvaloniaScheduler For(Dispatcher dispatcher)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return ReferenceEquals(dispatcher, Instance.Dispatcher)
-            ? Instance
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static AvaloniaScheduler For(Dispatcher dispatcher) =>
+        SequencerLookup.For(dispatcher, Instance, Instance.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Returns whether the calling thread owns <see cref="Dispatcher"/>.</summary>
     /// <returns><see langword="true"/> when the calling thread may run work for this scheduler inline.</returns>
@@ -107,6 +97,11 @@ public sealed class AvaloniaScheduler : ISequencer, IThreadAffineSequencer
     /// <summary>Marshals the cached drain callback onto the dispatcher.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns><see langword="true"/>, since the dispatcher accepts the work.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real Avalonia dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private bool Post(Action drain)
     {
@@ -117,6 +112,11 @@ public sealed class AvaloniaScheduler : ISequencer, IThreadAffineSequencer
     /// <summary>Runs delayed work on a dispatcher timer bound to the selected dispatcher.</summary>
     /// <param name="item">Work item to execute at the due time.</param>
     /// <param name="dueTimestamp">Absolute monotonic timestamp at which to execute the item.</param>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real Avalonia dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private void ScheduleDelayed(IWorkItem item, long dueTimestamp)
     {

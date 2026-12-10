@@ -2311,10 +2311,15 @@ namespace. Note that the namespace and the package name differ.
 | `DisposableBag` | An add-only group for the "collect now, dispose once" case. It disposes each entry exactly once, in the order you added them. |
 | `Slot` | Holds one disposable. Assigning a new one disposes the one it replaces. |
 | `SingleDisposable` | Holds one disposable that you assign once. |
-| `MutableDisposable` | Exposes a settable `Disposable` property. Setting it disposes the previous value. |
+| `AssignmentState` | The same single-assignment slot as a `record struct`, kept as a field inside your own type so it costs no allocation. Keep the field non-readonly and never copy it. |
+| `MutableDisposable` | Exposes a settable `Disposable` property. Setting it does not dispose the previous value. |
+| `SwapDisposable` | Like `MutableDisposable`, but setting it disposes the previous value. |
 | `ActionDisposable` | Runs an `Action` the first time you dispose it. |
-| `BooleanDisposable` | Sets `IsDisposed` to true and nothing else. Use it as a cheap "should I stop?" flag. |
-| `CancellationDisposable` | Cancels a `CancellationTokenSource` on dispose and exposes its `Token`. |
+| `FlagDisposable` | Sets `IsDisposed` to true and nothing else. Use it as a cheap "should I stop?" flag. |
+| `CancellingDisposable` | Cancels a `CancellationTokenSource` on dispose and exposes its `Token`. |
+| `ContextBoundDisposable` | Disposes a resource on a `SynchronizationContext`, such as the UI thread. |
+| `LeasedDisposable` | Disposes a resource once it is disposed and every lease taken from it has been released. |
+| `CountingDisposable` | Counts how many times it is disposed, and can run a callback when the count reaches a target. |
 | `EmptyDisposable` | Does nothing. Use the shared `EmptyDisposable.Instance`. |
 
 The single-value slots come in two families, and they run a constructor-supplied action at opposite points. Read this
@@ -2852,12 +2857,22 @@ errors.SubscribePrimitives(e => Console.WriteLine(e.Message));
 |------------------------------|-----------------------------------------|
 | `Disposable.Create`          | `Scope.Create`                          |
 | `Disposable.Empty`           | `Scope.Empty` or `EmptyDisposable.Instance` |
-| `BooleanDisposable`          | `BooleanDisposable`                     |
-| `CancellationDisposable`     | `CancellationDisposable`                |
+| `ICancelable`                | `IsDisposed`                            |
+| `BooleanDisposable`          | `FlagDisposable`                        |
+| `CancellationDisposable`     | `CancellingDisposable`                  |
 | `CompositeDisposable`        | `MultipleDisposable` or `Pocket`        |
+| `StableCompositeDisposable`  | `Scope.Combine`                         |
 | `SerialDisposable`           | `SingleReplaceableDisposable` or `Slot` |
+| `MultipleAssignmentDisposable` | `MutableDisposable`                   |
 | `SingleAssignmentDisposable` | `SingleDisposable` or `AssignmentSlot`  |
+| `SingleAssignmentDisposableValue` | `AssignmentState`                  |
+| `RefCountDisposable`         | `LeasedDisposable`                      |
+| `ContextDisposable`          | `ContextBoundDisposable`                |
+| `ScheduledDisposable`        | `SequencedDisposable` (in `ReactiveUI.Primitives.Concurrency`) |
 | `IDisposable.Dispose()`      | unchanged                               |
+
+Every type has its own name, so a file can import both `System.Reactive.Disposables` and
+`ReactiveUI.Primitives.Disposables` without an ambiguous name.
 
 ### Sequencer mapping
 
@@ -3060,7 +3075,7 @@ the same thing.
 | `MapSignal` | `Map` / `Select` |
 | `MapIndexedSignal` | `Map` with the element index |
 | `MapWithSignal` | `Map` with caller state |
-| `KeepSignal` | `Keep` / `Where` |
+| `FusedKeepSignal` | `Keep` / `Where` |
 | `KeepWithSignal` | `Keep` with caller state |
 | `TapSignal` | `Tap` / `Do` |
 | `TapWithSignal` | `Tap` with caller state |

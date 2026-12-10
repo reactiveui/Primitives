@@ -3,8 +3,10 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Tests.Shared;
 
 namespace ReactiveUI.Primitives.Tests;
 
@@ -342,6 +344,23 @@ public sealed class WasmSequencerTests
         await Assert.That(item.IsDisposed).IsTrue();
         await Assert.That(item.ExecuteCount).IsEqualTo(0);
     }
+
+    /// <summary>
+    /// For any schedule of immediate and delayed work with some of it cancelled, advancing the provider runs each live
+    /// item exactly once and never runs a cancelled one.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    [Test]
+    public async Task AnyScheduleRunsEachLiveItemOnce() =>
+        await Assert.That(static () => SequencerScheduleCheck.Plans.Sample(static plan =>
+        {
+            VirtualClock clock = new();
+            using WasmSequencer sequencer = new(clock);
+            return SequencerScheduleCheck.RunsEachLiveItemOnce(
+                plan,
+                (delay, action) => CancellableWorkItemScheduling.Schedule(sequencer, delay, action),
+                () => clock.AdvanceBy(OneSecond));
+        })).ThrowsNothing();
 
     /// <summary>Creates a sequencer whose event loop is driven explicitly.</summary>
     /// <param name="drains">The queued drain callbacks.</param>

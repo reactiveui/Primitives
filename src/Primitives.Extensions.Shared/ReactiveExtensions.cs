@@ -159,9 +159,23 @@ public static partial class ReactiveExtensions
         /// <param name="idleTime">The idle time.</param>
         /// <param name="scheduler">The sequencer that times the quiet period.</param>
         /// <returns>A sequence of buffered lists.</returns>
+        /// <remarks>A batch may hold at most 65,536 elements; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<IList<T>> BufferUntilIdle(TimeSpan idleTime, ISequencer? scheduler) =>
             BufferUntilIdleObservable<T>.Create(source, idleTime, scheduler);
+
+        /// <summary>Emit a batch when the stream goes quiet.</summary>
+        /// <param name="idleTime">The idle time.</param>
+        /// <param name="scheduler">The sequencer that times the quiet period.</param>
+        /// <param name="maxCount">
+        /// The most elements one batch may hold, or <see langword="null"/> for no limit. One more element ends the
+        /// sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>A sequence of buffered lists.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<IList<T>> BufferUntilIdle(TimeSpan idleTime, ISequencer? scheduler, int? maxCount) =>
+            BufferUntilIdleObservable<T>.Create(source, idleTime, scheduler, maxCount);
 
         /// <summary>Catch exception and return Observable.Empty.</summary>
         /// <typeparam name="TException">The type of the exception.</typeparam>
@@ -346,12 +360,31 @@ public static partial class ReactiveExtensions
         /// <param name="onError">The on error.</param>
         /// <param name="onCompleted">The on completed.</param>
         /// <returns><see cref="IDisposable"/> object used to unsubscribe from the observable sequence.</returns>
+        /// <remarks>At most 65,536 values may wait while a handler runs; one more ends processing with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IDisposable SubscribeSynchronous(
             Func<T, ValueTask> onNext,
             Action<Exception> onError,
             Action onCompleted) =>
             new SubscribeAsyncObservable<T>(source, onNext, onError, onCompleted);
+
+        /// <summary>Subscribes to the specified source synchronously, with a limit on the values waiting for the handler.</summary>
+        /// <param name="onNext">The on next.</param>
+        /// <param name="onError">The on error, or <see langword="null"/> for none.</param>
+        /// <param name="onCompleted">The on completed, or <see langword="null"/> for none.</param>
+        /// <param name="maxPending">
+        /// The most values that may wait while a handler runs, or <see langword="null"/> for no limit. One more value
+        /// sends an <see cref="InvalidOperationException"/> to <paramref name="onError"/> and unsubscribes.
+        /// </param>
+        /// <returns><see cref="IDisposable"/> object used to unsubscribe from the observable sequence.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IDisposable SubscribeSynchronous(
+            Func<T, ValueTask> onNext,
+            Action<Exception>? onError,
+            Action? onCompleted,
+            int? maxPending) =>
+            new SubscribeAsyncObservable<T>(source, onNext, onError, onCompleted, maxPending);
 
         /// <summary>Subscribes an element handler and an exception handler to an observable sequence synchronously.</summary>
         /// <param name="onNext">Action to invoke for each element in the observable sequence.</param>
@@ -427,12 +460,31 @@ public static partial class ReactiveExtensions
         /// <returns>
         ///   <see cref="IDisposable" /> object used to unsubscribe from the observable sequence.
         /// </returns>
+        /// <remarks>At most 65,536 values may wait while a handler runs; one more ends processing with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IDisposable SubscribeAsync(
             Func<T, ValueTask> onNext,
             Action<Exception> onError,
             Action onCompleted) =>
             new SubscribeAsyncObservable<T>(source, onNext, onError, onCompleted);
+
+        /// <summary>Subscribes allowing asynchronous operations to be executed without blocking the source, with a limit on the values waiting for the handler.</summary>
+        /// <param name="onNext">Action to invoke for each element in the observable sequence.</param>
+        /// <param name="onError">The on error, or <see langword="null"/> for none.</param>
+        /// <param name="onCompleted">The on completed, or <see langword="null"/> for none.</param>
+        /// <param name="maxPending">
+        /// The most values that may wait while a handler runs, or <see langword="null"/> for no limit. One more value
+        /// sends an <see cref="InvalidOperationException"/> to <paramref name="onError"/> and unsubscribes.
+        /// </param>
+        /// <returns><see cref="IDisposable"/> object used to unsubscribe from the observable sequence.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IDisposable SubscribeAsync(
+            Func<T, ValueTask> onNext,
+            Action<Exception>? onError,
+            Action? onCompleted,
+            int? maxPending) =>
+            new SubscribeAsyncObservable<T>(source, onNext, onError, onCompleted, maxPending);
 
         /// <summary>Catches any error and returns a fallback value then completes.</summary>
         /// <param name="fallback">Fallback value.</param>
@@ -552,6 +604,7 @@ public static partial class ReactiveExtensions
         /// <typeparam name="TResult">The type of the result.</typeparam>
         /// <param name="asyncSelector">The asynchronous selector.</param>
         /// <returns>An IObservable of TResult.</returns>
+        /// <remarks>At most 65,536 source values may wait while a projection runs; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<TResult> SelectAsync<TResult>(
             Func<T, CancellationToken, Task<TResult>> asyncSelector) =>
@@ -560,18 +613,61 @@ public static partial class ReactiveExtensions
         /// <summary>Maps values to async operations without losing ordering or cancellation semantics.</summary>
         /// <typeparam name="TResult">The type of the result.</typeparam>
         /// <param name="asyncSelector">The asynchronous selector.</param>
+        /// <param name="maxPending">
+        /// The most source values that may wait while a projection runs, or <see langword="null"/> for no limit. One more
+        /// value ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
         /// <returns>An IObservable of TResult.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<TResult> SelectAsync<TResult>(
+            Func<T, CancellationToken, Task<TResult>> asyncSelector,
+            int? maxPending) =>
+            new SelectAsyncSequentialObservable<T, TResult>(source, asyncSelector, maxPending);
+
+        /// <summary>Maps values to async operations without losing ordering or cancellation semantics.</summary>
+        /// <typeparam name="TResult">The type of the result.</typeparam>
+        /// <param name="asyncSelector">The asynchronous selector.</param>
+        /// <returns>An IObservable of TResult.</returns>
+        /// <remarks>At most 65,536 source values may wait while a projection runs; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<TResult> SelectAsync<TResult>(Func<T, Task<TResult>> asyncSelector) =>
             new SelectAsyncSequentialObservable<T, TResult>(source, asyncSelector);
+
+        /// <summary>Maps values to async operations without losing ordering.</summary>
+        /// <typeparam name="TResult">The type of the result.</typeparam>
+        /// <param name="asyncSelector">The asynchronous selector.</param>
+        /// <param name="maxPending">
+        /// The most source values that may wait while a projection runs, or <see langword="null"/> for no limit. One more
+        /// value ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>An IObservable of TResult.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<TResult> SelectAsync<TResult>(Func<T, Task<TResult>> asyncSelector, int? maxPending) =>
+            new SelectAsyncSequentialObservable<T, TResult>(source, asyncSelector, maxPending);
 
         /// <summary>Projects each element to a task executed sequentially.</summary>
         /// <typeparam name="TResult">Result type.</typeparam>
         /// <param name="selector">Task selector.</param>
         /// <returns>Sequence of results preserving order.</returns>
+        /// <remarks>At most 65,536 source values may wait while a projection runs; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<TResult> SelectAsyncSequential<TResult>(Func<T, Task<TResult>> selector) =>
             new SelectAsyncSequentialObservable<T, TResult>(source, selector);
+
+        /// <summary>Projects each element to a task executed sequentially.</summary>
+        /// <typeparam name="TResult">Result type.</typeparam>
+        /// <param name="selector">Task selector.</param>
+        /// <param name="maxPending">
+        /// The most source values that may wait while a projection runs, or <see langword="null"/> for no limit. One more
+        /// value ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>Sequence of results preserving order.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<TResult> SelectAsyncSequential<TResult>(Func<T, Task<TResult>> selector, int? maxPending) =>
+            new SelectAsyncSequentialObservable<T, TResult>(source, selector, maxPending);
 
         /// <summary>Projects each element to a task but only latest result is emitted.</summary>
         /// <typeparam name="TResult">Result type.</typeparam>
@@ -586,11 +682,30 @@ public static partial class ReactiveExtensions
         /// <param name="selector">Task selector.</param>
         /// <param name="maxConcurrency">Max concurrency.</param>
         /// <returns>Merged sequence of task results.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> is zero or negative.</exception>
+        /// <remarks>At most 65,536 source values may wait for a free slot; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<TResult> SelectAsyncConcurrent<TResult>(
             Func<T, Task<TResult>> selector,
             int maxConcurrency) =>
             new SelectAsyncConcurrentObservable<T, TResult>(source, selector, maxConcurrency);
+
+        /// <summary>Projects each element to a task with limited concurrency and a limit on the values waiting for a slot.</summary>
+        /// <typeparam name="TResult">Result type.</typeparam>
+        /// <param name="selector">Task selector.</param>
+        /// <param name="maxConcurrency">Max concurrency.</param>
+        /// <param name="maxPending">
+        /// The most source values that may wait for a free slot, or <see langword="null"/> for no limit. One more value
+        /// ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>Merged sequence of task results.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> or <paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<TResult> SelectAsyncConcurrent<TResult>(
+            Func<T, Task<TResult>> selector,
+            int maxConcurrency,
+            int? maxPending) =>
+            new SelectAsyncConcurrentObservable<T, TResult>(source, selector, maxConcurrency, maxPending);
 
         /// <summary>Emit (previous, current) pairs.</summary>
         /// <returns>An IObservable of (T Previous, T Current).</returns>
@@ -620,9 +735,23 @@ public static partial class ReactiveExtensions
         /// <param name="inactivityPeriod">Inactivity period.</param>
         /// <param name="scheduler">Scheduler.</param>
         /// <returns>Sequence of buffered lists.</returns>
+        /// <remarks>A batch may hold at most 65,536 elements; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<IList<T>> BufferUntilInactive(TimeSpan inactivityPeriod, ISequencer? scheduler) =>
             BufferUntilIdleObservable<T>.Create(source, inactivityPeriod, scheduler);
+
+        /// <summary>Buffers items until inactivity period elapses then emits and resets buffer.</summary>
+        /// <param name="inactivityPeriod">Inactivity period.</param>
+        /// <param name="scheduler">Scheduler.</param>
+        /// <param name="maxCount">
+        /// The most elements one batch may hold, or <see langword="null"/> for no limit. One more element ends the
+        /// sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>Sequence of buffered lists.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<IList<T>> BufferUntilInactive(TimeSpan inactivityPeriod, ISequencer? scheduler, int? maxCount) =>
+            BufferUntilIdleObservable<T>.Create(source, inactivityPeriod, scheduler, maxCount);
 
         /// <summary>Emits the first element matching predicate then completes.</summary>
         /// <param name="predicate">Predicate.</param>
@@ -785,9 +914,23 @@ public static partial class ReactiveExtensions
         /// <param name="startsWith">The starting delimiter.</param>
         /// <param name="endsWith">The ending delimiter.</param>
         /// <returns>A sequence of buffered strings including the start and end delimiters.</returns>
+        /// <remarks>A run may hold at most 1,048,576 characters; one more ends the sequence with an error.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<string> BufferUntil(char startsWith, char endsWith) =>
             new BufferUntilObservable(source, startsWith, endsWith);
+
+        /// <summary>Buffers until Start char and End char are found.</summary>
+        /// <param name="startsWith">The starting delimiter.</param>
+        /// <param name="endsWith">The ending delimiter.</param>
+        /// <param name="maxLength">
+        /// The most characters one run may hold, delimiters included, or <see langword="null"/> for no limit. One more
+        /// character ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>A sequence of buffered strings including the start and end delimiters.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxLength"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<string> BufferUntil(char startsWith, char endsWith, int? maxLength) =>
+            new BufferUntilObservable(source, startsWith, endsWith, maxLength);
     }
 
     /// <summary>Regex filtering operators for an observable source of strings.</summary>

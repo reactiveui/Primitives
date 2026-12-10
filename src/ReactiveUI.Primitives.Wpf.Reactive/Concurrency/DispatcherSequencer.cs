@@ -78,7 +78,7 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
     /// application exists nothing is cached, and the calling thread's existing dispatcher is used instead.
     /// </remarks>
     public static DispatcherSequencer Main =>
-        Volatile.Read(ref _main) ?? BindMain(ref _main, System.Windows.Application.Current?.Dispatcher) ?? Current;
+        Volatile.Read(ref _main) ?? BindMain(ref _main, ApplicationDispatcher) ?? Current;
 
     /// <summary>Gets the scheduler for the calling thread's dispatcher.</summary>
     /// <exception cref="InvalidOperationException">The calling thread has no dispatcher.</exception>
@@ -93,6 +93,16 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
 
     /// <summary>Gets the dispatcher priority used for posted drains.</summary>
     public DispatcherPriority Priority { get; }
+
+    /// <summary>Gets the running application's dispatcher, or <see langword="null"/> before an application exists.</summary>
+    /// <remarks>
+    /// Excluded from coverage: the non-null branch needs a WPF <see cref="System.Windows.Application"/>, and a process
+    /// can create only one. Creating it in a test would bind <see cref="Main"/> for every later test, including the
+    /// test that checks <see cref="Main"/> falls back to <see cref="Current"/> before an application exists.
+    /// <see cref="BindMain"/> is covered with a real dispatcher in place of this read.
+    /// </remarks>
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    private static Dispatcher? ApplicationDispatcher => System.Windows.Application.Current?.Dispatcher;
 
     /// <summary>Returns the scheduler for <paramref name="dispatcher"/>, created once per dispatcher.</summary>
     /// <param name="dispatcher">The dispatcher whose thread runs the scheduled work.</param>
@@ -126,29 +136,17 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
     /// <param name="main">The shared main-thread scheduler, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The scheduler for <paramref name="dispatcher"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    internal static DispatcherSequencer For(Dispatcher dispatcher, DispatcherSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return main is not null && ReferenceEquals(main.Dispatcher, dispatcher)
-            ? main
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherSequencer For(Dispatcher dispatcher, DispatcherSequencer? main) =>
+        SequencerLookup.For(dispatcher, main, main?.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread scheduler for the application's dispatcher, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared scheduler.</param>
     /// <param name="applicationDispatcher">The application's dispatcher, or <see langword="null"/> when no application exists.</param>
     /// <returns>The shared scheduler, or <see langword="null"/> when <paramref name="applicationDispatcher"/> is <see langword="null"/>.</returns>
-    internal static DispatcherSequencer? BindMain(ref DispatcherSequencer? slot, Dispatcher? applicationDispatcher)
-    {
-        if (applicationDispatcher is null)
-        {
-            return null;
-        }
-
-        DispatcherSequencer created = new(applicationDispatcher);
-        return Interlocked.CompareExchange(ref slot, created, null) ?? created;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherSequencer? BindMain(ref DispatcherSequencer? slot, Dispatcher? applicationDispatcher) =>
+        SequencerLookup.BindMain(ref slot, applicationDispatcher, static key => new DispatcherSequencer(key));
 
     /// <summary>Returns the calling thread's existing dispatcher without creating one.</summary>
     /// <returns>The calling thread's dispatcher.</returns>
@@ -168,7 +166,6 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
     /// <param name="work">The callback to run.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private IDisposable ScheduleOnDispatcher(Action work, TimeSpan dueTime) =>
         _scheduleDelayed is null ? StartDispatcherTimer(work, dueTime) : _scheduleDelayed(work, dueTime);
 
@@ -179,6 +176,11 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
     /// <summary>Posts a drain at the configured dispatcher priority.</summary>
     /// <param name="drain">The drain callback.</param>
     /// <returns>True once the dispatcher accepts the callback.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real WPF dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private bool PostToDispatcher(Action drain)
     {
@@ -190,6 +192,11 @@ public sealed class DispatcherSequencer : LocalScheduler, IThreadAffineSequencer
     /// <param name="work">The callback to run.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real WPF dispatcher, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private IDisposable StartDispatcherTimer(Action work, TimeSpan dueTime)
     {

@@ -19,7 +19,7 @@ public sealed class UnsparkWitnessTests
     {
         RecordingWitness<int> observer = new();
         using UnsparkWitness<int> witness = new(observer);
-        BooleanDisposable subscription = new();
+        FlagDisposable subscription = new();
         InvalidOperationException error = new("source failure");
         witness.SetSubscription(subscription);
 

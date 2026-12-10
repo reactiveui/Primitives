@@ -54,4 +54,10 @@ public sealed class SingleReplaceableDisposable : IsDisposed
     /// <returns>True when the incoming value was handled; false when the observed slot was stale.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryCreate(IDisposable? current, IDisposable disposable) => _state.TryCreate(current, disposable);
+
+    /// <summary>Replaces the slot starting from <paramref name="current"/>, rereading it when another thread changed it first.</summary>
+    /// <param name="current">The slot value the caller last read.</param>
+    /// <param name="disposable">The incoming disposable.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void CreateFrom(IDisposable? current, IDisposable disposable) => _state.CreateFrom(current, disposable);
 }

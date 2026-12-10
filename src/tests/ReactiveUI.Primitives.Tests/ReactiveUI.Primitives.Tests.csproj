@@ -23,6 +23,27 @@
     <ProjectReference Include="..\..\ReactiveUI.Primitives\ReactiveUI.Primitives.csproj"/>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Async\ReactiveUI.Primitives.Async.csproj"/>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.R3Bridge.Generator\ReactiveUI.Primitives.R3Bridge.Generator.csproj"/>
+    <ProjectReference Include="..\ReactiveUI.Primitives.ArityOperators\ReactiveUI.Primitives.ArityOperators.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ProtocolWitness.cs" Link="Shared\ProtocolWitness.cs"/>
+    <Compile Include="..\Shared\NotificationScript.cs" Link="Shared\NotificationScript.cs"/>
+    <Compile Include="..\Shared\ScriptEnding.cs" Link="Shared\ScriptEnding.cs"/>
+    <Compile Include="..\Shared\LinqExtensionsSubscribeSafeTests.cs" Link="Shared\LinqExtensionsSubscribeSafeTests.cs"/>
+    <Compile Include="..\Shared\LinqExtensionsArityTests.cs" Link="Shared\LinqExtensionsArityTests.cs"/>
+    <Compile Include="..\Shared\ObservableArityHarness.cs" Link="Shared\ObservableArityHarness.cs"/>
+    <Compile Include="..\Shared\CancellableWorkItem.cs" Link="Shared\CancellableWorkItem.cs"/>
+    <Compile Include="..\Shared\SequencerScheduleCheck.cs" Link="Shared\SequencerScheduleCheck.cs"/>
+    <Compile Include="..\Shared\ScheduleStep.cs" Link="Shared\ScheduleStep.cs"/>
+    <Compile Include="..\Shared\CancellableWorkItemScheduling.cs" Link="Shared\CancellableWorkItemScheduling.cs"/>
+    <Compile Include="..\Shared\QueuedSynchronizationContext.cs" Link="Shared\QueuedSynchronizationContext.cs"/>
+  </ItemGroup>
+
+  <!-- The shared SubscribeSafe tests resolve these aliases to this assembly's LinqExtensions and Signal. -->
+  <ItemGroup>
+    <Using Include="ReactiveUI.Primitives.LinqExtensions" Alias="SubscribeSafeExtensions"/>
+    <Using Include="ReactiveUI.Primitives.Signals.Signal" Alias="SubscribeSafeSignal"/>
   </ItemGroup>
 
 </Project>

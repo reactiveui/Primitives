@@ -14,7 +14,7 @@ cache-mode: none
 jobs:
   analysis:
     permissions:
-      contents: read
-      id-token: write
-      security-events: write
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-scorecard.yml@895a7c625715d80cf763bcee60e5b68b99b30a8a # main
+      contents: read # read the repository settings and files Scorecard checks
+      id-token: write # publish the results to the OpenSSF Scorecard API
+      security-events: write # upload the results to code scanning
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-scorecard.yml@315c13bb09d4fdc65e1c34d0daf96fb75f79a6a1 # main

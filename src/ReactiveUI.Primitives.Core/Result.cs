@@ -42,19 +42,17 @@ public readonly record struct Result
     public static Result Failure(Exception exception) => new(exception);
 
     /// <summary>Rethrows the failure exception, preserving its original stack trace; a no-op on success.</summary>
-    [ExcludeFromCodeCoverage]
-    public void TryThrow()
-    {
-        var failure = Exception;
-        if (failure is null)
-        {
-            return;
-        }
-
-        ExceptionDispatchInfo.Capture(failure).Throw();
-    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public void TryThrow() => Capture(Exception)?.Throw();
 
     /// <summary>Returns a string that represents the result status of the operation.</summary>
     /// <returns><c>Success</c>, or <c>Failure{message}</c> carrying the failure exception's message.</returns>
     public override string ToString() => IsSuccess ? "Success" : $"Failure{{{Exception.Message}}}";
+
+    /// <summary>Captures <paramref name="exception"/> for rethrowing, or returns <see langword="null"/> when there is none.</summary>
+    /// <param name="exception">The exception to capture, or <see langword="null"/>.</param>
+    /// <returns>The captured exception, or <see langword="null"/>.</returns>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal static ExceptionDispatchInfo? Capture(Exception? exception) =>
+        exception is null ? null : ExceptionDispatchInfo.Capture(exception);
 }

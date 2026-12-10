@@ -16,7 +16,7 @@ namespace ReactiveUI.Primitives.Core;
 /// <summary>Represents a value, error, or completion notification.</summary>
 /// <typeparam name="T">The type of the elements received by the observer.</typeparam>
 [Serializable]
-[DebuggerDisplay("{DebuggerDisplay,nq}")]
+[DebuggerDisplay("Spark<{typeof(T).Name,nq}>: {ToString(),nq}")]
 [SuppressMessage(
     "Design",
     "SST2338:Declare discriminated payloads as a union",
@@ -48,11 +48,6 @@ public readonly record struct Spark<T>
 
     /// <summary>Gets the kind of Spark that is represented.</summary>
     public SparkKind Kind { get; }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Determines whether both sparks carry the same observer message payload: the same <see cref="Kind"/> and, for OnNext and OnError, the same value or exception.</summary>
     /// <param name="other">The spark to compare with this one.</param>

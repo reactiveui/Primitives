@@ -70,9 +70,11 @@ public sealed class AbsoluteShiftSignal<T> : IRequireCurrentThread<T>
     {
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
-        var dueTime = Sequencer.Normalize(_dueTime - _scheduler.Now);
-        return _source is RangeSignal range && typeof(T) == typeof(int)
-            ? new ShiftedRangeSignal<T>(range, dueTime, _scheduler).Subscribe(observer)
-            : new ShiftSignal<T>(_source, dueTime, _scheduler).Subscribe(observer);
+        return AbsoluteDueTime.Subscribe(
+            _source,
+            _dueTime,
+            _scheduler,
+            observer,
+            static (source, delay, scheduler) => new ShiftSignal<T>(source, delay, scheduler));
     }
 }

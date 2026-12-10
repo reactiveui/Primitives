@@ -62,10 +62,15 @@ internal static class SignalAsyncStateHelper
         Result result) =>
         !state.TryComplete(result, out var observers) ? default : BroadcastOnCompletedAsync(kind, observers, result);
 
-    /// <summary>Releases resources used by the signal.</summary>
+    /// <summary>Drops the signal's observers, so values and errors sent after disposal reach no one.</summary>
+    /// <typeparam name="T">The observed value type.</typeparam>
+    /// <param name="state">The mutable signal state.</param>
     /// <returns>A completed task.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static ValueTask DisposeAsync() => default;
+    internal static ValueTask DisposeAsync<T>(SignalAsyncState<T> state)
+    {
+        state.Clear();
+        return default;
+    }
 
     /// <summary>Subscribes an observer to a signal.</summary>
     /// <typeparam name="T">The observed value type.</typeparam>

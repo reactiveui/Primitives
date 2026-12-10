@@ -15,4 +15,9 @@
     <InternalsVisibleTo Include="ReactiveUI.Primitives.Maui.Tests"/>
   </ItemGroup>
 
+  <!-- Sequencer lookup shared by every UI sequencer (REACTIVE_SHIM picks the namespace). -->
+  <ItemGroup>
+    <Compile Include="..\Primitives.Platform.Shared\**\*.cs" Link="Primitives.Platform.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+  </ItemGroup>
+
 </Project>

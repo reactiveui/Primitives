@@ -9,7 +9,7 @@ namespace ReactiveUI.Primitives.Concurrency;
 /// <summary>Runs scheduled work against a controllable clock using the supplied time arithmetic.</summary>
 /// <typeparam name="TAbsolute">Absolute time representation type.</typeparam>
 /// <typeparam name="TRelative">Relative time representation type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("VirtualTimeSequencer<{typeof(TAbsolute).Name,nq},{typeof(TRelative).Name,nq}>")]
 public sealed class VirtualTimeSequencer<TAbsolute, TRelative> : ISequencer, IServiceProvider, IStopwatchProvider
     where TAbsolute : IComparable<TAbsolute>
 {
@@ -42,11 +42,6 @@ public sealed class VirtualTimeSequencer<TAbsolute, TRelative> : ISequencer, ISe
 
     /// <inheritdoc/>
     public long Timestamp => _state.Timestamp;
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Schedules an action on <paramref name="scheduler"/> after <paramref name="dueTime"/>.</summary>
     /// <param name="scheduler">Sequencer to execute the action on.</param>

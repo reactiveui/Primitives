@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>Read-only latest-value signal for projected or externally owned state.</summary>
 /// <typeparam name="T">The value type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("ReadOnlyState<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
 public sealed class ReadOnlyState<T> : IObservable<T>, IDisposable
 {
     /// <summary>The state signal holding the mirrored value and its subscribers.</summary>

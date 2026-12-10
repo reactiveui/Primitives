@@ -75,6 +75,15 @@ internal sealed class SignalAsyncState<T>
         }
     }
 
+    /// <summary>Drops every subscribed observer, so later notifications reach no one.</summary>
+    internal void Clear()
+    {
+        lock (_gate)
+        {
+            Observers = [];
+        }
+    }
+
     /// <summary>Removes an observer from the active subscription list.</summary>
     /// <param name="observer">The observer to remove.</param>
     internal void Remove(IObserverAsync<T> observer)

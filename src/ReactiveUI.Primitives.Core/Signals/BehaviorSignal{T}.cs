@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>A signal that replays its most recent value to new subscribers.</summary>
 /// <typeparam name="T">The value type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("BehaviorSignal<{typeof(T).Name,nq}>: {DebuggerDisplay,nq}")]
 public sealed class BehaviorSignal<T> : ISignal<T>, IWitnessRemovable<T>
 {
     /// <summary>The latest-value signal state and mechanics; see <see cref="BehaviorSignalState{T}"/>.</summary>

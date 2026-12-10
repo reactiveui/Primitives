@@ -15,39 +15,18 @@ internal static class TargetCollections
     private const int SingleTarget = 1;
 
     /// <summary>Drops repeated requests for one host, keeping the first.</summary>
+    /// <typeparam name="T">The request model type.</typeparam>
     /// <param name="targets">The requested hosts, in source order.</param>
     /// <returns>The distinct hosts.</returns>
-    internal static InstanceTargetModel[] Deduplicate(ImmutableArray<InstanceTargetModel> targets)
+    internal static T[] Deduplicate<T>(ImmutableArray<T> targets)
+        where T : ITargetIdentity
     {
         if (targets.Length <= SingleTarget)
         {
             return [.. targets];
         }
 
-        var result = new List<InstanceTargetModel>(targets.Length);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var target in targets)
-        {
-            if (seen.Add(target.Identity))
-            {
-                result.Add(target);
-            }
-        }
-
-        return [.. result];
-    }
-
-    /// <summary>Drops repeated requests for one static host, keeping the first.</summary>
-    /// <param name="targets">The requested hosts, in source order.</param>
-    /// <returns>The distinct hosts.</returns>
-    internal static StaticTargetModel[] Deduplicate(ImmutableArray<StaticTargetModel> targets)
-    {
-        if (targets.Length <= SingleTarget)
-        {
-            return [.. targets];
-        }
-
-        var result = new List<StaticTargetModel>(targets.Length);
+        var result = new List<T>(targets.Length);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var target in targets)
         {

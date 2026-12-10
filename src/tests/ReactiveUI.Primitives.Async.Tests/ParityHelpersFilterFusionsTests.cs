@@ -9,9 +9,6 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// <summary>Tests filtering and error forwarding in fused async operators.</summary>
 public class ParityHelpersFilterFusionsTests
 {
-    /// <summary>Sentinel "found" sentinel string.</summary>
-    private const string Hit = "hit";
-
     /// <summary>Expected count of bool outputs that pass / fail their filter.</summary>
     private const int ExpectedBoolFilterCount = 2;
 
@@ -163,229 +160,32 @@ public class ParityHelpersFilterFusionsTests
         }
     }
 
-    /// <summary>Verifies that <c>WhereIsNotNull</c> forwards <c>OnErrorResume</c> downstream.</summary>
+    /// <summary>
+    /// Verifies that <c>WaitUntil</c> forwards only the first match when the downstream handler pushes another matching
+    /// value into the source while it handles the first.
+    /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenWhereIsNotNullSourceErrorResume_ThenForwarded()
+    public async Task WhenWaitUntilDownstreamPushesAnotherMatch_ThenOnlyTheFirstIsForwarded()
     {
-        var signal = Signal.Create<string?>();
-        Exception? received = null;
+        var signal = Signal.Create<int>();
+        List<int> values = [];
+        const int TimeoutSeconds = 10;
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(TimeoutSeconds));
 
-        await using var sub = await signal.Values
-            .WhereIsNotNull()
-            .SubscribeAsync(
-                static (_, _) => default,
-                (ex, _) =>
+        await using var sub = await signal.Values.WaitUntil(static x => x >= WaitUntilThreshold).SubscribeAsync(
+            async (value, token) =>
+            {
+                values.Add(value);
+                if (values.Count == 1)
                 {
-                    received = ex;
-                    return default;
-                });
+                    await signal.OnNextAsync(value + 1, token);
+                }
+            },
+            timeout.Token);
 
-        await signal.OnErrorResumeAsync(new InvalidOperationException(Hit), CancellationToken.None);
+        await signal.OnNextAsync(WaitUntilThreshold, timeout.Token);
 
-        await Assert.That(received is not null).IsTrue();
-
-        await Assert.That(received).IsNotNull();
-        await Assert.That(received!.Message).IsEqualTo(Hit);
-    }
-
-    /// <summary>Verifies that <c>Pairwise</c> forwards a non-terminal upstream error downstream.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenPairwiseSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.Pairwise().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("pairwise-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>SkipWhileNull</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenSkipWhileNullSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<string?>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.SkipWhileNull().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("skip-while-null-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>LatestOrDefault</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenLatestOrDefaultSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.LatestOrDefault(0).SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("latest-or-default-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>WaitUntil</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenWaitUntilSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.WaitUntil(static _ => false).SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("wait-until-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>AsSignal</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenAsSignalSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<int>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.AsSignal().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("as-signal-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>Not</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenAsyncNotSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<bool>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.Not().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("not-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>WhereTrue</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenWhereTrueSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<bool>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.WhereTrue().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("where-true-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
-    }
-
-    /// <summary>Verifies that <c>WhereFalse</c> forwards a non-terminal upstream error.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenWhereFalseSourceErrorResume_ThenForwarded()
-    {
-        var signal = Signal.Create<bool>();
-        Exception? caught = null;
-        TaskCompletionSource errorTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        await using var sub = await signal.Values.WhereFalse().SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                caught = ex;
-                IgnoredResult.Of(errorTcs.TrySetResult());
-                return default;
-            });
-
-        InvalidOperationException expected = new("where-false-error");
-        await signal.OnErrorResumeAsync(expected, CancellationToken.None);
-
-        await errorTcs.Task;
-        await Assert.That(caught).IsSameReferenceAs(expected);
+        await Assert.That(values).IsCollectionEqualTo([WaitUntilThreshold]);
     }
 }

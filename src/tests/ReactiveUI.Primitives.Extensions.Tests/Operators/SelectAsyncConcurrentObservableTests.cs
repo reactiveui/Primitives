@@ -24,6 +24,73 @@ public class SelectAsyncConcurrentObservableTests
     /// <summary>Max concurrency used for four-in-flight tests.</summary>
     private const int MaxConcurrencyFour = 4;
 
+    /// <summary>Verifies one value past the pending limit sends an error and unsubscribes from the source.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMoreValuesWaitThanTheLimit_ThenErrorsAndUnsubscribes()
+    {
+        const int First = 1;
+        const int Queued = 2;
+        const int Overflow = 3;
+        Subject<int> subject = new();
+        TaskCompletionSource<int> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> results = [];
+        List<Exception> errors = [];
+        using var sub = subject.SelectAsyncConcurrent(_ => gate.Task, 1, 1).Subscribe(results.Add, errors.Add);
+
+        subject.OnNext(First);
+        subject.OnNext(Queued);
+        subject.OnNext(Overflow);
+
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0]).IsTypeOf<InvalidOperationException>();
+        await Assert.That(subject.HasObservers).IsFalse();
+        await Assert.That(results).IsEmpty();
+    }
+
+    /// <summary>Verifies a <see langword="null"/> limit projects every value that waited.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsNull_ThenEveryWaitingValueIsProjected()
+    {
+        const int ValueCount = 5;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> results = [];
+        using var sub = subject.SelectAsyncConcurrent(
+                async value =>
+                {
+                    await gate.Task.ConfigureAwait(false);
+                    return value;
+                },
+                1,
+                null)
+            .Subscribe(results.Add, () => completed.TrySetResult());
+
+        for (var i = 0; i < ValueCount; i++)
+        {
+            subject.OnNext(i);
+        }
+
+        subject.OnCompleted();
+        gate.SetResult();
+        await completed.Task;
+
+        await Assert.That(results.Count).IsEqualTo(ValueCount);
+    }
+
+    /// <summary>Verifies a zero limit is rejected.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsZero_ThenThrows()
+    {
+        Subject<int> subject = new();
+
+        await Assert.That(() => subject.SelectAsyncConcurrent(Task.FromResult, 1, 0))
+            .ThrowsExactly<ArgumentOutOfRangeException>();
+    }
+
     /// <summary>Verifies that <c>SelectAsyncConcurrent</c> forwards selector exceptions.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -65,7 +132,7 @@ public class SelectAsyncConcurrentObservableTests
         TaskCompletionSource<int> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<int> results = [];
         var completed = false;
-        SelectAsyncConcurrentObservable<int, int>.SelectAsyncConcurrentSink sink = new(Observer.Create<int>(results.Add, () => completed = true), _ => gate.Task, MaxConcurrencyTwo);
+        SelectAsyncConcurrentObservable<int, int>.SelectAsyncConcurrentSink sink = new(Observer.Create<int>(results.Add, () => completed = true), _ => gate.Task, MaxConcurrencyTwo, int.MaxValue);
         var processing = sink.OnNextAsync(TriggerValue);
         sink.Dispose();
         gate.SetResult(TriggerValue);
@@ -167,5 +234,52 @@ public class SelectAsyncConcurrentObservableTests
 
         _ = Assert.Throws<InvalidOperationException>(() => source.Observer.OnCompleted());
         await Assert.That(source.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies a concurrency limit below one is rejected, since it would never start a projection.</summary>
+    /// <param name="maxConcurrency">The rejected limit.</param>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task WhenMaxConcurrencyIsNotPositive_ThenThrows(int maxConcurrency)
+    {
+        Subject<int> subject = new();
+        await Assert.That(() => subject.SelectAsyncConcurrent(Task.FromResult, maxConcurrency))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Verifies a source error drops values still waiting for a slot, so their projections never start.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSourceErrorsWithQueuedValues_ThenQueuedValuesAreNotProjected()
+    {
+        const int First = 1;
+        const int Queued = 2;
+        TaskCompletionSource<int> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> projected = [];
+        Exception? caught = null;
+        SelectAsyncConcurrentObservable<int, int>.SelectAsyncConcurrentSink sink = new(
+            Observer.Create<int>(static _ => { }, ex => caught = ex),
+            x =>
+            {
+                lock (projected)
+                {
+                    projected.Add(x);
+                }
+
+                return gate.Task;
+            },
+            1,
+            int.MaxValue);
+        var processing = sink.OnNextAsync(First);
+        _ = sink.OnNextAsync(Queued);
+        InvalidOperationException expected = new(SourceErrorMessage);
+        sink.OnError(expected);
+        gate.SetResult(First);
+        await processing;
+
+        await Assert.That(caught).IsSameReferenceAs(expected);
+        await Assert.That(projected).IsCollectionEqualTo([First]);
     }
 }

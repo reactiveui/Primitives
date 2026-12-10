@@ -4,6 +4,7 @@
 
 using System.Reactive.Disposables;
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Reactive.Concurrency;
 
 namespace ReactiveUI.Primitives.Reactive.Tests;
@@ -11,6 +12,9 @@ namespace ReactiveUI.Primitives.Reactive.Tests;
 /// <summary>Verifies <see cref="CurrentThreadSequencer"/> forwards to System.Reactive's current-thread scheduler, trampoline flag included.</summary>
 public class CurrentThreadSequencerTests
 {
+    /// <summary>The most values a generated run nests inside the trampoline.</summary>
+    private const int MaxNestedValues = 8;
+
     /// <summary>Verifies the exposed instance is System.Reactive's current-thread scheduler singleton.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -42,6 +46,45 @@ public class CurrentThreadSequencerTests
 
         await Assert.That(observedInsideTrampoline.Value).IsFalse();
     }
+
+    /// <summary>
+    /// For any values, work started from outside the trampoline and nested inside it runs once per value in order, and
+    /// each handle disposes the resource its work returned.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task RunTrampolineRunsNestedWorkOnceInOrderForAnyValues() =>
+        await Assert.That(static () => Gen.Int.Array[0, MaxNestedValues].Sample(static values =>
+        {
+            List<int> ran = [];
+            List<int> disposed = [];
+            List<IDisposable> handles = [];
+            var outer = CurrentThreadSequencer.RunTrampoline(
+                (values, ran, disposed, handles),
+                static state =>
+                {
+                    foreach (var value in state.values)
+                    {
+                        state.handles.Add(CurrentThreadSequencer.RunTrampoline(
+                            (value, state.ran, state.disposed),
+                            static inner =>
+                            {
+                                inner.ran.Add(inner.value);
+                                return Disposable.Create(inner, static s => s.disposed.Add(s.value));
+                            }));
+                    }
+
+                    return Disposable.Empty;
+                });
+
+            outer.Dispose();
+            foreach (var handle in handles)
+            {
+                handle.Dispose();
+            }
+
+            return ran.SequenceEqual(values) && disposed.SequenceEqual(values) && CurrentThreadSequencer.IsScheduleRequired;
+        })).ThrowsNothing();
 
     /// <summary>Verifies <see cref="CurrentThreadSequencer.RunTrampoline{TState}"/> schedules when outside the trampoline and runs inline inside it.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>

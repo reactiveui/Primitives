@@ -84,10 +84,9 @@ public sealed class ExpireSignal<T> : IRequireCurrentThread<T>
         ArgumentExceptionHelper.ThrowIfNull(observer);
 
         ExpireCoordinator<T> coordinator = new(_source, _dueTime, _sequencer, observer, _restartOnValue);
-        return !IsRequiredSubscribeOnCurrentThread() || !CurrentThreadSequencer.IsScheduleRequired
-            ? coordinator.Run()
-            : CurrentThreadSequencer.RunTrampoline(
-                coordinator,
-                static c => c.Run());
+        return SubscriptionScheduling.NowOrOnTrampoline(
+            IsRequiredSubscribeOnCurrentThread(),
+            coordinator,
+            static c => c.Run());
     }
 }

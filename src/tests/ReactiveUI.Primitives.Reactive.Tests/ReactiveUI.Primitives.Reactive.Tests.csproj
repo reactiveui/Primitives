@@ -20,8 +20,20 @@
     <Using Include="TUnit.Assertions.Extensions"/>
   </ItemGroup>
 
+  <!-- Shared test files. The SubscribeSafe tests resolve these aliases to this assembly's LinqExtensions and Signal. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\LinqExtensionsSubscribeSafeTests.cs" Link="Shared\LinqExtensionsSubscribeSafeTests.cs"/>
+    <Compile Include="..\Shared\LinqExtensionsArityTests.cs" Link="Shared\LinqExtensionsArityTests.cs"/>
+    <Compile Include="..\Shared\ObservableArityHarness.cs" Link="Shared\ObservableArityHarness.cs"/>
+    <Compile Include="..\Shared\SequencerScheduleCheck.cs" Link="Shared\SequencerScheduleCheck.cs"/>
+    <Compile Include="..\Shared\ScheduleStep.cs" Link="Shared\ScheduleStep.cs"/>
+    <Using Include="ReactiveUI.Primitives.Reactive.LinqExtensions" Alias="SubscribeSafeExtensions"/>
+    <Using Include="ReactiveUI.Primitives.Reactive.Signals.Signal" Alias="SubscribeSafeSignal"/>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Reactive\ReactiveUI.Primitives.Reactive.csproj"/>
+    <ProjectReference Include="..\ReactiveUI.Primitives.Reactive.ArityOperators\ReactiveUI.Primitives.Reactive.ArityOperators.csproj"/>
   </ItemGroup>
 
 </Project>

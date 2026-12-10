@@ -2,7 +2,9 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using CsCheck;
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Tests.Shared;
 
 namespace ReactiveUI.Primitives.Tests;
 
@@ -83,6 +85,28 @@ public class SynchronizationContextSequencerTests
         await Assert.That(context.PostCount).IsEqualTo(0);
         await Assert.That(item.ExecuteCount).IsEqualTo(0);
     }
+
+    /// <summary>
+    /// For any schedule of immediate and delayed work with some of it cancelled, the context runs each live item
+    /// exactly once and never runs a cancelled one.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task AnyScheduleRunsEachLiveItemOnce() =>
+        await Assert.That(static () => SequencerScheduleCheck.Plans.Sample(static plan =>
+        {
+            VirtualClock clock = new();
+            QueuedSynchronizationContext context = new();
+            SynchronizationContextSequencer sequencer = new(context, (TimeProvider)clock);
+            return SequencerScheduleCheck.RunsEachLiveItemOnce(
+                plan,
+                (delay, action) => CancellableWorkItemScheduling.Schedule(sequencer, delay, action),
+                () =>
+                {
+                    clock.AdvanceBy(OneSecond);
+                    context.RunAll();
+                });
+        })).ThrowsNothing();
 
     /// <summary>A synchronization context that runs posted work inline and counts the posts.</summary>
     private sealed class InlineContext : SynchronizationContext

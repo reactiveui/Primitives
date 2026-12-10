@@ -20,7 +20,7 @@ public static class SyncLatestSlot
     /// <returns>The observer to subscribe to the source.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="coordinator"/> or <paramref name="recordValue"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="sourceIndex"/> is outside the coordinator's sources.</exception>
-    public static SyncLatestIndexedWitness<TSource, TResult> CreateWitness<TSource, TResult>(
+    public static SyncLatestWitness<TSource, TResult> CreateWitness<TSource, TResult>(
         ISyncLatestCoordinator<TResult> coordinator,
         int sourceIndex,
         Action<TSource> recordValue)

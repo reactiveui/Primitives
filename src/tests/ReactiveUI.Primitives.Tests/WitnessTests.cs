@@ -51,6 +51,20 @@ public partial class WitnessTests
     /// <summary>Expected values from sequenced observer dispatch.</summary>
     private static readonly int[] WitnessOnExpected = [One];
 
+    /// <summary>Verifies RethrowIfNotNull rethrows the same exception, keeping its stack, and does nothing for null.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task RethrowIfNotNullRethrowsTheSameExceptionAndIgnoresNull()
+    {
+        var error = Assert.Throws<InvalidOperationException>(static () => throw new InvalidOperationException("original"));
+        var originalTrace = error.StackTrace!;
+        var rethrown = Assert.Throws<InvalidOperationException>(() => Witness.RethrowIfNotNull(error));
+
+        await Assert.That(rethrown).IsSameReferenceAs(error);
+        await Assert.That(rethrown.StackTrace!).StartsWith(originalTrace);
+        await Assert.That(static () => Witness.RethrowIfNotNull(null)).ThrowsNothing();
+    }
+
     /// <summary>Verifies delegate witnesses route next, error, and completion callbacks.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -217,8 +231,8 @@ public partial class WitnessTests
         _ = Assert.Throws<ArgumentNullException>(static () => Witness.Safe<int>(null!));
         _ = Assert.Throws<ArgumentNullException>(static () => Witness.Safe(Witness.Create<int>(static _ => { }), null!));
         _ = Assert.Throws<ArgumentNullException>(static () =>
-            Witness.Safe(new Recorder<int>(), new RecordingDisposable()).OnError(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => Witness.Safe(new Recorder<int>()).OnError(null!));
+            Witness.Safe(new RecordingWitness<int>(), new RecordingDisposable()).OnError(null!));
+        _ = Assert.Throws<ArgumentNullException>(static () => Witness.Safe(new RecordingWitness<int>()).OnError(null!));
         _ = Assert.Throws<ArgumentNullException>(static () =>
             Witness.Create<int>(static _ => { }, static _ => { }, static () => { }).OnError(null!));
     }

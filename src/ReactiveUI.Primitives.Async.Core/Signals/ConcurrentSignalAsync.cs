@@ -40,7 +40,7 @@ public sealed class ConcurrentSignalAsync<T> : ISignalAsync<T>
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ValueTask DisposeAsync() => SignalAsyncStateHelper.DisposeAsync();
+    public ValueTask DisposeAsync() => SignalAsyncStateHelper.DisposeAsync(_state);
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

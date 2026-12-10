@@ -86,8 +86,8 @@ public partial class SlotTests
         {
             Counter runs = new();
             ActionDisposable action = new(runs.Increment);
-            BooleanDisposable boolean = new();
-            CancellationDisposable cancellation = new();
+            FlagDisposable boolean = new();
+            CancellingDisposable cancellation = new();
             var ok = !action.IsDisposed && !boolean.IsDisposed && !cancellation.IsDisposed && !cancellation.Token.IsCancellationRequested;
 
             for (var i = 0; i < repeats; i++)

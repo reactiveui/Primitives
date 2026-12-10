@@ -230,6 +230,13 @@ public sealed class RepeatSourceCoordinator<T> : IDisposable
         }
         catch (Exception error) when (!FatalExceptionHelper.IsFatal(error))
         {
+            // A source can notify inside Subscribe, so this catch also sees what the downstream observer threw from that
+            // notification. That throw belongs to the caller, not to the source.
+            if (observer.ForwardingThrew)
+            {
+                throw;
+            }
+
             observer.OnError(error);
             return;
         }

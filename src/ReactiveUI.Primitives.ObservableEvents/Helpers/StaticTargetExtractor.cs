@@ -3,68 +3,55 @@
 // See the LICENSE file in the project root for full license information.
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using ReactiveUI.Primitives.ObservableEvents.Models;
 
 namespace ReactiveUI.Primitives.ObservableEvents.Helpers;
 
-/// <summary>Matches activation attributes by syntax because their declarations are generated output.</summary>
+/// <summary>Turns each assembly-level static request attribute into the model of the wrappers it asks for.</summary>
 internal static class StaticTargetExtractor
 {
-    /// <summary>Cheaply rejects syntax that cannot be a static generation request.</summary>
-    /// <param name="node">The node under consideration.</param>
+    /// <summary>Accepts only assembly-level applications, the one place the request attribute may appear.</summary>
+    /// <param name="node">The node the attribute is applied to.</param>
     /// <param name="cancellationToken">A token that cancels the check.</param>
-    /// <returns><see langword="true"/> when the node is an assembly-targeted request attribute.</returns>
-    internal static bool IsStaticRequestAttribute(SyntaxNode node, CancellationToken cancellationToken)
+    /// <returns><see langword="true"/> when the attribute is applied to the assembly.</returns>
+    internal static bool IsAssemblyAttributeTarget(SyntaxNode node, CancellationToken cancellationToken)
     {
         _ = cancellationToken;
-        return node is AttributeSyntax attribute
-            && attribute.Parent is AttributeListSyntax { Target: { } target }
-            && target.Identifier.IsKind(SyntaxKind.AssemblyKeyword)
-            && IsRequestAttributeName(attribute.Name);
+        return node is CompilationUnitSyntax;
     }
 
-    /// <summary>Extracts static-host requests, ignoring missing or invalid type arguments.</summary>
-    /// <param name="context">The semantic context for the candidate attribute.</param>
+    /// <summary>Extracts the static-host requests in one compilation unit, ignoring missing or invalid type arguments.</summary>
+    /// <param name="context">The attribute applications the compiler bound to the request attribute.</param>
     /// <param name="cancellationToken">A token that cancels the resolution.</param>
-    /// <returns>The requested host, or <see langword="null"/> when the attribute names nothing usable.</returns>
-    internal static StaticTargetModel? Extract(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+    /// <returns>The requested hosts.</returns>
+    internal static EquatableArray<StaticTargetModel> Extract(
+        GeneratorAttributeSyntaxContext context,
+        CancellationToken cancellationToken)
     {
-        var attribute = (AttributeSyntax)context.Node;
-        return attribute.ArgumentList is { Arguments.Count: 1 } arguments
-            && arguments.Arguments[0].Expression is TypeOfExpressionSyntax typeOfExpression
-            && context.SemanticModel.GetSymbolInfo(typeOfExpression.Type, cancellationToken).Symbol
-                is INamedTypeSymbol host
-            ? Create(
+        var attributes = context.Attributes;
+        var models = new List<StaticTargetModel>(attributes.Length);
+        var supportsNullableAnnotations = LanguageSupport.SupportsNullableAnnotations(context.SemanticModel.SyntaxTree);
+        var wellKnownTypes = WellKnownTypes.From(context.SemanticModel.Compilation);
+        foreach (var attribute in attributes)
+        {
+            // netstandard2.0 has no System.Index, so a list pattern cannot be used here.
+            if (attribute.ConstructorArguments.Length != 1
+                || attribute.ConstructorArguments[0].Value is not INamedTypeSymbol host)
+            {
+                continue;
+            }
+
+            models.Add(Create(
                 host.OriginalDefinition,
-                LocationInfo.From(attribute.GetLocation()),
-                LanguageSupport.SupportsNullableAnnotations(context.SemanticModel.SyntaxTree),
-                WellKnownTypes.From(context.SemanticModel.Compilation),
-                cancellationToken)
-            : null;
-    }
+                LocationInfo.From(attribute.ApplicationSyntaxReference, cancellationToken),
+                supportsNullableAnnotations,
+                wellKnownTypes,
+                cancellationToken));
+        }
 
-    /// <summary>Determines whether an attribute is written with this generator's request name.</summary>
-    /// <param name="name">The attribute name as written.</param>
-    /// <returns><see langword="true"/> when the name matches, with or without the suffix.</returns>
-    private static bool IsRequestAttributeName(NameSyntax name)
-    {
-        var identifier = SelectRightmostIdentifier(name);
-        return identifier is Constants.StaticRequestAttributeName
-            or Constants.StaticRequestAttributeQualifiedName;
+        return models.Count == 0 ? EquatableArray<StaticTargetModel>.Empty : new([.. models]);
     }
-
-    /// <summary>Gets the last identifier of a possibly qualified attribute name.</summary>
-    /// <param name="name">The attribute name as written.</param>
-    /// <returns>The rightmost identifier, or an empty string for a name with none.</returns>
-    private static string SelectRightmostIdentifier(NameSyntax name) => name switch
-    {
-        IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-        QualifiedNameSyntax qualified => SelectRightmostIdentifier(qualified.Right),
-        AliasQualifiedNameSyntax aliased => aliased.Name.Identifier.ValueText,
-        _ => string.Empty,
-    };
 
     /// <summary>Builds the model for a static host, reporting a diagnostic instead when the host is generic.</summary>
     /// <param name="host">The host to expose, reduced to its original definition.</param>

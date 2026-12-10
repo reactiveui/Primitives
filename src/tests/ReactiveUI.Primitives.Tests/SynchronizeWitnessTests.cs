@@ -4,6 +4,7 @@
 
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -22,7 +23,7 @@ public class SynchronizeWitnessTests
     [Test]
     public async Task ForwardsEachNotificationToTheDownstreamObserver()
     {
-        Recorder<int> recorder = new();
+        RecordingWitness<int> recorder = new();
         SynchronizeWitness<int> sink = new(recorder);
         InvalidOperationException error = new("boom");
         sink.OnNext(1);
@@ -118,7 +119,7 @@ public class SynchronizeWitnessTests
     [Test]
     public async Task ObjectGatedSynchronizeForwardsTheSourceSequence()
     {
-        Recorder<int> recorder = new();
+        RecordingWitness<int> recorder = new();
         SynchronizeObjectSignal<int> signal = new(new ImmediateSource<int>(1, Second, Third), new object());
 
         using var subscription = signal.Subscribe(recorder);
@@ -134,7 +135,7 @@ public class SynchronizeWitnessTests
     public async Task ObjectGatedSynchronizeForwardsErrorsAndRejectsANullObserver()
     {
         InvalidOperationException expected = new("object-gate");
-        Recorder<int> recorder = new();
+        RecordingWitness<int> recorder = new();
         SynchronizeObjectSignal<int> signal = new(
             new ScriptedObservable<int>(observer =>
             {
@@ -157,7 +158,7 @@ public class SynchronizeWitnessTests
     public async Task ObjectGatedSynchronizeDisposesTheUpstreamSubscriptionOnce()
     {
         RecordingDisposable upstream = new();
-        SynchronizeObjectWitness<int> witness = new(new Recorder<int>(), new object());
+        SynchronizeObjectWitness<int> witness = new(new RecordingWitness<int>(), new object());
         witness.SetSubscription(upstream);
 
         witness.Dispose();
@@ -196,7 +197,7 @@ public class SynchronizeWitnessTests
     [Test]
     public async Task SynchronizeWithAnObjectGateForwardsTheSourceSequence()
     {
-        Recorder<int> recorder = new();
+        RecordingWitness<int> recorder = new();
 
         using var subscription = new ImmediateSource<int>(1, Second, Third)
             .Synchronize(new object())
@@ -217,33 +218,6 @@ public class SynchronizeWitnessTests
 #else
         return Monitor.IsEntered(gate);
 #endif
-    }
-
-    /// <summary>An observer that records all values, errors, and completion counts.</summary>
-    /// <typeparam name = "T">The type of the observed values.</typeparam>
-    private sealed class Recorder<T> : IObserver<T>
-    {
-        /// <summary>Gets the recorded values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets the recorded errors.</summary>
-        public List<Exception> Errors { get; } = [];
-
-        /// <summary>Gets the number of completion callbacks observed.</summary>
-        public int Completed { get; private set; }
-
-        /// <inheritdoc/>
-        public void OnCompleted() => Completed++;
-
-        /// <inheritdoc/>
-        /// <param name = "error">The error to record.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <inheritdoc/>
-        /// <param name = "value">The value to record.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
     }
 
     /// <summary>A synchronous observable that emits a fixed set of values then completes.</summary>

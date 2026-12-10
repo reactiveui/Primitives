@@ -61,12 +61,10 @@ public sealed class FoldSignal<TSource, TAccumulate> : IObservable<TAccumulate>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(accumulator);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TAccumulate>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TAccumulate>.Instance,
-            _ => new FoldSignal<TSource, TAccumulate>(source, seed, accumulator),
-        };
+        return EmptyOrNever.Map(
+            source,
+            (seed, accumulator),
+            static (s, a) => new FoldSignal<TSource, TAccumulate>(s, a.seed, a.accumulator));
     }
 
     /// <inheritdoc/>

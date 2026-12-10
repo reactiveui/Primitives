@@ -19,13 +19,13 @@
     <PackageTags>reactiveui;primitives;system.reactive;source-generator;analyzer;observable;events</PackageTags>
   </PropertyGroup>
 
-  <!-- Roslyn 4.8.0 baseline (VS 2022 17.8, .NET 8.0.1xx SDK). The generator ships in the version-less
-       analyzers/dotnet/cs folder, and a compiler refuses to load a generator built against a newer Roslyn
-       than itself, so 4.8.0 is what keeps .NET 8 SDK consumers working. Only APIs present in Roslyn 4.8
-       may be used here. This is the generator's one dependency; System.Collections.Immutable arrives
-       through it, at the version that compiler already carries. -->
+  <!-- Roslyn 4.14 (VS 2022 17.14, .NET 9.0.3xx SDK) is the oldest compiler this generator supports. It ships in
+       the version-less analyzers/dotnet/cs folder, and a compiler refuses to load a generator built against a
+       newer Roslyn than itself, so the central 4.14 reference sets that floor. Only APIs present in Roslyn 4.14
+       may be used here. This is the generator's one dependency; System.Collections.Immutable arrives through
+       it, at the version that compiler already carries. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="4.8.0" PrivateAssets="all"/>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
   </ItemGroup>
 
   <!-- Records need this marker type, which netstandard2.0 does not carry. -->

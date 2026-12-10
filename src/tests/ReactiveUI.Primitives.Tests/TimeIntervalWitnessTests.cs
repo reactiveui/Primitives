@@ -19,7 +19,7 @@ public sealed class TimeIntervalWitnessTests
     {
         RecordingWitness<TimeInterval<int>> observer = new();
         using TimeIntervalWitness<int> witness = new(observer, new VirtualClock());
-        BooleanDisposable subscription = new();
+        FlagDisposable subscription = new();
         InvalidOperationException error = new("source failure");
         witness.SetSubscription(subscription);
 

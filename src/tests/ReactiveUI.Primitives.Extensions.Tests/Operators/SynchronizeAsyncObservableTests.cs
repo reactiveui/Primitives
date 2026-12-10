@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Extensions.Operators;
 
@@ -10,6 +11,15 @@ namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 /// <summary>Tests synchronization acknowledgements and notification handling after termination.</summary>
 public class SynchronizeAsyncObservableTests
 {
+    /// <summary>Message used for synthesised source exceptions across the error-propagation tests.</summary>
+    private const string SourceErrorMessage = "source error";
+
+    /// <summary>Sample value 1 used by the predicate-walk tests.</summary>
+    private const int Sample1 = 1;
+
+    /// <summary>Sample value 2 used by the predicate-walk tests.</summary>
+    private const int Sample2 = 2;
+
     /// <summary>Verifies disposal completes an acknowledgement published after the disposal step.</summary>
     /// <returns>A task representing the asynchronous test operation.</returns>
     [Test]
@@ -128,5 +138,52 @@ public class SynchronizeAsyncObservableTests
                 () => throw completeFailure));
         _ = Assert.Throws<InvalidOperationException>(() => source2.Observer.OnCompleted());
         await Assert.That(source2.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies <c>SynchronizeAsync</c> forwards source errors to the downstream observer.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSynchronizeAsyncSourceErrors_ThenForwardsError()
+    {
+        Subject<int> subject = new();
+        Exception? caught = null;
+        InvalidOperationException expected = new(SourceErrorMessage);
+        using var sub = subject.SynchronizeAsync().Subscribe(
+            static _ => { },
+            ex => caught = ex);
+        subject.OnError(expected);
+        await Assert.That(caught).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Verifies <c>SynchronizeAsync</c> forwards completion to the downstream observer.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSynchronizeAsyncSourceCompletes_ThenForwardsCompletion()
+    {
+        Subject<int> subject = new();
+        var completed = false;
+        using var sub = subject.SynchronizeAsync().Subscribe(
+            static _ => { },
+            () => completed = true);
+        subject.OnCompleted();
+        await Assert.That(completed).IsTrue();
+    }
+
+    /// <summary>Verifies that disposing a <c>SynchronizeAsync</c> subscription suppresses subsequent emissions.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSynchronizeAsyncDisposed_ThenSuppressesSubsequentEmissions()
+    {
+        Subject<int> subject = new();
+        var emissions = 0;
+        var sub = subject.SynchronizeAsync().Subscribe(tuple =>
+        {
+            _ = Interlocked.Increment(ref emissions);
+            tuple.Sync.Dispose();
+        });
+        sub.Dispose();
+        subject.OnNext(Sample1);
+        subject.OnNext(Sample2);
+        await Assert.That(emissions).IsEqualTo(0);
     }
 }

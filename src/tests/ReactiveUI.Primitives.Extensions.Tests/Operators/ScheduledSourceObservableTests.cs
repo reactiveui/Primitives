@@ -4,6 +4,8 @@
 
 using System.Reactive.Subjects;
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Extensions.Operators;
+using ReactiveUI.Primitives.Tests.Shared;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
@@ -94,5 +96,77 @@ public class ScheduledSourceObservableTests
         subject.OnNext(Sentinel);
         scheduler.AdvanceBy(AdvancePastWindowTicks);
         await Assert.That(caught).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Disposing the subscription cancels values that are still waiting on the sequencer.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenDisposedWhileValuesWait_ThenTheyAreNeverDelivered()
+    {
+        // A raw observer: the lambda Subscribe overloads stop forwarding after disposal themselves and would hide a leak.
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        ProtocolWitness<int> witness = new();
+        var sub = ((IObservable<int>)subject).Schedule(TimeSpan.FromTicks(WindowTicks), scheduler).Subscribe(witness);
+        subject.OnNext(Sentinel);
+
+        sub.Dispose();
+        witness.MarkDisposed();
+        scheduler.AdvanceBy(AdvancePastWindowTicks);
+
+        await Assert.That(witness.Values).IsEqualTo(0);
+        await Assert.That(witness.FollowedTheRules).IsTrue();
+        await Assert.That(subject.HasObservers).IsFalse();
+    }
+
+    /// <summary>
+    /// A value whose work had already started when the subscription was disposed is dropped: the action does not run and
+    /// nothing reaches the observer. Only a dispose that races the sequencer's thread reaches this, so the test calls
+    /// the witness directly to make it repeatable.
+    /// </summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenWorkStartsAfterDisposal_ThenTheValueIsDropped()
+    {
+        ProtocolWitness<int> witness = new();
+        var actionRuns = 0;
+        ScheduledSourceObservable<int>.ScheduledSourceWitness sink = new(
+            witness,
+            ScheduleConfig<int>.Immediate(new VirtualClock()).WithAction(_ => actionRuns++));
+
+        sink.Dispose();
+        witness.MarkDisposed();
+        sink.Emit(new(), Sentinel);
+
+        await Assert.That(actionRuns).IsEqualTo(0);
+        await Assert.That(witness.Values).IsEqualTo(0);
+        await Assert.That(witness.FollowedTheRules).IsTrue();
+    }
+
+    /// <summary>
+    /// After the transform throws, the error is the last notification: values already waiting are dropped, and the
+    /// source is unsubscribed.
+    /// </summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenScheduledTransformThrows_ThenLaterValuesAreNotDelivered()
+    {
+        // A raw observer: the lambda Subscribe overloads ignore calls after an error themselves and would hide one.
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        ProtocolWitness<int> witness = new();
+        InvalidOperationException expected = new("transform-threw");
+        using var sub = ((IObservable<int>)subject)
+            .Schedule(TimeSpan.FromTicks(WindowTicks), scheduler, v => v == Sentinel ? throw expected : v)
+            .Subscribe(witness);
+        subject.OnNext(Sentinel);
+        subject.OnNext(Sentinel + 1);
+
+        scheduler.AdvanceBy(AdvancePastWindowTicks);
+
+        await Assert.That(witness.Terminals).IsEqualTo(1);
+        await Assert.That(witness.Values).IsEqualTo(0);
+        await Assert.That(witness.FollowedTheRules).IsTrue();
+        await Assert.That(subject.HasObservers).IsFalse();
     }
 }

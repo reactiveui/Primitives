@@ -8,6 +8,10 @@
 namespace System.Diagnostics.CodeAnalysis;
 
 /// <summary>Specifies that <see langword="null"/> is allowed as an input even if the corresponding type disallows it.</summary>
+/// <remarks>
+/// Excluded from coverage because this file compiles only when <c>!NETCOREAPP3_0_OR_GREATER &amp;&amp; !NETSTANDARD2_1_OR_GREATER</c>, so it never
+/// exists in the net10.0 and net11.0 builds that coverage runs on. On older frameworks it stands in for the runtime type.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 [DebuggerNonUserCode]
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Parameter | AttributeTargets.Property)]

@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\ReactiveUI.Disposables\ReactiveUI.Disposables.csproj"/>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\QueuedSynchronizationContext.cs" Link="Shared\QueuedSynchronizationContext.cs"/>
+  </ItemGroup>
+
 </Project>

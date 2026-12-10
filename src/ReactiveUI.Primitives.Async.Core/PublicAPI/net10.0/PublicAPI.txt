@@ -1123,24 +1123,6 @@ namespace ReactiveUI.Primitives.Async.Advanced
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public void Start() { }
     }
-    [System.Diagnostics.DebuggerDisplay("AsyncPredicateStopCoordinator<T>: {_witness}")]
-    public sealed class AsyncPredicateStopCoordinator<T> : ReactiveUI.Primitives.Async.IWitnessAsync<T>
-    {
-        public AsyncPredicateStopCoordinator(ReactiveUI.Primitives.Async.Advanced.AsyncPredicateStopSignal<T> parent, ReactiveUI.Primitives.Async.IObserverAsync<T> observer) { }
-        ReactiveUI.Primitives.Async.WitnessAsyncState ReactiveUI.Primitives.Async.IWitnessState.Witness { get; }
-        public System.Threading.Tasks.ValueTask DisposeAsync() { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnCompletedAsync(ReactiveUI.Primitives.Result result) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnErrorResumeAsync(System.Exception error, System.Threading.CancellationToken cancellationToken) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnNextAsync(T value, System.Threading.CancellationToken cancellationToken) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<T>.OnCompletedAsyncCore(ReactiveUI.Primitives.Result result) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<T>.OnErrorResumeAsyncCore(System.Exception error, System.Threading.CancellationToken cancellationToken) { }
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<T>.OnNextAsyncCore(T value, System.Threading.CancellationToken cancellationToken) { }
-    }
     [System.Diagnostics.DebuggerDisplay("AsyncPredicateStopSignal: AsyncPredicate = {AsyncPredicate}")]
     public sealed class AsyncPredicateStopSignal<T> : ReactiveUI.Primitives.Async.IObservableAsync<T>
     {
@@ -2490,6 +2472,7 @@ namespace ReactiveUI.Primitives.Async.Advanced
     [System.Diagnostics.DebuggerDisplay("PredicateStopCoordinator<T>: {_witness}")]
     public sealed class PredicateStopCoordinator<T> : ReactiveUI.Primitives.Async.IWitnessAsync<T>
     {
+        public PredicateStopCoordinator(ReactiveUI.Primitives.Async.Advanced.AsyncPredicateStopSignal<T> parent, ReactiveUI.Primitives.Async.IObserverAsync<T> observer) { }
         public PredicateStopCoordinator(ReactiveUI.Primitives.Async.Advanced.PredicateStopSignal<T> parent, ReactiveUI.Primitives.Async.IObserverAsync<T> observer) { }
         ReactiveUI.Primitives.Async.WitnessAsyncState ReactiveUI.Primitives.Async.IWitnessState.Witness { get; }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
@@ -3457,24 +3440,6 @@ namespace ReactiveUI.Primitives.Async.Advanced
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public System.Threading.Tasks.ValueTask OnNextAsync(TSource value, System.Threading.CancellationToken cancellationToken) { }
     }
-    [System.Diagnostics.DebuggerDisplay("SyncLatestIndexedWitness: {_witness}")]
-    public sealed class SyncLatestIndexedWitness<TSource, TResult> : ReactiveUI.Primitives.Async.IWitnessAsync<TSource>
-    {
-        public SyncLatestIndexedWitness(ReactiveUI.Primitives.Async.Advanced.ISyncLatestCoordinator<TResult> parent, int sourceBit, System.Action<TSource> recordValue) { }
-        ReactiveUI.Primitives.Async.WitnessAsyncState ReactiveUI.Primitives.Async.IWitnessState.Witness { get; }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask DisposeAsync() { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnCompletedAsync(ReactiveUI.Primitives.Result result) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnErrorResumeAsync(System.Exception error, System.Threading.CancellationToken cancellationToken) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public System.Threading.Tasks.ValueTask OnNextAsync(TSource value, System.Threading.CancellationToken cancellationToken) { }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<TSource>.OnCompletedAsyncCore(ReactiveUI.Primitives.Result result) { }
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<TSource>.OnErrorResumeAsyncCore(System.Exception error, System.Threading.CancellationToken cancellationToken) { }
-        System.Threading.Tasks.ValueTask ReactiveUI.Primitives.Async.IWitnessAsync<TSource>.OnNextAsyncCore(TSource value, System.Threading.CancellationToken cancellationToken) { }
-    }
     [System.Diagnostics.DebuggerDisplay("SyncLatestLifecycle: SourceCount = {Subscriptions.Length}, HasDisposed = {HasDisposed}")]
     public sealed class SyncLatestLifecycle<TResult> : System.IAsyncDisposable
     {
@@ -3493,7 +3458,7 @@ namespace ReactiveUI.Primitives.Async.Advanced
     }
     public static class SyncLatestSlot
     {
-        public static ReactiveUI.Primitives.Async.Advanced.SyncLatestIndexedWitness<TSource, TResult> CreateWitness<TSource, TResult>(ReactiveUI.Primitives.Async.Advanced.ISyncLatestCoordinator<TResult> coordinator, int sourceIndex, System.Action<TSource> recordValue) { }
+        public static ReactiveUI.Primitives.Async.Advanced.SyncLatestWitness<TSource, TResult> CreateWitness<TSource, TResult>(ReactiveUI.Primitives.Async.Advanced.ISyncLatestCoordinator<TResult> coordinator, int sourceIndex, System.Action<TSource> recordValue) { }
         public static System.Threading.Tasks.ValueTask<System.IAsyncDisposable> SubscribeToSlotAsync<TSource, TResult>(ReactiveUI.Primitives.Async.IObservableAsync<TSource> source, ReactiveUI.Primitives.Async.Advanced.ISyncLatestCoordinator<TResult> coordinator, int sourceIndex, System.Action<TSource> recordValue, System.Threading.CancellationToken cancellationToken) { }
     }
     [System.Diagnostics.DebuggerDisplay("SyncLatestWitness: {_witness}")]
@@ -4206,7 +4171,6 @@ namespace ReactiveUI.Primitives.Async.Helpers
     }
     public static class FireAndForgetHelper
     {
-        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         public static void Run(System.Func<System.Threading.Tasks.ValueTask> action) { }
     }
     public static class SubscriptionHelper

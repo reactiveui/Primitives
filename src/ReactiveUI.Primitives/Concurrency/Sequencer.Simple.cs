@@ -83,12 +83,11 @@ public static partial class Sequencer
                 return;
             }
 
+            // Taking the action decides the race with Dispose. A Dispose that lands after this point is the documented
+            // best-effort case and cannot stop the action.
             var state = _state;
             _state = default!;
-            if (!IsDisposed)
-            {
-                action(state);
-            }
+            action(state);
         }
     }
 
@@ -145,13 +144,10 @@ public static partial class Sequencer
                 return;
             }
 
+            // Taking the action decides the race with Dispose. A Dispose that lands after this point is the documented
+            // best-effort case, and ReleaseCanceledResult disposes whatever the action returns.
             var state = _state;
             _state = default!;
-            if (IsDisposed)
-            {
-                return;
-            }
-
             var disposable = action(_scheduler, state) ?? EmptyDisposable.Instance;
             var previous = Interlocked.CompareExchange(ref _disposable, disposable, null);
             if (previous is not null)

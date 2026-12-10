@@ -83,6 +83,36 @@ internal record struct PendingNotifications<TItem>
         }
     }
 
+    /// <summary>Queues an item unless a terminal notification has been requested or <paramref name="limit"/> items are already queued.</summary>
+    /// <param name="item">The item to queue.</param>
+    /// <param name="limit">The most items the queue may hold.</param>
+    /// <returns>Whether the item was queued, refused after a terminal notification, or refused because the queue is full.</returns>
+    internal PendingEnqueue TryEnqueue(TItem item, int limit)
+    {
+        var taken = false;
+        _gate.Enter(ref taken);
+        try
+        {
+            if (Volatile.Read(ref _terminal) != NoTerminal)
+            {
+                return PendingEnqueue.Refused;
+            }
+
+            if (_count >= limit)
+            {
+                return PendingEnqueue.Full;
+            }
+
+            (_items ??= new()).Enqueue(item);
+            Volatile.Write(ref _count, _count + 1);
+            return PendingEnqueue.Queued;
+        }
+        finally
+        {
+            _gate.Exit(useMemoryBarrier: false);
+        }
+    }
+
     /// <summary>Requests the terminal notification; only the first request counts.</summary>
     /// <param name="error">The error to deliver, or <see langword="null"/> to complete.</param>
     /// <returns><see langword="true"/> when this was the first request.</returns>
@@ -114,6 +144,22 @@ internal record struct PendingNotifications<TItem>
         try
         {
             Volatile.Write(ref _terminal, TerminalTaken);
+            _items = null;
+            Volatile.Write(ref _count, 0);
+        }
+        finally
+        {
+            _gate.Exit(useMemoryBarrier: false);
+        }
+    }
+
+    /// <summary>Drops the queued items and keeps any requested terminal notification.</summary>
+    internal void ClearItems()
+    {
+        var taken = false;
+        _gate.Enter(ref taken);
+        try
+        {
             _items = null;
             Volatile.Write(ref _count, 0);
         }

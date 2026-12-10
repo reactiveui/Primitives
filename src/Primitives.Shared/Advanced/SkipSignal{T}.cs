@@ -57,10 +57,11 @@ public sealed class SkipSignal<T> : IObservable<T>
             return source;
         }
 
+        // A RangeSignal can only match when T is int: value-type sequences have no covariant view.
         return source switch
         {
             ImmutableEmptySignal<T> or ImmutableNeverSignal<T> => source,
-            RangeSignal range when typeof(T) == typeof(int) =>
+            RangeSignal range =>
                 count >= range.Count
                     ? ImmutableEmptySignal<T>.Instance
                     : Unsafe.As<IObservable<T>>(new RangeSignal(range.Start + count, range.Count - count)),

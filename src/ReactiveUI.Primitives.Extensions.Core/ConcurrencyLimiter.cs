@@ -137,7 +137,6 @@ public sealed class ConcurrencyLimiter<T>(IEnumerable<Task<T>> taskFunctions, in
     /// <summary>Registers result delivery for the pending task.</summary>
     /// <param name="task">The pending task.</param>
     /// <param name="subscription">The result recipient.</param>
-    [ExcludeFromCodeCoverage]
     private static void RegisterCompletion(Task<T> task, Subscription subscription) =>
         _ = task.ContinueWith(
             static (completed, state) =>

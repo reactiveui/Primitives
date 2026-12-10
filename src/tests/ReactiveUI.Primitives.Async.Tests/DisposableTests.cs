@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using ReactiveUI.Primitives.Async.Disposables;
 
 namespace ReactiveUI.Primitives.Async.Tests;
@@ -10,6 +11,9 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// <summary>Tests for DisposableAsync, CompositeDisposableAsync, SingleAssignmentDisposableAsync, and SerialDisposableAsync.</summary>
 public partial class DisposableTests
 {
+    /// <summary>The most disposals a generated case makes.</summary>
+    private const int MaxGeneratedDisposals = 6;
+
     /// <summary>Tests DisposableAsync.Empty dispose does nothing.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -547,6 +551,22 @@ public partial class DisposableTests
         await asyncDisposable.DisposeAsync();
         await Assert.That(disposed).IsTrue();
     }
+
+    /// <summary>For any number of asynchronous disposals, the wrapper forwards each one to the wrapped disposable.</summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task ToDisposableAsyncForwardsEveryDisposalForAnyCount() =>
+        await Assert.That(static () => Gen.Int[0, MaxGeneratedDisposals].SampleAsync(static async count =>
+        {
+            var disposals = 0;
+            var asyncDisposable = new TestSyncDisposable(() => disposals++).ToDisposableAsync();
+            for (var index = 0; index < count; index++)
+            {
+                await asyncDisposable.DisposeAsync();
+            }
+
+            return disposals == count;
+        })).ThrowsNothing();
 
     /// <summary>Tests CompositeDisposableAsync Clear disposes and removes all.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>

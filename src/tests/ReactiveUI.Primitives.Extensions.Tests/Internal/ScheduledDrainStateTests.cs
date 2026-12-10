@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Extensions.Internal;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Internal;
@@ -64,15 +65,5 @@ public sealed class ScheduledDrainStateTests
         public void Drain()
         {
         }
-    }
-
-    /// <summary>Counts how many times it is disposed.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of dispose calls.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

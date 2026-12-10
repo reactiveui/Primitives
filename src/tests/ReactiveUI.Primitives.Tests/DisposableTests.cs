@@ -147,7 +147,7 @@ public class DisposableTests
         multiple.Dispose();
         multiple.Dispose();
         using CancellationTokenSource cts = new();
-        CancellationDisposable cancellation = new(cts);
+        CancellingDisposable cancellation = new(cts);
         cancellation.Dispose();
         cancellation.Dispose();
         await Assert.That(cts.IsCancellationRequested).IsTrue();
@@ -234,7 +234,7 @@ public class DisposableTests
     /// <returns>A task representing the asynchronous operation.</returns>
     private static async Task AssertDisposableLifecycleBranches()
     {
-        BooleanDisposable boolean = new();
+        FlagDisposable boolean = new();
         await Assert.That(boolean.IsDisposed).IsFalse();
         boolean.Dispose();
         await Assert.That(boolean.IsDisposed).IsTrue();

@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Core;
 /// <summary>Represents a value captured at a scheduler timestamp.</summary>
 /// <typeparam name="T">The captured value type.</typeparam>
 [Serializable]
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("Moment<{typeof(T).Name,nq}>: {ToString(),nq}")]
 public readonly struct Moment<T> : IEquatable<Moment<T>>
 {
     /// <summary>Initializes a new instance of the <see cref="Moment{T}"/> struct.</summary>
@@ -27,11 +27,6 @@ public readonly struct Moment<T> : IEquatable<Moment<T>>
 
     /// <summary>Gets the scheduler timestamp.</summary>
     public DateTimeOffset Timestamp { get; }
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Compares two timestamped values for equality.</summary>
     /// <param name="first">First value.</param>

@@ -257,6 +257,52 @@ public record struct SerializedDelivery<T>
         DeliveryGate.Exit(ref _gate, drain);
     }
 
+    /// <summary>Drops the queued values and keeps a terminal notification that is already queued.</summary>
+    /// <remarks>It never waits, so a value already taken for delivery on another thread can still arrive after it returns.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void DropQueuedValues() => _pending.ClearItems();
+
+    /// <summary>Delivers a value like <see cref="OnNext{TDrain}"/>, refusing it when <paramref name="maxPending"/> values are already queued.</summary>
+    /// <typeparam name="TDrain">The drain type.</typeparam>
+    /// <param name="observer">The downstream observer.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="drain">Drains queued notifications into the same observer.</param>
+    /// <param name="maxPending">The most values the queue may hold.</param>
+    /// <returns><see langword="false"/> when the queue was full and the value was refused; otherwise, <see langword="true"/>.</returns>
+    /// <remarks>
+    /// Only a non-reentrant delivery takes a queue limit (the <c>Serialize</c> operator), so this skips the nested-entry
+    /// path that <see cref="OnNext{TDrain}"/> offers reentrant deliveries.
+    /// </remarks>
+    internal bool TryOnNext<TDrain>(IObserver<T> observer, T value, TDrain drain, int maxPending)
+        where TDrain : IDrainTarget
+    {
+        Debug.Assert(!_reentrant, "A queue limit is only supported on a non-reentrant delivery.");
+        if (!_pending.HasItems && DeliveryGate.TryEnter(ref _gate))
+        {
+            DeliverEntered(observer, value, drain);
+            return true;
+        }
+
+        switch (_pending.TryEnqueue(value, maxPending))
+        {
+            case PendingEnqueue.Queued:
+            {
+                DeliveryGate.Signal(ref _gate, drain);
+                return true;
+            }
+
+            case PendingEnqueue.Full:
+            {
+                return false;
+            }
+
+            default:
+            {
+                return true;
+            }
+        }
+    }
+
     /// <summary>Reads the initial value with nested delivery suspended, so a value raised by the read is queued behind it.</summary>
     /// <typeparam name="TReader">The reader type.</typeparam>
     /// <param name="reader">Reads the initial value.</param>

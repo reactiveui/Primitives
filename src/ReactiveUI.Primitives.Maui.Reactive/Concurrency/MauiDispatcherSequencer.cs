@@ -91,29 +91,17 @@ public sealed class MauiDispatcherSequencer : LocalScheduler, IThreadAffineSeque
     /// <param name="main">The shared main-thread scheduler, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The scheduler for <paramref name="dispatcher"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
-    internal static MauiDispatcherSequencer For(IDispatcher dispatcher, MauiDispatcherSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcher);
-
-        return main is not null && ReferenceEquals(main.Dispatcher, dispatcher)
-            ? main
-            : ByDispatcher.GetValue(dispatcher, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static MauiDispatcherSequencer For(IDispatcher dispatcher, MauiDispatcherSequencer? main) =>
+        SequencerLookup.For(dispatcher, main, main?.Dispatcher, ByDispatcher, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread scheduler for the application's dispatcher, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared scheduler.</param>
     /// <param name="applicationDispatcher">The application's dispatcher, or <see langword="null"/> when no application exists.</param>
     /// <returns>The shared scheduler, or <see langword="null"/> when <paramref name="applicationDispatcher"/> is <see langword="null"/>.</returns>
-    internal static MauiDispatcherSequencer? BindMain(ref MauiDispatcherSequencer? slot, IDispatcher? applicationDispatcher)
-    {
-        if (applicationDispatcher is null)
-        {
-            return null;
-        }
-
-        MauiDispatcherSequencer created = new(applicationDispatcher);
-        return Interlocked.CompareExchange(ref slot, created, null) ?? created;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static MauiDispatcherSequencer? BindMain(ref MauiDispatcherSequencer? slot, IDispatcher? applicationDispatcher) =>
+        SequencerLookup.BindMain(ref slot, applicationDispatcher, static key => new MauiDispatcherSequencer(key));
 
     /// <summary>Returns the application's dispatcher, which MAUI resolves on the UI thread while it starts the application.</summary>
     /// <param name="application">The running platform application, or <see langword="null"/> before it exists.</param>

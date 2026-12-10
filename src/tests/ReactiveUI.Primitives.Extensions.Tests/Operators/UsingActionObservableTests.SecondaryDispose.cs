@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
@@ -64,15 +65,5 @@ public partial class UsingActionObservableTests
             DisposeAttempts++;
             _onDispose();
         }
-    }
-
-    /// <summary>Disposable that simply counts dispose invocations without throwing.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref="Dispose"/> has been invoked.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

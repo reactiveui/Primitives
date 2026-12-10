@@ -8,7 +8,7 @@ using Rx = System.Reactive.Linq.Observable;
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
 /// <summary>Checks fallback selection for empty, nonempty and failed sources.</summary>
-public class SwitchIfEmptyObservableTests
+public partial class SwitchIfEmptyObservableTests
 {
     /// <summary>The maximum length of a source or fallback.</summary>
     private const int InputLimit = 20;

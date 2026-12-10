@@ -5,6 +5,11 @@
 namespace ReactiveUI.Primitives.ObservableEvents.CodeGeneration;
 
 /// <summary>Declares the generic activation placeholder and static-host attribute.</summary>
+/// <remarks>
+/// Each type carries <c>Microsoft.CodeAnalysis.EmbeddedAttribute</c>, so an assembly sees only its own copy, even when
+/// another assembly that uses the generator grants it <c>InternalsVisibleTo</c>. Without it, two copies of the
+/// extensions class would make every <c>Events()</c> call ambiguous.
+/// </remarks>
 internal static class ActivationSource
 {
     /// <summary>The source text added to every compilation.</summary>
@@ -13,6 +18,7 @@ internal static class ActivationSource
         namespace ReactiveUI.Primitives.ObservableEvents
         {
             /// <summary>Requests observable wrappers for public static events on a type.</summary>
+            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
             [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
             internal sealed class GenerateStaticEventObservablesAttribute : global::System.Attribute
             {
@@ -25,6 +31,7 @@ internal static class ActivationSource
             }
 
             /// <summary>Contains activation extensions used by the observable-event generator.</summary>
+            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
             internal static partial class ObservableGeneratorExtensions
             {
                 /// <summary>Requests observable wrappers for the receiver's public events.</summary>
@@ -35,6 +42,7 @@ internal static class ActivationSource
             }
 
             /// <summary>Placeholder returned until a strongly typed event wrapper is generated.</summary>
+            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
             internal readonly struct NullEvents
             {
             }

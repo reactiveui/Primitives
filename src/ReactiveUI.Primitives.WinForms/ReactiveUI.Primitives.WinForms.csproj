@@ -7,6 +7,12 @@
     <PackageTags>system.reactive;rx;reactive;primitives;winforms;windows-forms;scheduler;sequencer</PackageTags>
   </PropertyGroup>
 
+  <!-- Sequencer lookup and control posting shared with the System.Reactive flavour (REACTIVE_SHIM picks the namespace). -->
+  <ItemGroup>
+    <Compile Include="..\Primitives.Platform.Shared\**\*.cs" Link="Primitives.Platform.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+    <Compile Include="..\Primitives.WinForms.Shared\**\*.cs" Link="Primitives.WinForms.Shared\%(RecursiveDir)%(Filename)%(Extension)"/>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ReactiveUI.Primitives\ReactiveUI.Primitives.csproj"/>
   </ItemGroup>

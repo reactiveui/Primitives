@@ -194,10 +194,22 @@ public static partial class LinqExtensions
         /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
         /// <remarks>
         /// A notification that arrives while another thread is delivering is queued behind it instead of blocking, so an
-        /// observer that marshals to a producer's thread cannot deadlock that producer.
+        /// observer that marshals to a producer's thread cannot deadlock that producer. At most 65,536 notifications may
+        /// wait behind a running delivery; one more ends the sequence with an error.
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IObservable<T> Serialize() => new SerializeSignal<T>(source);
+
+        /// <summary>Delivers concurrent notifications one at a time without holding a lock while the observer runs.</summary>
+        /// <param name="maxPending">
+        /// The most notifications that may wait behind a running delivery, or <see langword="null"/> for no limit. One
+        /// more ends the sequence with an <see cref="InvalidOperationException"/>.
+        /// </param>
+        /// <returns>A sequence that forwards the source notifications one at a time.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public IObservable<T> Serialize(int? maxPending) => new SerializeSignal<T>(source, maxPending);
 
         /// <summary>Serializes notifications with every sequence using the supplied gate.</summary>
         /// <param name="gate">The gate shared with other synchronized sequences.</param>

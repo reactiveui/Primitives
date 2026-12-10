@@ -8,6 +8,10 @@ using System.Runtime.CompilerServices;
 namespace ReactiveUI.Primitives.Internal;
 
 /// <summary>Polyfill for <c>ArgumentNullException.ThrowIfNull</c> on target frameworks that predate it.</summary>
+/// <remarks>
+/// Excluded from coverage because it is a polyfill: it mirrors the .NET 10/11 <c>ArgumentNullException.ThrowIfNull</c>
+/// exactly and must not change. It compiles into every package, and each package's guard tests exercise it.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 internal static class ArgumentExceptionHelper
 {

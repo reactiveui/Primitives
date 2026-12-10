@@ -209,6 +209,15 @@ public record struct DeliveryGateState
     /// changes the state between two reads.
     /// </summary>
     /// <returns><see langword="true"/> when the calling thread took the gate and must drain.</returns>
+    /// <remarks>
+    /// Excluded from coverage because only the loop back is unreachable on one thread: it runs when another thread
+    /// changes the gate between the take and the dirty mark, which no test can order without a hook in this loop.
+    /// The method holds only that loop. Each way out is covered: taking an idle gate
+    /// (<c>DeliveryGateTests.SignalWithinTheBudgetDrainsOnTheWaitingThread</c>), marking a running delivery dirty
+    /// (<c>SignalPastTheBudgetHandsWorkToTheDeliveringThread</c>) and finding it already dirty
+    /// (<c>HandOffOntoAnAlreadyDirtyDeliveryDrainsOnce</c>). <c>ZeroBudgetProducersDeliverEveryItemInOrder</c>
+    /// runs producers on several threads to exercise the race itself.
+    /// </remarks>
     [ExcludeFromCodeCoverage]
     private bool TakeIdleOrHandOff()
     {

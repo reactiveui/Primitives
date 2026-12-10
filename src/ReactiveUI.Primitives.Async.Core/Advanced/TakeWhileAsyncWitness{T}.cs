@@ -101,6 +101,8 @@ public sealed class TakeWhileAsyncWitness<T>(
             return;
         }
 
+        // A predicate may push into its own source on the same thread, which the witness gate allows, so two
+        // evaluations can both resolve false. Only the first completes downstream.
         if (Interlocked.Exchange(ref _terminated, 1) == 0)
         {
             await CompleteAndDisposeAsync().ConfigureAwait(false);

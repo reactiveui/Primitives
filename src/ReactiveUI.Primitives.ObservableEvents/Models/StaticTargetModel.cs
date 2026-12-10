@@ -19,4 +19,4 @@ internal sealed record StaticTargetModel(
     bool SupportsNullableAnnotations,
     EquatableArray<EventModel> Events,
     EquatableArray<DiagnosticInfo> Diagnostics,
-    LocationInfo? Location);
+    LocationInfo? Location) : ITargetIdentity;

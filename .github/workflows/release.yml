@@ -18,6 +18,17 @@ on:
         type: string
         default: ''
 
+      channel:
+        description: 'Release channel. none = stable RTM; alpha/beta/rc cut a pre-release (e.g. major + beta -> 6.0.0-beta.1, then 6.0.0-beta.2). Finalise by re-running with the same bump and channel=none.'
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - alpha
+          - beta
+          - rc
+
       sourceRef:
         description: 'Optional git ref (tag/branch/SHA) to release from. Leave blank to release from this branch (normally main).'
         required: false
@@ -26,13 +37,17 @@ on:
 
 permissions:
   contents: read
-  packages: read
+
+# Releases run one at a time and never cancel each other, so a tag or package is never left half published.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     permissions:
       contents: read # check out the code to build and pack
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-release.yml@895a7c625715d80cf763bcee60e5b68b99b30a8a # main
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-release.yml@315c13bb09d4fdc65e1c34d0daf96fb75f79a6a1 # main
     with:
       solutionFile: ReactiveUI.Primitives.slnf
       msbuildSolutionFile: ReactiveUI.Primitives.Uno.slnf
@@ -40,6 +55,7 @@ jobs:
       minverMinimumMajorMinor: '0.1'
       bump: ${{ inputs.version == '' && inputs.bump || '' }}
       versionOverride: ${{ inputs.version }}
+      preRelease: ${{ inputs.version == '' && inputs.channel != 'none' && inputs.channel || '' }}
       sourceRef: ${{ inputs.sourceRef }}
     secrets:
       CERTUM_USER_ID: ${{ secrets.CERTUM_USER_ID }}
@@ -47,12 +63,13 @@ jobs:
       CERTUM_CERT_FINGERPRINT: ${{ secrets.CERTUM_CERT_FINGERPRINT }}
 
   publish-nuget:
+    name: Publish to NuGet
     needs: release
     runs-on: ubuntu-latest
     environment:
       name: release
     permissions:
-      id-token: write
+      id-token: write # exchange an OIDC token for a NuGet trusted-publishing key
     steps:
       - name: Download signed packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -77,10 +94,11 @@ jobs:
         run: dotnet nuget push "*.nupkg" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
   create-release:
     permissions:
-      contents: write
+      contents: write # create the release and its tag
     needs: [release, publish-nuget]
-    uses: reactiveui/actions-common/.github/workflows/workflow-common-create-release.yml@895a7c625715d80cf763bcee60e5b68b99b30a8a # main
+    uses: reactiveui/actions-common/.github/workflows/workflow-common-create-release.yml@315c13bb09d4fdc65e1c34d0daf96fb75f79a6a1 # main
     with:
       version: ${{ needs.release.outputs.semver2 }}
       tag: ${{ needs.release.outputs.tag }}
       target: ${{ needs.release.outputs.sourceSha }}
+      prerelease: ${{ needs.release.outputs.prerelease == 'true' }}

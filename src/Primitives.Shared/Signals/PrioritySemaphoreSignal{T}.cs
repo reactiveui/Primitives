@@ -6,8 +6,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 #if REACTIVE_SHIM
+using ReactiveUI.Primitives.Reactive.Internal;
+
 namespace ReactiveUI.Primitives.Reactive.Signals;
 #else
+using ReactiveUI.Primitives.Internal;
+
 namespace ReactiveUI.Primitives.Signals;
 #endif
 
@@ -19,6 +23,9 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
 {
     /// <summary>The inner signal that receives values once capacity is available.</summary>
     private readonly ISignal<T> _inner;
+
+    /// <summary>The most values that may wait for capacity.</summary>
+    private readonly int _maxPending;
 
     /// <summary>Guards queue and terminal-state mutations.</summary>
     private readonly Lock _gate = new();
@@ -46,6 +53,7 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
 
     /// <summary>Initializes a new instance of the <see cref="PrioritySemaphoreSignal{T}"/> class.</summary>
     /// <param name="maxCount">The maximum number of values to forward before release is required.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is negative.</exception>
     public PrioritySemaphoreSignal(int maxCount)
         : this(maxCount, null)
     {
@@ -54,8 +62,25 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
     /// <summary>Initializes a new instance of the <see cref="PrioritySemaphoreSignal{T}"/> class.</summary>
     /// <param name="maxCount">The maximum number of values to forward before release is required.</param>
     /// <param name="sched">The sequencer used when emitting values to observers.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is negative.</exception>
+    /// <remarks>At most 65,536 values may wait for capacity; one more ends the signal with an error.</remarks>
     public PrioritySemaphoreSignal(int maxCount, ISequencer? sched)
+        : this(maxCount, sched, PendingLimits.DefaultMaxPending)
     {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="PrioritySemaphoreSignal{T}"/> class.</summary>
+    /// <param name="maxCount">The maximum number of values to forward before release is required.</param>
+    /// <param name="sched">The sequencer used when emitting values to observers.</param>
+    /// <param name="maxPending">
+    /// The most values that may wait for capacity, or <see langword="null"/> for no limit. One more value ends the
+    /// signal with an <see cref="InvalidOperationException"/>.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCount"/> is negative, or <paramref name="maxPending"/> is zero or negative.</exception>
+    public PrioritySemaphoreSignal(int maxCount, ISequencer? sched, int? maxPending)
+    {
+        ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(maxCount);
+        _maxPending = PendingLimits.Resolve(maxPending, nameof(maxPending));
         _inner = sched is not null ? new ScheduledSignal<T>(sched) : new Signal<T>();
         _maximumCount = maxCount;
     }
@@ -80,11 +105,13 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
     public bool IsDisposed => _inner.IsDisposed;
 
     /// <summary>Gets or sets the maximum number of values allowed through before release is required.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public int MaximumCount
     {
         get => Volatile.Read(ref _maximumCount);
         set
         {
+            ArgumentOutOfRangeExceptionHelper.ThrowIfNegative(value);
             Volatile.Write(ref _maximumCount, value);
             YieldUntilEmptyOrBlocked();
         }
@@ -183,9 +210,9 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
         }
     }
 
-    /// <summary>Queues a value while the signal accepts input.</summary>
+    /// <summary>Queues a value while the signal accepts input, or ends the signal with an error when the queue is full.</summary>
     /// <param name="value">The value to enqueue.</param>
-    /// <returns><see langword="true"/> when the value was queued; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> when the value was queued or the overflow error is waiting to be drained; otherwise, <see langword="false"/>.</returns>
     private bool Enqueue(T value)
     {
         lock (_gate)
@@ -196,7 +223,16 @@ public sealed class PrioritySemaphoreSignal<T> : ISignal<T>
                 return false;
             }
 
-            queue.Enqueue(value);
+            if (queue.Count < _maxPending)
+            {
+                queue.Enqueue(value);
+                return true;
+            }
+
+            _nextItems = null;
+            _terminalQueue = null;
+            _terminalNotification = TerminalNotification.Error;
+            _terminalError = PendingLimits.Overflow(_maxPending);
             return true;
         }
     }

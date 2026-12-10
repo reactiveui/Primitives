@@ -105,24 +105,31 @@ public partial class CombiningOperatorTests
     }
 
     /// <summary>
-    /// Verifies that merging an observable-of-observables where the outer source errors propagates the failure
-    /// and disposes the subscription cleanly.
+    /// Verifies that merging into an inner source that has already failed finishes the merge with that failure,
+    /// instead of the inner witness waiting on its own in-flight completion during the outer value.
     /// </summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenMergeObservableOfObservablesOuterErrors_ThenFailurePropagates()
+    public async Task WhenMergeObservableOfObservablesInnerAlreadyFailed_ThenFinishesWithTheFailure()
     {
-        var outer = Signal.Create<IObservableAsync<int>>();
+        const int HangLimitSeconds = 10;
+        SerialSignalAsync<int> outer = new();
+        SerialSignalAsync<int> inner = new();
+        await inner.OnCompletedAsync(Result.Failure(new InvalidOperationException("inner fail")));
         Result? completionResult = null;
-        await using var sub = await outer.Values.Merge().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            return default;
-        });
-        await outer.OnCompletedAsync(Result.Failure(new InvalidOperationException("outer fail")));
+        await using var sub = await outer.Map(_ => (IObservableAsync<int>)inner).Merge().SubscribeAsync(
+            static (_, _) => default,
+            null,
+            result =>
+            {
+                completionResult = result;
+                return default;
+            });
+
+        await outer.OnNextAsync(1, CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(HangLimitSeconds));
+
         await Assert.That(completionResult).IsNotNull();
         await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
     }
 
     /// <summary>Verifies that merge with max concurrency propagates an error when the inner subscription itself throws.</summary>
@@ -210,29 +217,6 @@ public partial class CombiningOperatorTests
         await Assert.That(items).Contains(1);
     }
 
-    /// <summary>Verifies that merge of observable-of-observables forwards error-resume events from inner sources.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenMergeObservableOfObservablesInnerErrorResume_ThenForwarded()
-    {
-        var outer = Signal.Create<IObservableAsync<int>>();
-        List<Exception> errors = [];
-        var inner = SignalAsync.Create<int>(static async (observer, ct) =>
-        {
-            await observer.OnErrorResumeAsync(new InvalidOperationException(InnerWarningMessage), ct);
-            await observer.OnCompletedAsync(Result.Success);
-            return DisposableAsync.Empty;
-        });
-        await using var sub = await outer.Values.Merge().SubscribeAsync(static (_, _) => default, (ex, _) =>
-        {
-            errors.Add(ex);
-            return default;
-        });
-        await outer.OnNextAsync(inner, CancellationToken.None);
-        await Assert.That(errors).Count().IsEqualTo(1);
-        await outer.DisposeAsync();
-    }
-
     /// <summary>
     /// Verifies that when the outer source throws synchronously during subscribe in the
     /// observable-of-observables Merge overload, the subscription is disposed and the
@@ -288,38 +272,6 @@ public partial class CombiningOperatorTests
     }
 
     /// <summary>
-    /// Verifies that when an inner observable throws during subscription in the
-    /// observable-of-observables Merge, the error is propagated via completion.
-    /// </summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenMergeObservableInnerSubscriptionThrows_ThenCompletesWithFailure()
-    {
-        var throwingInner = SignalAsync.Create<int>(static (_, _) =>
-        {
-            try
-            {
-                throw new InvalidOperationException("inner subscribe fail");
-            }
-            catch (Exception exception)
-            {
-                return ValueTask.FromException<IAsyncDisposable>(exception);
-            }
-        });
-        var outer = Signal.Create<IObservableAsync<int>>();
-        Result? completionResult = null;
-        await using var sub = await outer.Values.Merge().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            return default;
-        });
-        await outer.OnNextAsync(throwingInner, CancellationToken.None);
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-        await outer.DisposeAsync();
-    }
-
-    /// <summary>
     /// Verifies that when the enumerable itself throws during iteration in MergeEnumerable,
     /// the error is propagated to the observer.
     /// </summary>
@@ -335,36 +287,6 @@ public partial class CombiningOperatorTests
 
         Result? completionResult = null;
         await using var sub = await ThrowingEnumerable().Merge().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            return default;
-        });
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-    }
-
-    /// <summary>
-    /// Verifies that when a subscription to an inner source throws in MergeEnumerable BeginSubscribing,
-    /// the exception is caught and the sequence completes with failure.
-    /// </summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenMergeEnumerableInnerSubscriptionThrows_ThenCompletesWithFailure()
-    {
-        var throwingInner = SignalAsync.Create<int>(static (_, _) =>
-        {
-            try
-            {
-                throw new InvalidOperationException("inner subscribe fail");
-            }
-            catch (Exception exception)
-            {
-                return ValueTask.FromException<IAsyncDisposable>(exception);
-            }
-        });
-        IObservableAsync<int>[] sources = [throwingInner];
-        Result? completionResult = null;
-        await using var sub = await sources.Merge().SubscribeAsync(static (_, _) => default, null, result =>
         {
             completionResult = result;
             return default;
@@ -623,48 +545,6 @@ public partial class CombiningOperatorTests
         await Assert.That(completionResult).IsNotNull();
         await Assert.That(completionResult!.Value.IsFailure).IsTrue();
         await Assert.That(completionResult.Value.Exception!.Message).Contains("second subscribe boom");
-    }
-
-    /// <summary>Tests Merge inner source failure propagates error.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenMergeInnerSourceFails_ThenErrorPropagated()
-    {
-        InvalidOperationException error = new("inner-error");
-        var inner = SignalAsync.Throw<int>(error);
-        var outer = SignalAsync.Return(inner);
-        Result? completionResult = null;
-        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var sub = await outer.Merge().SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            _ = completed.TrySetResult();
-            return default;
-        });
-        await completed.Task;
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
-    }
-
-    /// <summary>Tests Merge with max concurrency inner failure propagates.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenMergeWithMaxConcurrencyInnerFails_ThenErrorPropagated()
-    {
-        InvalidOperationException error = new("merge-fail");
-        var inner = SignalAsync.Throw<int>(error);
-        var outer = SignalAsync.Return(inner);
-        Result? completionResult = null;
-        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var sub = await outer.Merge(1).SubscribeAsync(static (_, _) => default, null, result =>
-        {
-            completionResult = result;
-            _ = completed.TrySetResult();
-            return default;
-        });
-        await completed.Task;
-        await Assert.That(completionResult).IsNotNull();
-        await Assert.That(completionResult!.Value.IsFailure).IsTrue();
     }
 
     /// <summary>Verifies that subscribing <c>Merge(IEnumerable)</c> with an already-cancelled

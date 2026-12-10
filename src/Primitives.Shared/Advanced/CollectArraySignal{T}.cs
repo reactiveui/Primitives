@@ -5,8 +5,12 @@
 using System.Diagnostics.CodeAnalysis;
 
 #if REACTIVE_SHIM
+using ReactiveUI.Primitives.Reactive.Internal;
+
 namespace ReactiveUI.Primitives.Reactive.Advanced;
 #else
+using ReactiveUI.Primitives.Internal;
+
 namespace ReactiveUI.Primitives.Advanced;
 #endif
 
@@ -107,31 +111,32 @@ public sealed class CollectArraySignal<T> : IObservable<T[]>
     /// <param name="values">The async enumerable values to collect.</param>
     /// <param name="cancellationToken">The token used to cancel enumeration.</param>
     /// <returns>A task that resolves to the collected array.</returns>
-    private static async Task<T[]> CollectAsyncEnumerableArrayAsync(
+    private static Task<T[]> CollectAsyncEnumerableArrayAsync(
         IAsyncEnumerable<T> values,
         CancellationToken cancellationToken)
+    {
+        var enumerator = values.GetAsyncEnumerator(cancellationToken);
+        return AsyncDisposal.DisposeAfterAsync(enumerator, FillArrayAsync(enumerator));
+    }
+
+    /// <summary>Reads every value from <paramref name="enumerator"/> into a densely packed array.</summary>
+    /// <param name="enumerator">The enumerator to read.</param>
+    /// <returns>A task that resolves to the collected array.</returns>
+    private static async Task<T[]> FillArrayAsync(IAsyncEnumerator<T> enumerator)
     {
         const int InitialCapacity = 16;
         const int GrowthFactor = 2;
         var array = new T[InitialCapacity];
         var count = 0;
-        var enumerator = values.GetAsyncEnumerator(cancellationToken);
-        try
+        while (await enumerator.MoveNextAsync().ConfigureAwait(false))
         {
-            while (await enumerator.MoveNextAsync().ConfigureAwait(false))
+            if (count == array.Length)
             {
-                if (count == array.Length)
-                {
-                    Array.Resize(ref array, array.Length * GrowthFactor);
-                }
-
-                array[count] = enumerator.Current;
-                count++;
+                Array.Resize(ref array, array.Length * GrowthFactor);
             }
-        }
-        finally
-        {
-            await enumerator.DisposeAsync().ConfigureAwait(false);
+
+            array[count] = enumerator.Current;
+            count++;
         }
 
         if (count == array.Length)

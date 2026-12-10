@@ -92,7 +92,6 @@ public sealed class CancellationStopCoordinator<T> : IAsyncDisposable
 
     /// <summary>Defers completion until after the cancellation callback returns.</summary>
     /// <returns>The deferred completion notification.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private async ValueTask CompleteAfterYieldAsync()
     {
         await Task.Yield();

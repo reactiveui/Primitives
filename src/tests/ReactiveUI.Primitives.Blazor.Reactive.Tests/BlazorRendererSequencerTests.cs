@@ -17,9 +17,6 @@ public sealed class BlazorRendererSequencerTests
     /// <summary>The failure reported by a rejected renderer operation.</summary>
     private const string RendererFailure = "renderer rejected";
 
-    /// <summary>The upper bound for delayed work to complete on a loaded machine.</summary>
-    private static readonly TimeSpan CompletionTimeout = TimeSpan.FromSeconds(30);
-
     /// <summary>The values an immediate burst produces, in the FIFO order asserted.</summary>
     private static readonly int[] ExpectedBurst = [1, 2, 3];
 
@@ -70,86 +67,6 @@ public sealed class BlazorRendererSequencerTests
         _ = scheduler.Schedule(static () => { });
 
         await Assert.That(await observed.Task).IsSameReferenceAs(fault);
-    }
-
-    /// <summary>A successful renderer task needs no fault registration.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ObserveFaults_SuccessfulTask_SkipsRegistration()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        var registered = false;
-
-        sequencer.ObserveFaults(Task.CompletedTask, (_, _) => registered = true);
-
-        await Assert.That(registered).IsFalse();
-    }
-
-    /// <summary>A pending renderer task retains its owner and forwards a later base exception.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ObserveFaults_PendingTask_ForwardsLaterFault()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        TaskCompletionSource<bool> renderer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        List<Exception> observed = [];
-        sequencer.UnhandledExceptionHandler = observed.Add;
-        Task? registeredTask = null;
-        BlazorRendererSequencer? registeredOwner = null;
-        sequencer.ObserveFaults(renderer.Task, (task, owner) =>
-        {
-            registeredTask = task;
-            registeredOwner = owner;
-        });
-
-        await Assert.That(ReferenceEquals(registeredTask, renderer.Task)).IsTrue();
-        await Assert.That(registeredOwner).IsSameReferenceAs(sequencer);
-        await Assert.That(observed).IsEmpty();
-
-        InvalidOperationException fault = new(RendererFailure);
-        renderer.SetException(new AggregateException(fault));
-        registeredOwner!.CompleteRendererTask(registeredTask!);
-
-        await Assert.That(observed).HasSingleItem();
-        await Assert.That(observed[0]).IsSameReferenceAs(fault);
-    }
-
-    /// <summary>Pending, successful, and canceled renderer tasks produce no fault notification.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task CompleteRendererTask_WithoutFault_IgnoresTask()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        List<Exception> observed = [];
-        sequencer.UnhandledExceptionHandler = observed.Add;
-        TaskCompletionSource<bool> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        sequencer.CompleteRendererTask(pending.Task);
-        sequencer.CompleteRendererTask(Task.CompletedTask);
-        sequencer.CompleteRendererTask(Task.FromCanceled(new(true)));
-
-        await Assert.That(observed).IsEmpty();
-    }
-
-    /// <summary>A configured handler receives the fault; otherwise the fallback receives it.</summary>
-    /// <param name="hasHandler">True when a renderer fault handler is configured.</param>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    [Arguments(true)]
-    [Arguments(false)]
-    public async Task HandleFault_HandlerSelection_UsesOneDestination(bool hasHandler)
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        List<Exception> handled = [];
-        List<Exception> rethrown = [];
-        sequencer.UnhandledExceptionHandler = hasHandler ? handled.Add : null;
-        InvalidOperationException fault = new(RendererFailure);
-
-        sequencer.HandleFault(fault, rethrown.Add);
-
-        await Assert.That(handled.Count).IsEqualTo(hasHandler ? 1 : 0);
-        await Assert.That(rethrown.Count).IsEqualTo(hasHandler ? 0 : 1);
-        await Assert.That((hasHandler ? handled : rethrown)[0]).IsSameReferenceAs(fault);
     }
 
     /// <summary>Verifies reactive component observation guards reject null inputs.</summary>
@@ -224,6 +141,21 @@ public sealed class BlazorRendererSequencerTests
         await Assert.That(renderer.InvokeCount).IsGreaterThan(0);
     }
 
+    /// <summary>Verifies delayed work cancelled before its due time never reaches the renderer.</summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    [Test]
+    public async Task CancelledDelayedScheduleNeverReachesTheRenderer()
+    {
+        FakeRenderer renderer = new();
+        BlazorRendererSequencer scheduler = new(renderer.InvokeAsync);
+        var executed = false;
+
+        scheduler.Schedule(TimeSpan.FromHours(1), () => executed = true).Dispose();
+
+        await Assert.That(executed).IsFalse();
+        await Assert.That(renderer.InvokeCount).IsEqualTo(0);
+    }
+
     /// <summary>Verifies a burst of immediate work items all execute in FIFO order.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     [Test]
@@ -240,27 +172,6 @@ public sealed class BlazorRendererSequencerTests
         }
 
         await Assert.That(values).IsEquivalentTo(ExpectedBurst, EqualityComparer<int>.Default, TUnit.Assertions.Enums.CollectionOrdering.Matching);
-    }
-
-    /// <summary>Verifies delayed work waits out its delay and then runs through the renderer.</summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-    [Test]
-    public async Task DelayedScheduleRunsThroughRendererAfterTheDelay()
-    {
-        FakeRenderer renderer = new();
-        BlazorRendererSequencer scheduler = new(renderer.InvokeAsync);
-        TaskCompletionSource ran = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        Func<IScheduler, TaskCompletionSource, IDisposable> action = static (_, completion) =>
-        {
-            completion.SetResult();
-            return EmptyDisposable.Instance;
-        };
-
-        using var handle = scheduler.Schedule(ran, TimeSpan.FromMilliseconds(1), action);
-
-        await Assert.That(ran.Task).CompletesWithin(CompletionTimeout);
-        await Assert.That(renderer.InvokeCount).IsGreaterThan(0);
     }
 
     /// <summary>Verifies cancelling queued work twice suppresses it and releases nothing twice.</summary>

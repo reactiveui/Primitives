@@ -59,6 +59,11 @@ public sealed class FlatMapWitness<TResult> : IWitnessAsync<TResult>
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    ValueTask IWitnessAsync<TResult>.OnCompletedAsyncCore(Result result) =>
-        Coordinator.CompleteInnerAsync(result);
+    ValueTask IWitnessAsync<TResult>.OnCompletedAsyncCore(Result result)
+    {
+        // A finishing coordinator disposes every inner witness, this one included, while this completion is still in
+        // flight, and its first await can resume on another thread. Waiting for this call there would mean waiting on itself.
+        _witness.MarkDisposingFromNotification();
+        return Coordinator.CompleteInnerAsync(result);
+    }
 }

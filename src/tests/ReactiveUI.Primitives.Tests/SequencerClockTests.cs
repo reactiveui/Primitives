@@ -122,6 +122,29 @@ public partial class SequencerClockTests
         await Assert.That(fired).IsEqualTo(1);
     }
 
+    /// <summary>A timer can be created while the caller has already suppressed execution-context flow.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task CreateTimerWorksWhenFlowIsAlreadySuppressed()
+    {
+        VirtualClock virtualClock = new();
+        SequencerClock clock = new(virtualClock);
+        var fired = 0;
+        ITimer timer;
+
+        using (ExecutionContext.SuppressFlow())
+        {
+            timer = clock.CreateTimer(_ => fired++, null, OneSecond, Timeout.InfiniteTimeSpan);
+        }
+
+        await using (timer)
+        {
+            virtualClock.AdvanceBy(OneSecond);
+        }
+
+        await Assert.That(fired).IsEqualTo(1);
+    }
+
     /// <summary>The system clock waits on the calling thread and returns immediately for an empty delay.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]

@@ -54,12 +54,10 @@ public sealed class SelectManyResultSignal<TSource, TCollection, TResult> : IObs
         ArgumentExceptionHelper.ThrowIfNull(collectionSelector);
         ArgumentExceptionHelper.ThrowIfNull(resultSelector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new SelectManyResultSignal<TSource, TCollection, TResult>(source, collectionSelector, resultSelector),
-        };
+        return EmptyOrNever.Map(
+            source,
+            (collectionSelector, resultSelector),
+            static (s, a) => new SelectManyResultSignal<TSource, TCollection, TResult>(s, a.collectionSelector, a.resultSelector));
     }
 
     /// <inheritdoc/>

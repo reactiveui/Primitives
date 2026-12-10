@@ -256,7 +256,6 @@ public record struct DisposableSet : IDisposable
     /// <summary>Publishes a new gate, keeping the one another thread published first.</summary>
     /// <param name="gate">The gate field.</param>
     /// <returns>The published gate.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static Lock CreateGate(ref Lock? gate)
     {
         Lock created = new();

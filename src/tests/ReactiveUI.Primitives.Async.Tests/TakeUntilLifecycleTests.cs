@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Async.Disposables;
+using ReactiveUI.Primitives.Async.Signals;
 
 namespace ReactiveUI.Primitives.Async.Tests;
 
@@ -86,5 +87,42 @@ public sealed class TakeUntilLifecycleTests
         await using LogErrorsWitness<int> logWitness = new(observer, logged.Add);
         await logWitness.OnCompletedAsync(Result.Failure(failure));
         await Assert.That(logged).IsCollectionEqualTo([failure]);
+    }
+
+    /// <summary>Verifies a second dispose, as when the stop signal and then the subscriber dispose, does nothing.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DisposeAsync_CalledTwice_SecondCallDoesNothing()
+    {
+        CallbackWitnessAsync<int> observer = new(static (_, _) => default);
+        TakeUntilLifecycle<int> lifecycle = new(observer);
+        await lifecycle.DisposeAsync();
+
+        await Assert.That(async () => await lifecycle.DisposeAsync()).ThrowsNothing();
+        await Assert.That(lifecycle.DisposeToken.IsCancellationRequested).IsTrue();
+    }
+
+    /// <summary>Verifies TakeUntil over another source can be disposed after the other source has stopped it.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task TakeUntilOther_DisposedAfterTheOtherSourceFails_DoesNotThrow()
+    {
+        SerialSignalAsync<int> source = new();
+        SerialSignalAsync<int> other = new();
+        List<Result> completions = [];
+        CallbackWitnessAsync<int> observer = new(
+            static (_, _) => default,
+            null,
+            result =>
+            {
+                completions.Add(result);
+                return default;
+            });
+        var subscription = await source.TakeUntil(other).SubscribeAsync(observer, CancellationToken.None);
+
+        await other.OnCompletedAsync(Result.Failure(new InvalidOperationException("other failed")));
+
+        await Assert.That(async () => await subscription.DisposeAsync()).ThrowsNothing();
+        await Assert.That(completions).Count().IsEqualTo(1);
     }
 }

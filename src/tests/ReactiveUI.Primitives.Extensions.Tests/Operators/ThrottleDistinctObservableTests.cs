@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive;
+using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Extensions.Operators;
 
@@ -11,9 +12,6 @@ namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 /// <summary>Tests distinct throttle delivery after termination and disposal.</summary>
 public class ThrottleDistinctObservableTests
 {
-    /// <summary>Tick window for advancing past the throttle in settle assertions.</summary>
-    private const int SettleTicks = 100;
-
     /// <summary>Tick window for the throttle itself.</summary>
     private const int ThrottleTicks = 10;
 
@@ -44,38 +42,14 @@ public class ThrottleDistinctObservableTests
     /// <summary>Verifies that an <c>OnNext</c> arriving after completion is silently dropped.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenOnNextAfterCompleted_ThenDropped()
-    {
-        VirtualClock scheduler = new();
-        SyncDirectSource<int> source = new();
-        List<int> values = [];
-        var completed = false;
-        using var sub = source.ThrottleDistinct(TimeSpan.FromTicks(ThrottleTicks), scheduler)
-            .Subscribe(values.Add, () => completed = true);
-        source.Observer.OnCompleted();
-        scheduler.AdvanceBy(SettleTicks);
-        source.Observer.OnNext(1);
-        scheduler.AdvanceBy(SettleTicks);
-        await Assert.That(completed).IsTrue();
-        await Assert.That(values).IsEmpty();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenOnNextAfterCompleted_ThenDropped() =>
+        LateNotificationAssertions.NextAfterCompletedIsDroppedAsync(static (source, clock) => source.ThrottleDistinct(TimeSpan.FromTicks(ThrottleTicks), clock));
 
     /// <summary>Verifies that an <c>OnError</c> arriving after a prior <c>OnCompleted</c> is silently dropped.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenOnErrorAfterCompleted_ThenDropped()
-    {
-        VirtualClock scheduler = new();
-        SyncDirectSource<int> source = new();
-        Exception? caught = null;
-        var completed = false;
-        using var sub = source.ThrottleDistinct(TimeSpan.FromTicks(ThrottleTicks), scheduler).Subscribe(
-            static _ => { },
-            ex => caught = ex,
-            () => completed = true);
-        source.Observer.OnCompleted();
-        source.Observer.OnError(new InvalidOperationException("late"));
-        await Assert.That(completed).IsTrue();
-        await Assert.That(caught).IsNull();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenOnErrorAfterCompleted_ThenDropped() =>
+        LateNotificationAssertions.ErrorAfterCompletedIsDroppedAsync(static (source, clock) => source.ThrottleDistinct(TimeSpan.FromTicks(ThrottleTicks), clock));
 }

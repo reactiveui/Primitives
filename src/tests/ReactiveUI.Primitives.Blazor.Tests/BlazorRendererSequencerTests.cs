@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
+using CsCheck;
 using Microsoft.AspNetCore.Components;
 using ReactiveUI.Primitives.Blazor.Components;
 using ReactiveUI.Primitives.Blazor.Concurrency;
@@ -17,8 +18,8 @@ public sealed class BlazorRendererSequencerTests
     /// <summary>The failure reported by a rejected renderer operation.</summary>
     private const string RendererFailure = "renderer rejected";
 
-    /// <summary>The values an immediate burst produces, in the FIFO order asserted.</summary>
-    private static readonly int[] ExpectedBurst = [1, 2, 3];
+    /// <summary>The most work items in a generated burst.</summary>
+    private const int MaxBurst = 8;
 
     /// <summary>Verifies the constructor rejects a null renderer delegate.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
@@ -102,86 +103,6 @@ public sealed class BlazorRendererSequencerTests
         await Assert.That(await observed.Task).IsSameReferenceAs(fault);
     }
 
-    /// <summary>A successful renderer task needs no fault registration.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ObserveFaults_SuccessfulTask_SkipsRegistration()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        var registered = false;
-
-        sequencer.ObserveFaults(Task.CompletedTask, (_, _) => registered = true);
-
-        await Assert.That(registered).IsFalse();
-    }
-
-    /// <summary>A pending renderer task retains its owner and forwards a later base exception.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task ObserveFaults_PendingTask_ForwardsLaterFault()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        TaskCompletionSource<bool> renderer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        List<Exception> observed = [];
-        sequencer.UnhandledExceptionHandler = observed.Add;
-        Task? registeredTask = null;
-        BlazorRendererSequencer? registeredOwner = null;
-        sequencer.ObserveFaults(renderer.Task, (task, owner) =>
-        {
-            registeredTask = task;
-            registeredOwner = owner;
-        });
-
-        await Assert.That(ReferenceEquals(registeredTask, renderer.Task)).IsTrue();
-        await Assert.That(registeredOwner).IsSameReferenceAs(sequencer);
-        await Assert.That(observed).IsEmpty();
-
-        InvalidOperationException fault = new(RendererFailure);
-        renderer.SetException(new AggregateException(fault));
-        registeredOwner!.CompleteRendererTask(registeredTask!);
-
-        await Assert.That(observed).HasSingleItem();
-        await Assert.That(observed[0]).IsSameReferenceAs(fault);
-    }
-
-    /// <summary>Pending, successful, and canceled renderer tasks produce no fault notification.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task CompleteRendererTask_WithoutFault_IgnoresTask()
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        List<Exception> observed = [];
-        sequencer.UnhandledExceptionHandler = observed.Add;
-        TaskCompletionSource<bool> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        sequencer.CompleteRendererTask(pending.Task);
-        sequencer.CompleteRendererTask(Task.CompletedTask);
-        sequencer.CompleteRendererTask(Task.FromCanceled(new(true)));
-
-        await Assert.That(observed).IsEmpty();
-    }
-
-    /// <summary>A configured handler receives the fault; otherwise the fallback receives it.</summary>
-    /// <param name="hasHandler">True when a renderer fault handler is configured.</param>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    [Arguments(true)]
-    [Arguments(false)]
-    public async Task HandleFault_HandlerSelection_UsesOneDestination(bool hasHandler)
-    {
-        BlazorRendererSequencer sequencer = new(static _ => Task.CompletedTask);
-        List<Exception> handled = [];
-        List<Exception> rethrown = [];
-        sequencer.UnhandledExceptionHandler = hasHandler ? handled.Add : null;
-        InvalidOperationException fault = new(RendererFailure);
-
-        sequencer.HandleFault(fault, rethrown.Add);
-
-        await Assert.That(handled.Count).IsEqualTo(hasHandler ? 1 : 0);
-        await Assert.That(rethrown.Count).IsEqualTo(hasHandler ? 0 : 1);
-        await Assert.That((hasHandler ? handled : rethrown)[0]).IsSameReferenceAs(fault);
-    }
-
     /// <summary>Verifies reactive component observation guards reject null inputs.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     [Test]
@@ -254,23 +175,22 @@ public sealed class BlazorRendererSequencerTests
         await Assert.That(renderer.InvokeCount).IsGreaterThan(0);
     }
 
-    /// <summary>Verifies a burst of immediate work items all execute in FIFO order.</summary>
+    /// <summary>For any burst of immediate work, through either constructor, every item executes once in FIFO order.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     [Test]
-    public async Task ImmediateBurstExecutesInOrder()
-    {
-        FakeRenderer renderer = new();
-        BlazorRendererSequencer sequencer = new(renderer.InvokeAsync);
-        List<int> values = [];
-
-        foreach (var value in ExpectedBurst)
+    public async Task ImmediateBurstExecutesInOrderForAnyValues() =>
+        await Assert.That(static () => Gen.Select(Gen.Int.Array[0, MaxBurst], Gen.Bool).Sample(static (burst, fromDispatcher) =>
         {
-            var captured = value;
-            sequencer.Schedule(new DelegateWorkItem(() => values.Add(captured)));
-        }
+            FakeRenderer renderer = new();
+            var sequencer = fromDispatcher ? renderer.ToSequencer() : new BlazorRendererSequencer(renderer.InvokeAsync);
+            List<int> values = [];
+            foreach (var value in burst)
+            {
+                sequencer.Schedule(new DelegateWorkItem(() => values.Add(value)));
+            }
 
-        await Assert.That(values).IsEquivalentTo(ExpectedBurst, EqualityComparer<int>.Default, TUnit.Assertions.Enums.CollectionOrdering.Matching);
-    }
+            return values.SequenceEqual(burst);
+        })).ThrowsNothing();
 
     /// <summary>Invokes the getter used by the debugger without reflection.</summary>
     /// <param name="sequencer">The sequencer to display.</param>

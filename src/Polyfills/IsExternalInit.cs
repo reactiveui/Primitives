@@ -11,6 +11,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace System.Runtime.CompilerServices;
 
 /// <summary>Reserved for the compiler to track metadata for <see langword="init"/>-only members; not for use in source.</summary>
+/// <remarks>
+/// Excluded from coverage because this file compiles only when <c>!NET5_0_OR_GREATER</c>, so it never
+/// exists in the net10.0 and net11.0 builds that coverage runs on. On older frameworks it stands in for the runtime type.
+/// </remarks>
 [ExcludeFromCodeCoverage]
 [DebuggerNonUserCode]
 [SuppressMessage(

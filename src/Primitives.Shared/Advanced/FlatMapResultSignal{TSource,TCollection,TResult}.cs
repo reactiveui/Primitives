@@ -58,12 +58,10 @@ public sealed class FlatMapResultSignal<TSource, TCollection, TResult> : IObserv
         ArgumentExceptionHelper.ThrowIfNull(resultSelector);
         ArgumentExceptionHelper.ThrowIfNull(source);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new FlatMapResultSignal<TSource, TCollection, TResult>(source, collectionSelector, resultSelector),
-        };
+        return EmptyOrNever.Map(
+            source,
+            (collectionSelector, resultSelector),
+            static (s, a) => new FlatMapResultSignal<TSource, TCollection, TResult>(s, a.collectionSelector, a.resultSelector));
     }
 
     /// <inheritdoc/>

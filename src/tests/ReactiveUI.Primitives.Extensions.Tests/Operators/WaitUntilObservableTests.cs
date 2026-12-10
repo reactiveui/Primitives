@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
@@ -11,6 +12,21 @@ namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 /// upstream pushes events past its own completion.</summary>
 public class WaitUntilObservableTests
 {
+    /// <summary>Message used for synthesised source exceptions across the error-propagation tests.</summary>
+    private const string SourceErrorMessage = "source error";
+
+    /// <summary>Sample value 1 used by the predicate-walk tests.</summary>
+    private const int Sample1 = 1;
+
+    /// <summary>Sample value 2 used by the predicate-walk tests.</summary>
+    private const int Sample2 = 2;
+
+    /// <summary>Match threshold large enough that no Sample value satisfies the predicate.</summary>
+    private const int NoMatchThreshold = 100;
+
+    /// <summary>Value that does satisfy <see cref = "NoMatchThreshold"/> so the dispose test can confirm nothing is delivered after disposal.</summary>
+    private const int MatchValue = 500;
+
     /// <summary>Verifies that an <c>OnNext</c> arriving after the predicate has already fired and completed the sequence is silently dropped.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
@@ -74,4 +90,59 @@ public class WaitUntilObservableTests
         SerializedDeliveryAssertions.ObserverMarshallingCompletionDoesNotDeadlock<int>(
             static (source, observer) => source.WaitUntil(static value => value == 1).Subscribe(observer),
             static observer => observer.OnNext(1));
+
+    /// <summary>Verifies <c>WaitUntil</c> forwards source errors when no match has occurred yet.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenWaitUntilSourceErrors_ThenForwardsError()
+    {
+        Subject<int> subject = new();
+        Exception? caught = null;
+        InvalidOperationException expected = new(SourceErrorMessage);
+        using var sub = subject.WaitUntil(static x => x > NoMatchThreshold).Subscribe(
+            static _ => { },
+            ex => caught = ex);
+        subject.OnNext(Sample1);
+        subject.OnError(expected);
+        await Assert.That(caught).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Verifies <c>WaitUntil</c> completes if the source completes before any element matches.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenWaitUntilSourceCompletesWithoutMatch_ThenCompletesWithoutValue()
+    {
+        Subject<int> subject = new();
+        List<int> results = [];
+        var completed = false;
+        using var sub = subject.WaitUntil(static x => x > NoMatchThreshold)
+            .Subscribe(results.Add, () => completed = true);
+        subject.OnNext(Sample1);
+        subject.OnNext(Sample2);
+        subject.OnCompleted();
+        await Assert.That(results).IsEmpty();
+        await Assert.That(completed).IsTrue();
+    }
+
+    /// <summary>Verifies that a throwing predicate is surfaced as an OnError and stops further deliveries.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenWaitUntilPredicateThrows_ThenForwardsError() =>
+        SelectorFaultAssertions.ThrowingPredicateForwardsErrorAsync(static (source, predicate) => source.WaitUntil(predicate));
+
+    /// <summary>Verifies that disposing a WaitUntil subscription before a match stops downstream emissions.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenWaitUntilDisposedBeforeMatch_ThenNoDownstreamEmission()
+    {
+        Subject<int> subject = new();
+        List<int> results = [];
+        var completed = false;
+        var sub = subject.WaitUntil(static x => x > NoMatchThreshold).Subscribe(results.Add, () => completed = true);
+        sub.Dispose();
+        subject.OnNext(MatchValue);
+        await Assert.That(results).IsEmpty();
+        await Assert.That(completed).IsFalse();
+    }
 }

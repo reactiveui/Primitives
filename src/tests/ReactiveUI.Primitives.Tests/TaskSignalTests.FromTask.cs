@@ -80,14 +80,19 @@ public partial class TaskSignalTests
         }
     }
 
-    /// <summary>A synchronously canceled task errors with a cancellation through the immediate path.</summary>
+    /// <summary>A synchronously canceled task errors with a cancellation through the immediate path and the scheduled synchronous fast path.</summary>
+    /// <param name="immediate">Whether to use the immediate sequencer rather than the current-thread sequencer.</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous unit test.</returns>
     [Test]
-    public async Task ImmediateSynchronousCanceledTaskErrors()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SynchronousCanceledTaskErrors(bool immediate)
     {
         ConcurrentQueue<int> values = new();
         ConcurrentQueue<string> errors = new();
-        var taskSignal = Signal.FromTask(static _ => Task.FromCanceled<int>(new(true)), Sequencer.Immediate);
+        var taskSignal = Signal.FromTask(
+            static _ => Task.FromCanceled<int>(new(true)),
+            immediate ? Sequencer.Immediate : Sequencer.CurrentThread);
         try
         {
             _ = taskSignal.Subscribe(values.Enqueue, error => errors.Enqueue(error.GetType().Name), static () => { });
@@ -183,26 +188,6 @@ public partial class TaskSignalTests
             await Assert.That(values.SequenceEqual([SuccessValue])).IsTrue();
             await Assert.That(errors).IsEmpty();
             await Assert.That(completed).IsEqualTo(1);
-        }
-        finally
-        {
-            (taskSignal as IDisposable)?.Dispose();
-        }
-    }
-
-    /// <summary>A synchronously canceled task errors through the scheduled synchronous fast path.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous unit test.</returns>
-    [Test]
-    public async Task ScheduledSynchronousCanceledTaskErrors()
-    {
-        ConcurrentQueue<int> values = new();
-        ConcurrentQueue<string> errors = new();
-        var taskSignal = Signal.FromTask(static _ => Task.FromCanceled<int>(new(true)), Sequencer.CurrentThread);
-        try
-        {
-            _ = taskSignal.Subscribe(values.Enqueue, error => errors.Enqueue(error.GetType().Name), static () => { });
-            await Assert.That(values).IsEmpty();
-            await Assert.That(errors.SequenceEqual([nameof(OperationCanceledException)])).IsTrue();
         }
         finally
         {

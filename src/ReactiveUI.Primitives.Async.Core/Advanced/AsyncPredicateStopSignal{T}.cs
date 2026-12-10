@@ -48,7 +48,7 @@ public sealed class AsyncPredicateStopSignal<T> : IObservableAsync<T>
         IObserverAsync<T> observer,
         CancellationToken cancellationToken)
     {
-        AsyncPredicateStopCoordinator<T> subscription = new(this, observer);
+        PredicateStopCoordinator<T> subscription = new(this, observer);
         return SubscriptionHelper.SubscribeAndDisposeOnFailureAsync(
             subscription,
             () => subscription.SubscribeSourcesAsync(cancellationToken));

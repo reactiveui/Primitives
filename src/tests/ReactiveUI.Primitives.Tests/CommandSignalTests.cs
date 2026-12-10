@@ -9,7 +9,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies <see cref="CommandSignal{TResult}"/> result, failure, running-state, and disposal contracts.</summary>
-public sealed partial class CommandSignalTests
+public sealed class CommandSignalTests
 {
     /// <summary>Initial behavior state value used by command tests.</summary>
     private const int InitialStateValue = 10;

@@ -55,14 +55,18 @@ public partial class TransformationOperatorTests
     [Test]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Task SubsequenceOperatorsMatchLinq() =>
-        Gen.Select(PropertyValues, Gen.Int[0, PropertySourceLimit], Gen.Int[-8, 8])
-            .SampleAsync(static async (values, count, threshold) =>
+        Gen.Select(PropertyValues, Gen.Int[0, PropertySourceLimit], Gen.Int[-8, 8], Gen.Bool)
+            .SampleAsync(static async (values, count, threshold, yieldFirst) =>
             {
                 var token = CancellationToken.None;
                 var source = values.ToAsyncSignal();
                 var expected = values.Skip(count).TakeWhile(value => value != threshold).Distinct();
+
+                // A predicate that yields first completes asynchronously, which takes TakeWhile's awaited path.
                 var actual = source.Skip(count)
-                    .TakeWhile((value, _) => ValueTask.FromResult(value != threshold))
+                    .TakeWhile((value, _) => yieldFirst
+                        ? KeepAfterYieldAsync(value != threshold)
+                        : ValueTask.FromResult(value != threshold))
                     .Distinct();
 
                 await Assert.That((await actual.ToListAsync(token)).SequenceEqual(expected)).IsTrue();
@@ -70,6 +74,15 @@ public partial class TransformationOperatorTests
                 var skipped = await source.SkipWhile(value => value != threshold).ToListAsync(token);
                 await Assert.That(skipped.SequenceEqual(values.SkipWhile(value => value != threshold))).IsTrue();
             });
+
+    /// <summary>Returns <paramref name="keep"/> after yielding, so the predicate never completes synchronously.</summary>
+    /// <param name="keep">The predicate result.</param>
+    /// <returns>The result, after a yield.</returns>
+    private static async ValueTask<bool> KeepAfterYieldAsync(bool keep)
+    {
+        await Task.Yield();
+        return keep;
+    }
 
     /// <summary>Applies the generated sequence of projection and filter operators.</summary>
     /// <param name="source">The source whose values are transformed.</param>

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using CsCheck;
+using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -47,7 +48,7 @@ public sealed partial class DirectSequenceEmissionTests
                     IObservable<int>[] operators =
                     [
                         new MapSignal<int, int>(source, value => value == faultAt ? throw error : value),
-                        new KeepSignal<int>(source, value => value == faultAt ? throw error : true),
+                        new FusedKeepSignal<int>(source, value => value == faultAt ? throw error : true),
                         new TapWithSignal<int, int>(source, faultAt, (stop, value) =>
                         {
                             if (value == stop)

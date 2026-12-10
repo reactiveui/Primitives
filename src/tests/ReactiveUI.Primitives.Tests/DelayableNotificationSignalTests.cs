@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
 
@@ -288,68 +287,5 @@ public sealed class DelayableNotificationSignalTests
 
         await Assert.That(await BackgroundThread.FinishesPromptly(worker)).IsTrue();
         await Assert.That(received).IsSameReferenceAs(error);
-    }
-
-    /// <summary>Records the notifications delivered to an observer.</summary>
-    /// <typeparam name="T">The notification type.</typeparam>
-    private sealed class RecordingObserver<T> : IObserver<T>
-    {
-        /// <summary>The values delivered via OnNext.</summary>
-        private readonly List<T> _values = [];
-
-        /// <summary>The errors delivered via OnError.</summary>
-        private readonly List<Exception> _errors = [];
-
-        /// <summary>The number of times OnCompleted was called.</summary>
-        private int _completed;
-
-        /// <summary>Gets the values delivered via <see cref="OnNext"/>.</summary>
-        public T[] Values
-        {
-            get
-            {
-                lock (_values)
-                {
-                    return [.. _values];
-                }
-            }
-        }
-
-        /// <summary>Gets the errors delivered via <see cref="OnError"/>.</summary>
-        public Exception[] Errors
-        {
-            get
-            {
-                lock (_errors)
-                {
-                    return [.. _errors];
-                }
-            }
-        }
-
-        /// <summary>Gets the number of times <see cref="OnCompleted"/> was invoked.</summary>
-        public int Completed => Volatile.Read(ref _completed);
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnCompleted() => Interlocked.Increment(ref _completed);
-
-        /// <inheritdoc/>
-        public void OnError(Exception error)
-        {
-            lock (_errors)
-            {
-                _errors.Add(error);
-            }
-        }
-
-        /// <inheritdoc/>
-        public void OnNext(T value)
-        {
-            lock (_values)
-            {
-                _values.Add(value);
-            }
-        }
     }
 }

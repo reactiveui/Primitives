@@ -23,12 +23,14 @@
         <IncludePriFilesOutputGroup Condition="'$(OS)' != 'Windows_NT'">false</IncludePriFilesOutputGroup>
         <IncludeProjectPriFile Condition="'$(OS)' != 'Windows_NT'">false</IncludeProjectPriFile>
         <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
-        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <!-- The self-contained Windows App SDK test host must match the machine, so ARM64 runners test as win-arm64. -->
+        <RuntimeIdentifier>win-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
         <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
       </PropertyGroup>
       <ItemGroup>
         <ProjectReference Include="..\..\ReactiveUI.Primitives.WinUI\ReactiveUI.Primitives.WinUI.csproj"/>
         <Compile Include="DispatcherQueueSequencerTests.cs"/>
+        <Compile Include="..\Shared\CancellableWorkItem.cs" Link="Shared\CancellableWorkItem.cs"/>
         <Compile Remove="CrossPlatformPlaceholderTests.cs"/>
       </ItemGroup>
     </When>

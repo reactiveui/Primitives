@@ -8,7 +8,7 @@ namespace ReactiveUI.Primitives;
 
 /// <summary>A unit type with exactly one value, carried by sequences that signal an occurrence rather than data.</summary>
 [Serializable]
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("RxVoid: {DebuggerDisplay,nq}")]
 public readonly struct RxVoid : IEquatable<RxVoid>
 {
     /// <summary>Gets the single <see cref="RxVoid"/> value.</summary>

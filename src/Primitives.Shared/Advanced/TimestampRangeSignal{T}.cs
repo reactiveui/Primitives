@@ -25,10 +25,17 @@ public sealed class TimestampRangeSignal<T> : IInlineSignal<Moment<T>>
     /// <param name="range">The range source.</param>
     /// <param name="sequencer">The sequencer used to read timestamps.</param>
     /// <exception cref="ArgumentNullException"><paramref name="range"/> or <paramref name="sequencer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not <see cref="int"/>.</exception>
     public TimestampRangeSignal(RangeSignal range, ISequencer sequencer)
     {
         ArgumentExceptionHelper.ThrowIfNull(range);
         ArgumentExceptionHelper.ThrowIfNull(sequencer);
+
+        // Subscribe reinterprets each int value as T in place, which reads past the int for any other T.
+        if (typeof(T) != typeof(int))
+        {
+            throw new NotSupportedException($"{nameof(TimestampRangeSignal<>)} only supports int values, not {typeof(T)}.");
+        }
 
         _range = range;
         _sequencer = sequencer;

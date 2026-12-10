@@ -27,7 +27,7 @@ public class DisposableBagBenchmarks
     [Benchmark(Baseline = true)]
     public int PrimitivesDisposableBagAddDispose()
     {
-        var items = new BooleanDisposable[Entries + 1];
+        var items = new FlagDisposable[Entries + 1];
         DisposableBag bag = new();
         for (var i = 0; i < Entries; i++)
         {
@@ -46,7 +46,7 @@ public class DisposableBagBenchmarks
     [Benchmark]
     public int PrimitivesDisposableBagSeededAddDispose()
     {
-        var items = new BooleanDisposable[Entries + SeededEntries];
+        var items = new FlagDisposable[Entries + SeededEntries];
         for (var i = 0; i < items.Length; i++)
         {
             items[i] = new();
@@ -123,7 +123,7 @@ public class DisposableBagBenchmarks
     /// <summary>Counts the Primitives disposables that report disposed.</summary>
     /// <param name="items">The disposables to inspect.</param>
     /// <returns>The disposed count.</returns>
-    private static int CountDisposed(BooleanDisposable[] items)
+    private static int CountDisposed(FlagDisposable[] items)
     {
         var count = 0;
         foreach (var item in items)

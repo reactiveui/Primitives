@@ -22,6 +22,21 @@ internal static class SubscriptionScheduling
     internal static IDisposable OnCurrentThread<TState>(TState state, Func<TState, IDisposable> subscribe) =>
         CurrentThreadSequencer.RunTrampoline(state, subscribe);
 
+    /// <summary>
+    /// Subscribes inline unless the subscription must run on the current-thread sequencer and that sequencer is busy,
+    /// in which case it queues the subscription on it.
+    /// </summary>
+    /// <typeparam name="TState">The type of the state passed to the subscribe callback.</typeparam>
+    /// <param name="requiresCurrentThread">Whether the source must be subscribed on the current-thread sequencer.</param>
+    /// <param name="state">The state carried to <paramref name="subscribe"/>.</param>
+    /// <param name="subscribe">Performs the subscription and returns it.</param>
+    /// <returns>The subscription, or a placeholder that receives it once the queued work runs.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static IDisposable NowOrOnTrampoline<TState>(bool requiresCurrentThread, TState state, Func<TState, IDisposable> subscribe) =>
+        !requiresCurrentThread || !CurrentThreadSequencer.IsScheduleRequired
+            ? subscribe(state)
+            : CurrentThreadSequencer.RunTrampoline(state, subscribe);
+
     /// <summary>Runs <paramref name="run"/> inline on the immediate sequencer, otherwise schedules it on <paramref name="sequencer"/>.</summary>
     /// <typeparam name="TState">The type of the state passed to the scheduled work.</typeparam>
     /// <param name="sequencer">The sequencer that runs the work.</param>
@@ -36,10 +51,9 @@ internal static class SubscriptionScheduling
             return EmptyDisposable.Instance;
         }
 
-        return sequencer != Sequencer.CurrentThread || !CurrentThreadSequencer.IsScheduleRequired
-            ? sequencer.Schedule(state, run)
-            : CurrentThreadSequencer.RunTrampoline(
-                (sequencer, state, run),
-                static s => s.sequencer.Schedule(s.state, s.run));
+        return NowOrOnTrampoline(
+            sequencer == Sequencer.CurrentThread,
+            (sequencer, state, run),
+            static s => s.sequencer.Schedule(s.state, s.run));
     }
 }

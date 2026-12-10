@@ -2,6 +2,8 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+
 namespace ReactiveUI.Primitives.Async.Tests.Internals;
 
 /// <summary>Tests for <see cref = "PooledDelaySource"/>, the pooled <c>IValueTaskSource</c> backing <c>DelayAsync</c> on non-System <see cref = "TimeProvider"/> implementations.</summary>
@@ -94,14 +96,49 @@ public class PooledDelaySourceTests
         }
     }
 
-    /// <summary>A provider that invokes its callback inside timer creation.</summary>
-    private sealed class ImmediateTimeProvider : TimeProvider
+    /// <summary>
+    /// A timer from a cancelled delay that still fires after it was disposed, as <see cref="Timer"/> callbacks may, does
+    /// not complete the next delay that reuses the pooled source.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task WhenAStaleTimerFiresAfterCancellation_ThenTheNextDelayIsUnaffected()
     {
+        LateFiringTimeProvider time = new();
+        using CancellationTokenSource cancellation = new();
+        var cancelled = PooledDelaySource.Rent().BeginAsync(DelayOutlivingTheTest, time, cancellation.Token);
+
+        // CancelAsync finishes running the callback before its task completes. From there nothing awaits until the next
+        // rental: AsTask consumes the result on this thread, returning the source to this thread's cache.
+        await cancellation.CancelAsync();
+        var consumed = cancelled.AsTask();
+        var pending = PooledDelaySource.Rent().BeginAsync(DelayOutlivingTheTest, time, CancellationToken.None);
+        time.Fire(0);
+        var completedByStaleTimer = pending.IsCompleted;
+
+        await Assert.That(consumed.IsCanceled).IsTrue();
+        await Assert.That(completedByStaleTimer).IsFalse();
+
+        time.Fire(1);
+        await pending;
+    }
+
+    /// <summary>A provider whose timers fire on request even after disposal, like a callback already in flight.</summary>
+    private sealed class LateFiringTimeProvider : TimeProvider
+    {
+        /// <summary>Every callback created, with its state, in creation order.</summary>
+        private readonly List<(TimerCallback Callback, object? State)> _timers = [];
+
         /// <inheritdoc/>
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            callback(state);
+            _timers.Add((callback, state));
             return new ManualTimeProvider.ManualTimer(callback, state, dueTime);
         }
+
+        /// <summary>Runs the callback of the timer created at <paramref name="index"/>, ignoring disposal.</summary>
+        /// <param name="index">The creation order of the timer.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void Fire(int index) => _timers[index].Callback(_timers[index].State);
     }
 }

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for full license information.
 
 using ReactiveUI.Primitives.Concurrency;
+using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Extensions.Tests.Operators;
 
@@ -70,6 +71,21 @@ public class UsingFuncObservableTests
         await Assert.That(resource.DisposeCount).IsEqualTo(1);
     }
 
+    /// <summary>Verifies that when the func throws the error is forwarded and the resource is still disposed.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenUsingFuncThrows_ThenForwardsErrorAndDisposes()
+    {
+        CountingDisposable resource = new();
+        Exception? caught = null;
+        InvalidOperationException expected = new("func failed");
+        using var sub = resource.Using<CountingDisposable, int>(_ => throw expected).Subscribe(
+            static _ => { },
+            ex => caught = ex);
+        await Assert.That(caught).IsSameReferenceAs(expected);
+        await Assert.That(resource.DisposeCount).IsEqualTo(1);
+    }
+
     /// <summary>Disposable that delegates Dispose to a caller-supplied <see cref="Action"/>.</summary>
     private sealed class HookDisposable : IDisposable
     {
@@ -89,15 +105,5 @@ public class UsingFuncObservableTests
             DisposeAttempts++;
             _onDispose();
         }
-    }
-
-    /// <summary>Disposable that counts dispose invocations without throwing.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref="Dispose"/> has been invoked.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

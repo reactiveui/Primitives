@@ -10,9 +10,6 @@ namespace ReactiveUI.Primitives.Async.Tests;
 /// </summary>
 public partial class CombineLatestOperatorTests
 {
-    /// <summary>Source count for arity-4 CombineLatest tests.</summary>
-    private const int FourSources = 4;
-
     /// <summary>Source count for arity-5 CombineLatest tests.</summary>
     private const int FiveSources = 5;
 
@@ -31,50 +28,11 @@ public partial class CombineLatestOperatorTests
     /// <summary>Seed value emitted by the second source.</summary>
     private const int Source2Value = 3;
 
-    /// <summary>Seed value emitted by the third source.</summary>
-    private const int Source3Value = 4;
-
-    /// <summary>Seed value emitted by the fourth source.</summary>
-    private const int Source4Value = 5;
-
-    /// <summary>Seed value emitted by the fifth source.</summary>
-    private const int Source5Value = 6;
-
-    /// <summary>Seed value emitted by the sixth source.</summary>
-    private const int Source6Value = 7;
-
-    /// <summary>Seed value emitted by the seventh source.</summary>
-    private const int Source7Value = 8;
-
     /// <summary>Second-emission value for source 1 in the per-source progression ladder.</summary>
     private const int Step1 = 10;
 
-    /// <summary>Second-emission value for source 2 in the per-source progression ladder.</summary>
-    private const int Step2 = 20;
-
-    /// <summary>Second-emission value for source 3 in the per-source progression ladder.</summary>
-    private const int Step3 = 30;
-
-    /// <summary>Second-emission value for source 4 in the per-source progression ladder.</summary>
-    private const int Step4 = 40;
-
-    /// <summary>Second-emission value for source 5 in the per-source progression ladder.</summary>
-    private const int Step5 = 50;
-
-    /// <summary>Second-emission value for source 6 in the per-source progression ladder.</summary>
-    private const int Step6 = 60;
-
-    /// <summary>Second-emission value for source 7 in the per-source progression ladder.</summary>
-    private const int Step7 = 70;
-
-    /// <summary>Second-emission value for source 8 in the per-source progression ladder.</summary>
-    private const int Step8 = 80;
-
     /// <summary>Large step value (100) used in scale tests.</summary>
     private const int LargeStep1 = 100;
-
-    /// <summary>Large step value (200) used in scale tests.</summary>
-    private const int LargeStep2 = 200;
 
     /// <summary>Large step value (1000) used in scale tests.</summary>
     private const int LargeStep3 = 1_000;

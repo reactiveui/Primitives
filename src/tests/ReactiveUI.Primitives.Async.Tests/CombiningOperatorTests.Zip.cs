@@ -202,13 +202,17 @@ public partial class CombiningOperatorTests
         await Assert.That(items).IsCollectionEqualTo([RangeOffset101, RangeOffset103]);
     }
 
-    /// <summary>Tests that Zip OnErrorResumeAsync from first source is forwarded to observer.</summary>
+    /// <summary>Tests that Zip forwards OnErrorResumeAsync from either source to the observer.</summary>
+    /// <param name="fromFirst">Whether the first source, rather than the second, sends the resumable error.</param>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenZipFirstSourceErrorResume_ThenForwardedToObserver()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task WhenZipSourceErrorResume_ThenForwardedToObserver(bool fromFirst)
     {
         var first = Signal.Create<int>();
         var second = Signal.Create<string>();
+        var message = fromFirst ? "first error" : "second error";
         Exception? received = null;
         await using var sub = await first.Values.Zip(second.Values, static (a, b) => $"{a}-{b}").SubscribeAsync(
             static (_, _) => default,
@@ -217,31 +221,12 @@ public partial class CombiningOperatorTests
                 received = ex;
                 return default;
             });
-        await first.OnErrorResumeAsync(new InvalidOperationException("first error"), CancellationToken.None);
-        await Assert.That(received is not null).IsTrue();
+        InvalidOperationException error = new(message);
+        await (fromFirst
+            ? first.OnErrorResumeAsync(error, CancellationToken.None)
+            : second.OnErrorResumeAsync(error, CancellationToken.None));
         await Assert.That(received).IsNotNull();
-        await Assert.That(received!.Message).IsEqualTo("first error");
-    }
-
-    /// <summary>Tests that Zip OnErrorResumeAsync from second source is forwarded to observer.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenZipSecondSourceErrorResume_ThenForwardedToObserver()
-    {
-        var first = Signal.Create<int>();
-        var second = Signal.Create<string>();
-        Exception? received = null;
-        await using var sub = await first.Values.Zip(second.Values, static (a, b) => $"{a}-{b}").SubscribeAsync(
-            static (_, _) => default,
-            (ex, _) =>
-            {
-                received = ex;
-                return default;
-            });
-        await second.OnErrorResumeAsync(new InvalidOperationException("second error"), CancellationToken.None);
-        await Assert.That(received is not null).IsTrue();
-        await Assert.That(received).IsNotNull();
-        await Assert.That(received!.Message).IsEqualTo("second error");
+        await Assert.That(received!.Message).IsEqualTo(message);
     }
 
     /// <summary>Tests that Zip ignores items from first source after done flag is set.</summary>

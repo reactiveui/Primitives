@@ -78,6 +78,24 @@ public sealed class AsyncSerialGate : IDisposable
         return false;
     }
 
+    /// <summary>Retains a reference while the count is positive, retrying when another thread changed it first.</summary>
+    /// <param name="semaphoreRefs">The reference count field.</param>
+    /// <param name="observed">The count the caller last read; a stale value costs one failed attempt.</param>
+    /// <returns><see langword="true"/> when a reference was retained; <see langword="false"/> once the count reached zero.</returns>
+    internal static bool TryRetain(ref int semaphoreRefs, int observed)
+    {
+        var current = observed;
+        while (current > 0)
+        {
+            if (AdvanceRetainAttempt(ref semaphoreRefs, ref current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Acquires ownership for the supplied caller thread, allowing same-thread reentry.</summary>
     /// <param name="currentThreadId">The calling thread identifier.</param>
     /// <param name="cancellationToken">Cancellation observed while waiting.</param>
@@ -163,19 +181,8 @@ public sealed class AsyncSerialGate : IDisposable
 
     /// <summary>Attempts to retain a reference to <see cref="_semaphore"/> before touching it.</summary>
     /// <returns><see langword="true"/> when <see cref="_semaphore"/> is still live; otherwise <see langword="false"/>.</returns>
-    private bool TryRetainSemaphore()
-    {
-        var current = Volatile.Read(ref _semaphoreRefs);
-        while (current > 0)
-        {
-            if (AdvanceRetainAttempt(ref _semaphoreRefs, ref current))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryRetainSemaphore() => TryRetain(ref _semaphoreRefs, Volatile.Read(ref _semaphoreRefs));
 
     /// <summary>Releases one reference to <see cref="_semaphore"/>, disposing it when the count reaches zero.</summary>
     private void ReleaseSemaphoreRef()

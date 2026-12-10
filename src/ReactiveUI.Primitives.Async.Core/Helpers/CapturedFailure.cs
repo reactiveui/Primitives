@@ -15,6 +15,13 @@ internal static class CapturedFailure
     /// <typeparam name="TResult">The caller's return type.</typeparam>
     /// <param name="failure">The captured failure.</param>
     /// <returns>Never returns; the return after the throw is unreachable.</returns>
+    /// <remarks>
+    /// Excluded from coverage because the return after the throw can never run, yet the compiler needs it to type
+    /// the method for a value-returning caller. The method holds only the throw and that return, so the exclusion
+    /// covers nothing else. Callers keep their own logic covered:
+    /// <c>CombiningOperatorTests.WhenZipSubscribeThrowsOrStateDisposed_ThenCleansUpAndSkipsDisposedDeliveries</c>
+    /// checks the exception rethrown through here is the original one.
+    /// </remarks>
     [ExcludeFromCodeCoverage]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static TResult Rethrow<TResult>(ExceptionDispatchInfo failure)

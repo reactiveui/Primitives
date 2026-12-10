@@ -119,7 +119,6 @@ internal static class ConnectableSignalAsyncHelper
 
     /// <summary>Waits synchronously for connection disposal to finish.</summary>
     /// <param name="completion">The connection's disposal task.</param>
-    [ExcludeFromCodeCoverage]
     [SuppressMessage(
         "Concurrency",
         "PSH1315:A blocking wait on an awaitable that may not be done",

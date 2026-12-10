@@ -2,6 +2,7 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using CsCheck;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Reactive.Concurrency;
 
@@ -19,6 +20,15 @@ public partial class SequencerSchedulingExtensionsTests
     /// <summary>How many times the recursive overload reschedules itself before it stops.</summary>
     private const int ExpectedRecursiveRuns = 3;
 
+    /// <summary>The latest due time, in ticks, a generated item uses.</summary>
+    private const int MaxDelayTicks = 50;
+
+    /// <summary>How many delayed overloads the property picks from: relative, absolute and relative with state.</summary>
+    private const int DelayedOverloads = 3;
+
+    /// <summary>The most items a generated schedule holds.</summary>
+    private const int MaxScheduledItems = 8;
+
     // Fully qualified: an unqualified IScheduler makes the seam's overloads ambiguous with System.Reactive's own.
     /// <summary>The scheduler the seam forwards to, typed as the interface the seam extends.</summary>
     private static readonly System.Reactive.Concurrency.IScheduler InlineScheduler =
@@ -29,6 +39,41 @@ public partial class SequencerSchedulingExtensionsTests
 
     /// <summary>The state both stateful overloads must hand back, once each.</summary>
     private static readonly int[] ExpectedStatePair = [ScheduledState, ScheduledState];
+
+    /// <summary>
+    /// For any delays, work scheduled through each relative and absolute overload runs once, at its due time on a
+    /// virtual clock, and not before.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task DelayedOverloadsRunEachItemOnceAtItsDueTimeForAnyDelays() =>
+        await Assert.That(static () => Gen.Select(Gen.Int[0, MaxDelayTicks], Gen.Int[0, DelayedOverloads - 1]).Array[0, MaxScheduledItems]
+            .Sample(static items =>
+            {
+                Microsoft.Reactive.Testing.TestScheduler clock = new();
+                System.Reactive.Concurrency.IScheduler scheduler = clock;
+                var ranAt = new long[items.Length];
+                Array.Fill(ranAt, -1);
+                for (var index = 0; index < items.Length; index++)
+                {
+                    var (delay, overload) = items[index];
+                    var slot = index;
+                    Action record = () => ranAt[slot] = clock.Clock;
+                    _ = overload switch
+                    {
+                        0 => scheduler.Schedule(TimeSpan.FromTicks(delay), record),
+                        1 => scheduler.Schedule(new DateTimeOffset(delay, TimeSpan.Zero), record),
+                        _ => scheduler.Schedule(slot, TimeSpan.FromTicks(delay), at => ranAt[at] = clock.Clock),
+                    };
+                }
+
+                clock.AdvanceTo(MaxDelayTicks - 1);
+                var noneEarly = items.Select(static (item, index) => (item.Item1, index)).All(pair => pair.Item1 < MaxDelayTicks || ranAt[pair.index] == -1);
+                clock.AdvanceTo(MaxDelayTicks);
+
+                // TestScheduler runs work that is due now, or earlier, one tick after the current time.
+                return noneEarly && items.Select(static (item, index) => (item.Item1, index)).All(pair => ranAt[pair.index] == Math.Max(pair.Item1, 1));
+            })).ThrowsNothing();
 
     /// <summary>Verifies a work item scheduled through the seam is executed by the scheduler.</summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous test operation.</returns>

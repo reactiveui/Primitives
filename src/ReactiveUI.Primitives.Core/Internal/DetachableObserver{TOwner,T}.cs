@@ -68,4 +68,10 @@ internal sealed class DetachableObserver<TOwner, T>(
         _resource = null;
         heldResource?.Dispose();
     }
+
+    /// <summary>Gets whether this subscription still forwards to <paramref name="target"/>.</summary>
+    /// <param name="target">The observer to look for.</param>
+    /// <returns><see langword="true"/> when this subscription wraps <paramref name="target"/> and is not yet disposed.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool Forwards(IObserver<T> target) => ReferenceEquals(Volatile.Read(ref _observer), target);
 }

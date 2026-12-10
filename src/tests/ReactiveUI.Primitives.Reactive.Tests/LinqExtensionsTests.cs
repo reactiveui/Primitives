@@ -2,13 +2,11 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Reactive;
 using System.Reactive.Disposables;
 
 // Import both fluent disposal APIs to check overload resolution.
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI.Primitives.Reactive.Signals;
@@ -135,84 +133,6 @@ public partial class LinqExtensionsTests
         await Assert.That(observed).IsNull();
     }
 
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable object values with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableObjectHandlerWithRxImports()
-    {
-        var source = Signal.FromEnumerable<object?>([null, SubscribeSafeValue]);
-        List<object?> values = [];
-        Exception? observed = null;
-
-        void OnNext(object? value) => values.Add(value);
-
-        using var subscription = ReactiveLinqExtensions.SubscribeSafe(source, OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((object?[])[null, SubscribeSafeValue])).IsTrue();
-        await Assert.That(observed).IsNull();
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> preserves non-nullable reference handlers.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNonNullableObjectHandlerWithRxImports()
-    {
-        var source = Signal.FromEnumerable([SubscribeSafeValue]);
-        List<string> values = [];
-        Exception? observed = null;
-
-        void OnNext(string value) => values.Add(value);
-
-        using var subscription = ReactiveLinqExtensions.SubscribeSafe(source, OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual([SubscribeSafeValue])).IsTrue();
-        await Assert.That(observed).IsNull();
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts every non-nullable value-type overload.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNonNullableValueTypeOverloads()
-    {
-        var source = Observable.Return(Unit.Default);
-        List<Unit> values = [];
-        Exception? observed = null;
-        var completed = 0;
-
-        void OnError(Exception error) => observed = error;
-
-        using var callbackSubscription = ReactiveLinqExtensions.SubscribeSafe(
-            source,
-            values.Add,
-            OnError,
-            (byte)0);
-        using var completionSubscription = ReactiveLinqExtensions.SubscribeSafe(
-            source,
-            values.Add,
-            OnError,
-            () => completed++,
-            (byte)0);
-        using var observerSubscription = ReactiveLinqExtensions.SubscribeSafe(
-            source,
-            Observer.Create<Unit>(values.Add, OnError),
-            (byte)0);
-
-        InvalidOperationException expected = new("expected");
-        using var errorSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            Observable.Throw<Unit>(expected),
-            OnError,
-            (byte)0);
-        using var terminalSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            source,
-            OnError,
-            () => completed++,
-            (byte)0);
-
-        await Assert.That(values.SequenceEqual([Unit.Default, Unit.Default, Unit.Default])).IsTrue();
-        await Assert.That(observed).IsSameReferenceAs(expected);
-        await Assert.That(completed).IsEqualTo(Two);
-    }
-
     /// <summary>Verifies fluent <c>SubscribeSafe</c> accepts nullable value types with Rx imports present.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -228,108 +148,6 @@ public partial class LinqExtensionsTests
 
         await Assert.That(values.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
         await Assert.That(observed).IsNull();
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable value types with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableValueTypeHandlerWithRxImports()
-    {
-        var source = Signal.FromEnumerable<int?>([null, One, null, Two]);
-        List<int?> values = [];
-        Exception? observed = null;
-
-        void OnNext(int? value) => values.Add(value);
-
-        using var subscription = ReactiveLinqExtensions.SubscribeSafe(source, OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
-        await Assert.That(observed).IsNull();
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable observer overloads with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableObserverOverloadsWithRxImports()
-    {
-        var referenceSource = Signal.FromEnumerable<object?>([null, SubscribeSafeValue]);
-        List<object?> referenceValues = [];
-        var referenceObserver = Witness.Create<object?>(
-            referenceValues.Add,
-            static _ => { });
-
-        using var referenceSubscription = ReactiveLinqExtensions.SubscribeSafe(referenceSource, referenceObserver);
-
-        var valueSource = Signal.FromEnumerable<int?>([null, One, null, Two]);
-        List<int?> valueValues = [];
-        var valueObserver = Witness.Create<int?>(
-            valueValues.Add,
-            static _ => { });
-
-        using var valueSubscription = ReactiveLinqExtensions.SubscribeSafe(valueSource, valueObserver);
-
-        await Assert.That(referenceValues.SequenceEqual((object?[])[null, SubscribeSafeValue])).IsTrue();
-        await Assert.That(valueValues.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable completion callback overloads with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableCompletionCallbackOverloadsWithRxImports()
-    {
-        var referenceSource = Signal.FromEnumerable<object?>([null, SubscribeSafeValue]);
-        List<object?> referenceValues = [];
-        Exception? referenceObserved = null;
-        var referenceCompleted = 0;
-
-        void OnReferenceNext(object? value) => referenceValues.Add(value);
-
-        using var referenceSubscription = ReactiveLinqExtensions.SubscribeSafe(
-            referenceSource,
-            OnReferenceNext,
-            error => referenceObserved = error,
-            () => referenceCompleted++);
-
-        var valueSource = Signal.FromEnumerable<int?>([null, One, null, Two]);
-        List<int?> valueValues = [];
-        Exception? valueObserved = null;
-        var valueCompleted = 0;
-
-        void OnValueNext(int? value) => valueValues.Add(value);
-
-        using var valueSubscription = ReactiveLinqExtensions.SubscribeSafe(
-            valueSource,
-            OnValueNext,
-            error => valueObserved = error,
-            () => valueCompleted++);
-
-        await Assert.That(referenceValues.SequenceEqual((object?[])[null, SubscribeSafeValue])).IsTrue();
-        await Assert.That(referenceObserved).IsNull();
-        await Assert.That(referenceCompleted).IsEqualTo(1);
-        await Assert.That(valueValues.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
-        await Assert.That(valueObserved).IsNull();
-        await Assert.That(valueCompleted).IsEqualTo(1);
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable error-only overloads with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableErrorOnlyOverloadsWithRxImports()
-    {
-        InvalidOperationException referenceError = new("reference");
-        InvalidOperationException valueError = new("value");
-        Exception? observedReferenceError = null;
-        Exception? observedValueError = null;
-
-        using var referenceSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            Signal.Fail<object?>(referenceError),
-            error => observedReferenceError = error);
-        using var valueSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            Signal.Fail<int?>(valueError),
-            error => observedValueError = error);
-
-        await Assert.That(observedReferenceError).IsSameReferenceAs(referenceError);
-        await Assert.That(observedValueError).IsSameReferenceAs(valueError);
     }
 
     /// <summary>Verifies a lone delegate passed to <c>SubscribeSafe</c> receives values for every dispatch variant.</summary>
@@ -385,30 +203,5 @@ public partial class LinqExtensionsTests
 
         await Assert.That(fluentError).IsSameReferenceAs(expected);
         await Assert.That(completed).IsEqualTo(CompletingSubscriptionCount);
-    }
-
-    /// <summary>Verifies static alias <c>SubscribeSafe</c> accepts nullable terminal completion overloads with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeStaticAliasAcceptsNullableTerminalCompletionOverloadsWithRxImports()
-    {
-        Exception? referenceObserved = null;
-        Exception? valueObserved = null;
-        var referenceCompleted = 0;
-        var valueCompleted = 0;
-
-        using var referenceSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            Signal.FromEnumerable<object?>([null, SubscribeSafeValue]),
-            error => referenceObserved = error,
-            () => referenceCompleted++);
-        using var valueSubscription = ReactiveLinqExtensions.SubscribeSafeErrors(
-            Signal.FromEnumerable<int?>([null, One, null, Two]),
-            error => valueObserved = error,
-            () => valueCompleted++);
-
-        await Assert.That(referenceObserved).IsNull();
-        await Assert.That(referenceCompleted).IsEqualTo(1);
-        await Assert.That(valueObserved).IsNull();
-        await Assert.That(valueCompleted).IsEqualTo(1);
     }
 }

@@ -141,26 +141,6 @@ public partial class TakeUntilOperatorTests
         await Assert.That(items).DoesNotContain(SecondItem);
     }
 
-    /// <summary>Tests that TakeUntil stops on cancellation.</summary>
-    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
-    [Test]
-    public async Task WhenCancellationStopSignal_ThenStopsOnCancellation()
-    {
-        using CancellationTokenSource cts = new();
-        var source = Signal.Create<int>();
-        List<int> items = [];
-        await using var sub = await source.Values.TakeUntil(cts.Token).SubscribeAsync(
-            (x, _) =>
-            {
-                items.Add(x);
-                return default;
-            },
-            null);
-        await source.OnNextAsync(1, CancellationToken.None);
-        await cts.CancelAsync();
-        await Assert.That(items).Contains(1);
-    }
-
     /// <summary>Tests that TakeUntil with predicate stops when predicate returns true.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]

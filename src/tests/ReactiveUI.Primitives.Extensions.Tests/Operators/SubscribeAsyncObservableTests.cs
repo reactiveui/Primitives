@@ -245,4 +245,142 @@ public class SubscribeAsyncObservableTests
         await Assert.That(caught).IsSameReferenceAs(expected);
         await Assert.That(completedCount).IsEqualTo(0);
     }
+
+    /// <summary>Verifies a source error during an in-flight handler drops queued values and never runs completion.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSourceErrorsWhileProcessing_ThenQueuedValuesAndCompletionAreDropped()
+    {
+        const int First = 1;
+        const int Queued = 2;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> handled = [];
+        List<Exception> errors = [];
+        var completedCount = 0;
+        using SubscribeAsyncObservable<int> subscription = new(
+            subject,
+            value =>
+            {
+                handled.Add(value);
+                return new ValueTask(gate.Task);
+            },
+            errors.Add,
+            () => completedCount++);
+        var processing = subscription.OnNextAsync(First);
+        _ = subscription.OnNextAsync(Queued);
+        InvalidOperationException expected = new(SourceErrorMessage);
+        subject.OnError(expected);
+        gate.SetResult();
+        await processing;
+
+        await Assert.That(handled).IsCollectionEqualTo([First]);
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0]).IsSameReferenceAs(expected);
+        await Assert.That(completedCount).IsEqualTo(0);
+    }
+
+    /// <summary>Verifies an in-flight handler that fails after a source error does not raise a second error.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenHandlerFailsAfterSourceError_ThenErrorCallbackRunsOnce()
+    {
+        const int Value = 1;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<Exception> errors = [];
+        using SubscribeAsyncObservable<int> subscription = new(
+            subject,
+            async _ =>
+            {
+                await gate.Task.ConfigureAwait(false);
+                throw new InvalidOperationException(HandlerFailedMessage);
+            },
+            errors.Add,
+            null);
+        var processing = subscription.OnNextAsync(Value);
+        InvalidOperationException expected = new(SourceErrorMessage);
+        subject.OnError(expected);
+        gate.SetResult();
+        await processing;
+
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0]).IsSameReferenceAs(expected);
+    }
+
+    /// <summary>Verifies one value past the pending limit sends an error, drops the queue and unsubscribes.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenMoreValuesWaitThanTheLimit_ThenErrorsAndUnsubscribes()
+    {
+        const int First = 1;
+        const int Queued = 2;
+        const int Overflow = 3;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> handled = [];
+        List<Exception> errors = [];
+        using var sub = subject.SubscribeAsync(
+            value =>
+            {
+                handled.Add(value);
+                return new ValueTask(gate.Task);
+            },
+            errors.Add,
+            null,
+            1);
+
+        subject.OnNext(First);
+        subject.OnNext(Queued);
+        subject.OnNext(Overflow);
+        gate.SetResult();
+
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0]).IsTypeOf<InvalidOperationException>();
+        await Assert.That(subject.HasObservers).IsFalse();
+        await Assert.That(handled).IsCollectionEqualTo([First]);
+    }
+
+    /// <summary>Verifies a <see langword="null"/> limit queues every value while a handler runs.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsNull_ThenEveryWaitingValueIsHandled()
+    {
+        const int ValueCount = 5;
+        Subject<int> subject = new();
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<int> handled = [];
+        using var sub = subject.SubscribeAsync(
+            async value =>
+            {
+                await gate.Task.ConfigureAwait(false);
+                handled.Add(value);
+            },
+            null,
+            () => completed.TrySetResult(),
+            null);
+
+        for (var i = 0; i < ValueCount; i++)
+        {
+            subject.OnNext(i);
+        }
+
+        subject.OnCompleted();
+        gate.SetResult();
+        await completed.Task;
+
+        await Assert.That(handled.Count).IsEqualTo(ValueCount);
+    }
+
+    /// <summary>Verifies a zero limit is rejected when subscribing.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenLimitIsZero_ThenThrows()
+    {
+        Subject<int> subject = new();
+
+        await Assert.That(() => subject.SubscribeAsync(static _ => default, null, null, 0))
+            .ThrowsExactly<ArgumentOutOfRangeException>();
+    }
 }

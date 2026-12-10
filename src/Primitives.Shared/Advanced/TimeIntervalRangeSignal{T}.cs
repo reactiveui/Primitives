@@ -12,16 +12,34 @@ namespace ReactiveUI.Primitives.Advanced;
 
 /// <summary>Projects a range's values into interval-tagged values.</summary>
 /// <typeparam name="T">The range value type.</typeparam>
-/// <param name="range">The range source.</param>
-/// <param name="sequencer">The sequencer used to read timestamps.</param>
 [System.Diagnostics.DebuggerDisplay("TimeIntervalRangeSignal: Range = {_range}")]
-public sealed class TimeIntervalRangeSignal<T>(RangeSignal range, ISequencer sequencer) : IInlineSignal<TimeInterval<T>>
+public sealed class TimeIntervalRangeSignal<T> : IInlineSignal<TimeInterval<T>>
 {
     /// <summary>The range source.</summary>
-    private readonly RangeSignal _range = range;
+    private readonly RangeSignal _range;
 
     /// <summary>The sequencer used to read timestamps.</summary>
-    private readonly ISequencer _sequencer = sequencer;
+    private readonly ISequencer _sequencer;
+
+    /// <summary>Initializes a new instance of the <see cref="TimeIntervalRangeSignal{T}"/> class.</summary>
+    /// <param name="range">The range source.</param>
+    /// <param name="sequencer">The sequencer used to read timestamps.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="range"/> or <paramref name="sequencer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not <see cref="int"/>.</exception>
+    public TimeIntervalRangeSignal(RangeSignal range, ISequencer sequencer)
+    {
+        ArgumentExceptionHelper.ThrowIfNull(range);
+        ArgumentExceptionHelper.ThrowIfNull(sequencer);
+
+        // Subscribe reinterprets each int value as T in place, which reads past the int for any other T.
+        if (typeof(T) != typeof(int))
+        {
+            throw new NotSupportedException($"{nameof(TimeIntervalRangeSignal<>)} only supports int values, not {typeof(T)}.");
+        }
+
+        _range = range;
+        _sequencer = sequencer;
+    }
 
     /// <inheritdoc/>
     public IDisposable Subscribe(IObserver<TimeInterval<T>> observer)

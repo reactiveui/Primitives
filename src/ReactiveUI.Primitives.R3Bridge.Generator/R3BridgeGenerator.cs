@@ -27,6 +27,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                             /// <summary>
                                             /// Adapter methods emitted only for compilations that already reference R3.
                                             /// </summary>
+                                            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                             internal static class R3SignalBridge
                                             {
                                                 /// <summary>
@@ -47,6 +48,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
 
                                         namespace ReactiveUI.Primitives.R3Bridge.Advanced
                                         {
+                                            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                             internal sealed class R3ToPrimitivesWitness<T> : global::R3.Observer<T>
                                             {
                                                 private readonly global::System.IObserver<T> _observer;
@@ -79,6 +81,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                                 }
                                             }
 
+                                            [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                             internal sealed class PrimitivesToR3Witness<T> : global::System.IObserver<T>
                                             {
                                                 private readonly global::R3.Observer<T> _observer;
@@ -113,6 +116,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                                  /// <summary>
                                                  /// Async adapter methods emitted only for compilations that already reference R3 and ReactiveUI.Primitives.Async.
                                                  /// </summary>
+                                                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                                  internal static class R3AsyncBridge
                                                  {
                                                      /// <summary>
@@ -133,6 +137,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
 
                                              namespace ReactiveUI.Primitives.R3Bridge.Advanced
                                              {
+                                                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                                  internal sealed class R3ToAsyncWitness<T>(
                                                      global::ReactiveUI.Primitives.Async.IObserverAsync<T> observer,
                                                      global::System.Threading.CancellationToken cancellationToken) : global::R3.Observer<T>
@@ -180,6 +185,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                                      }
                                                  }
 
+                                                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                                  internal sealed class AsyncToR3Witness<T>(global::R3.Observer<T> observer)
                                                      : global::ReactiveUI.Primitives.Async.IObserverAsync<T>
                                                  {
@@ -242,6 +248,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                                      }
                                                  }
 
+                                                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                                  internal sealed class AsyncDisposableAdapter(global::System.IDisposable disposable) : global::System.IAsyncDisposable
                                                  {
                                                      public global::System.Threading.Tasks.ValueTask DisposeAsync()
@@ -251,6 +258,7 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                                                      }
                                                  }
 
+                                                 [global::Microsoft.CodeAnalysis.EmbeddedAttribute]
                                                  internal sealed class DisposableSubscription(
                                                      global::System.Threading.Tasks.Task<global::System.IAsyncDisposable?> subscriptionTask) : global::System.IDisposable
                                                  {
@@ -288,29 +296,34 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static output =>
+        {
+            // The bridge types are internal; embedding hides them from assemblies granted InternalsVisibleTo,
+            // which would otherwise see two copies of every bridge extension method.
+            output.AddEmbeddedAttributeDefinition();
             output.AddSource(
                 "PrimitivesR3BridgeGeneratorMetadata.g.cs",
-                SourceText.From(MarkerSource, Encoding.UTF8)));
-
-        context.RegisterSourceOutput(context.CompilationProvider, static (output, compilation) =>
-        {
-            if (!HasR3ObservableShapes(compilation))
-            {
-                return;
-            }
-
-            output.AddSource("R3SignalBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
+                SourceText.From(MarkerSource, Encoding.UTF8));
         });
 
-        context.RegisterSourceOutput(context.CompilationProvider, static (output, compilation) =>
-        {
-            if (!HasR3ObservableShapes(compilation)
-                || compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is null)
-            {
-                return;
-            }
+        // Reduced to a bool so a compilation edit re-emits the bridge only when the answer changes.
+        var hasR3 = context.CompilationProvider.Select(static (compilation, _) => HasR3ObservableShapes(compilation));
+        var hasAsync = context.CompilationProvider.Select(static (compilation, _) =>
+            compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is not null);
 
-            output.AddSource("R3AsyncBridge.g.cs", SourceText.From(AsyncBridgeSource, Encoding.UTF8));
+        context.RegisterSourceOutput(hasR3, static (output, available) =>
+        {
+            if (available)
+            {
+                output.AddSource("R3SignalBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
+            }
+        });
+
+        context.RegisterSourceOutput(hasR3.Combine(hasAsync), static (output, available) =>
+        {
+            if (available.Left && available.Right)
+            {
+                output.AddSource("R3AsyncBridge.g.cs", SourceText.From(AsyncBridgeSource, Encoding.UTF8));
+            }
         });
     }
 

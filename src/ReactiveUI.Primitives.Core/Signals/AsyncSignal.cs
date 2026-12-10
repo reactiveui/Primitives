@@ -11,7 +11,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>A signal that records the latest value and replays it to observers when it completes, so the completion can be awaited.</summary>
 /// <typeparam name="T">The observed value type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("AsyncSignal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
 public sealed class AsyncSignal<T> : IAwaitSignal<T>
 {
     /// <summary>Serializes observer changes and terminal-state transitions.</summary>
@@ -64,11 +64,6 @@ public sealed class AsyncSignal<T> : IAwaitSignal<T>
 
     /// <summary>Gets a value indicating whether this instance is completed.</summary>
     public bool IsCompleted => Volatile.Read(ref _isCompleted);
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Completes the signal, emitting the recorded value to the current observers first when one was recorded.</summary>
     public void OnCompleted()
@@ -248,12 +243,26 @@ public sealed class AsyncSignal<T> : IAwaitSignal<T>
     /// <param name="observer">The observer to remove.</param>
     public void RemoveObserver(IObserver<T> observer)
     {
+        DetachableObserver<AsyncSignal<T>, T>? subscription = null;
         lock (_observerLock)
         {
-            _outObserver = _outObserver is ListWitness<T> listObserver
-                ? listObserver.Remove(observer)
-                : EmptyWitness<T>.Instance;
+            if (_outObserver is not ListWitness<T> listObserver)
+            {
+                _outObserver = EmptyWitness<T>.Instance;
+                return;
+            }
+
+            // The list holds the subscription wrapper, not the caller's observer, so a caller passing its own
+            // observer is matched to the wrapper that forwards to it.
+            subscription = observer is DetachableObserver<AsyncSignal<T>, T> ? null : FindSubscription(listObserver, observer);
+            if (subscription is null)
+            {
+                _outObserver = listObserver.Remove(observer);
+            }
         }
+
+        // Disposing the wrapper removes it through this method and releases its resource, outside the lock.
+        subscription?.Dispose();
     }
 
     /// <summary>Marks the signal disposed and clears its state under <see cref="_observerLock"/>.</summary>
@@ -285,8 +294,31 @@ public sealed class AsyncSignal<T> : IAwaitSignal<T>
         wait(this);
     }
 
+    /// <summary>Finds the subscription wrapper that forwards to an observer.</summary>
+    /// <param name="listObserver">The current observers.</param>
+    /// <param name="observer">The caller's observer.</param>
+    /// <returns>The wrapper, or <see langword="null"/> when none forwards to <paramref name="observer"/>.</returns>
+    private static DetachableObserver<AsyncSignal<T>, T>? FindSubscription(ListWitness<T> listObserver, IObserver<T> observer)
+    {
+        // Subscribe is the only way into the list, so every entry is a subscription wrapper.
+        foreach (var item in listObserver.Observers)
+        {
+            var subscription = (DetachableObserver<AsyncSignal<T>, T>)item;
+            if (subscription.Forwards(observer))
+            {
+                return subscription;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Blocks the calling thread until the signal completes.</summary>
     /// <param name="signal">The signal supplying the completion notification.</param>
+    /// <remarks>
+    /// Excluded from coverage: this blocks the calling thread until another thread completes the signal. A test has to
+    /// hand off between threads and wait with a time limit, which fails at random on a busy CI machine.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static void WaitForCompletion(AsyncSignal<T> signal)
     {

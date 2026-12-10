@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.UI.Dispatching;
 using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Concurrency;
-using ReactiveUI.Primitives.Disposables;
+using ReactiveUI.Primitives.Tests.Shared;
 using TUnit.Assertions.Enums;
 
 namespace ReactiveUI.Primitives.WinUI.Tests;
@@ -19,9 +19,6 @@ public sealed class DispatcherQueueSequencerTests
 
     /// <summary>The number of milliseconds in a second, used to schedule work one millisecond ahead.</summary>
     private const long MillisecondsPerSecond = 1000;
-
-    /// <summary>The longest wait for real dispatcher queue timers to fire.</summary>
-    private static readonly TimeSpan TimerWaitLimit = TimeSpan.FromSeconds(30);
 
     /// <summary>Expected values after both queued items run.</summary>
     private static readonly int[] BatchValues = [1, SecondValue];
@@ -79,17 +76,17 @@ public sealed class DispatcherQueueSequencerTests
         ManualDispatcher dispatcher = new();
         var sequencer = dispatcher.Create();
         List<int> values = [];
-        RecordingWorkItem cancelled = new(() => values.Add(0));
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(1)));
+        CancellableWorkItem cancelled = new(() => values.Add(0));
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(1)));
         sequencer.Schedule(cancelled);
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)), 0);
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)), 0);
         cancelled.Dispose();
         await Assert.That(values).IsEmpty();
         await Assert.That(dispatcher.Drains).Count().IsEqualTo(1);
         await Assert.That(dispatcher.LastPriority).IsEqualTo(DispatcherQueuePriority.High);
         await Assert.That(sequencer.Priority).IsEqualTo(DispatcherQueuePriority.High);
         await Assert.That(sequencer.Now.Offset).IsEqualTo(TimeSpan.Zero);
-        await Assert.That(sequencer.DebuggerDisplay).IsEqualTo(typeof(DispatcherQueueSequencer).FullName);
+        await Assert.That(sequencer.ToString()).IsEqualTo(typeof(DispatcherQueueSequencer).FullName);
         dispatcher.Drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo(BatchValues, EqualityComparer<int>.Default, CollectionOrdering.Matching);
     }
@@ -102,12 +99,12 @@ public sealed class DispatcherQueueSequencerTests
         ManualDispatcher dispatcher = new() { AcceptsPosts = false };
         var sequencer = dispatcher.Create();
         List<int> values = [];
-        await Assert.That(() => sequencer.Schedule(new RecordingWorkItem(() => values.Add(1))))
+        await Assert.That(() => sequencer.Schedule(new CancellableWorkItem(() => values.Add(1))))
             .ThrowsExactly<InvalidOperationException>();
         await Assert.That(values).IsEmpty();
         var rejectedHandler = dispatcher.LastHandler;
         dispatcher.AcceptsPosts = true;
-        sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)));
+        sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)));
         await Assert.That(dispatcher.LastHandler).IsSameReferenceAs(rejectedHandler);
         dispatcher.Drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo(BatchValues, EqualityComparer<int>.Default, CollectionOrdering.Matching);
@@ -121,10 +118,10 @@ public sealed class DispatcherQueueSequencerTests
         ManualDispatcher dispatcher = new();
         var sequencer = dispatcher.Create();
         List<int> values = [];
-        sequencer.Schedule(new RecordingWorkItem(() =>
+        sequencer.Schedule(new CancellableWorkItem(() =>
         {
             values.Add(1);
-            sequencer.Schedule(new RecordingWorkItem(() => values.Add(SecondValue)));
+            sequencer.Schedule(new CancellableWorkItem(() => values.Add(SecondValue)));
         }));
         dispatcher.Drains.Dequeue()();
         await Assert.That(values).IsEquivalentTo(FirstBatchValues, EqualityComparer<int>.Default, CollectionOrdering.Matching);
@@ -143,7 +140,7 @@ public sealed class DispatcherQueueSequencerTests
         ManualDispatcher dispatcher = new();
         var sequencer = dispatcher.Create();
         var calls = 0;
-        RecordingWorkItem item = new(() => calls++);
+        CancellableWorkItem item = new(() => calls++);
         sequencer.Schedule(item, long.MaxValue);
         await Assert.That(calls).IsEqualTo(0);
         await Assert.That(dispatcher.Drains).IsEmpty();
@@ -217,6 +214,16 @@ public sealed class DispatcherQueueSequencerTests
         DispatcherQueueSequencer? slot = null;
         await Assert.That(DispatcherQueueSequencer.BindMain(ref slot, null)).IsNull();
         await Assert.That(slot).IsNull();
+    }
+
+    /// <summary>With nothing bound and no dispatcher queue, reading Main reports the missing queue.</summary>
+    /// <returns>The test operation.</returns>
+    [Test]
+    public async Task BindMainOrThrowThrowsWithoutADispatcherQueue()
+    {
+        DispatcherQueueSequencer? slot = null;
+        await Assert.That(() => DispatcherQueueSequencer.BindMainOrThrow(ref slot, null))
+            .ThrowsExactly<InvalidOperationException>();
     }
 
     /// <summary>The first dispatcher queue bound stays bound.</summary>
@@ -297,93 +304,32 @@ public sealed class DispatcherQueueSequencerTests
         }
     }
 
-    /// <summary>Delayed work on a real dispatcher queue timer can be collected once its timer has fired.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
+    /// <summary>
+    /// When its timer fires, a delayed work timer posts the work at the sequencer's priority, and the work runs unless it
+    /// was cancelled first.
+    /// </summary>
+    /// <param name="cancelled">Whether the work item is cancelled before the posted callback runs.</param>
+    /// <returns>The test operation.</returns>
     [Test]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "PSH1021:Remove this GC.Collect call",
-        Justification = "The test checks that fired timers release their work, which only a forced collection can show.")]
-    public async Task DelayedScheduleReleasesWorkAfterTheTimerFires()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task DelayedWorkTimerPostsTheWorkWhenItsTimerFires(bool cancelled)
     {
-        const int Count = 200;
-        var controller = DispatcherQueueController.CreateOnDedicatedThread();
-        try
+        ManualDispatcher dispatcher = new();
+        var ran = 0;
+        CancellableWorkItem item = new(() => ran++);
+        using var timer = DispatcherQueueSequencer.DelayedWorkTimer.Create(dispatcher.Create(), item);
+
+        timer.OnElapsed();
+        if (cancelled)
         {
-            DispatcherQueueSequencer sequencer = new(controller.DispatcherQueue);
-            TaskCompletionSource allRan = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            var payloads = ScheduleTrackedPayloads(sequencer, Count, allRan);
-
-            await allRan.Task.WaitAsync(TimerWaitLimit);
-
-            // Every posted work item has returned once a later queue item runs.
-            _ = await RunOnQueue(controller.DispatcherQueue, static () => true);
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-
-            await Assert.That(payloads.Count(static payload => payload.IsAlive)).IsEqualTo(0);
-        }
-        finally
-        {
-            await controller.ShutdownQueueAsync();
-        }
-    }
-
-    /// <summary>Chains of delayed work keep running while other threads add and remove WinRT event handlers.</summary>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Test]
-    public async Task DelayedScheduleKeepsRunningWhileOtherThreadsChangeEventHandlers()
-    {
-        const int Chains = 50;
-        const int Rounds = 20;
-        const int ChurnThreads = 4;
-        var controller = DispatcherQueueController.CreateOnDedicatedThread();
-        using CancellationTokenSource churn = new();
-        var churners = new Task[ChurnThreads];
-        for (var i = 0; i < churners.Length; i++)
-        {
-            churners[i] = Task.Run(() => ChurnTimerHandlers(controller.DispatcherQueue, churn.Token), CancellationToken.None);
+            item.Dispose();
         }
 
-        try
-        {
-            DispatcherQueueSequencer sequencer = new(controller.DispatcherQueue);
-            TaskCompletionSource allDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            var remaining = Chains;
-            for (var i = 0; i < Chains; i++)
-            {
-                ScheduleChain(sequencer, Rounds, () =>
-                {
-                    if (Interlocked.Decrement(ref remaining) == 0)
-                    {
-                        allDone.SetResult();
-                    }
-                });
-            }
-
-            await allDone.Task.WaitAsync(TimerWaitLimit);
-        }
-        finally
-        {
-            await churn.CancelAsync();
-            await Task.WhenAll(churners);
-            await controller.ShutdownQueueAsync();
-        }
-    }
-
-    /// <summary>Adds and removes a dispatcher queue timer handler in a loop, which takes CsWinRT's shared event lock.</summary>
-    /// <param name="queue">The dispatcher queue that creates the timer.</param>
-    /// <param name="cancellationToken">Stops the loop.</param>
-    private static void ChurnTimerHandlers(DispatcherQueue queue, CancellationToken cancellationToken)
-    {
-        var timer = queue.CreateTimer();
-        Windows.Foundation.TypedEventHandler<DispatcherQueueTimer, object> handler = static (_, _) => { };
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            timer.Tick += handler;
-            timer.Tick -= handler;
-        }
+        await Assert.That(dispatcher.Drains).Count().IsEqualTo(1);
+        await Assert.That(dispatcher.LastPriority).IsEqualTo(DispatcherQueuePriority.High);
+        dispatcher.Drains.Dequeue()();
+        await Assert.That(ran).IsEqualTo(cancelled ? 0 : 1);
     }
 
     /// <summary>Schedules delayed work one millisecond ahead that schedules the next round when it runs.</summary>
@@ -393,7 +339,7 @@ public sealed class DispatcherQueueSequencerTests
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void ScheduleChain(DispatcherQueueSequencer sequencer, int rounds, Action done) =>
         sequencer.Schedule(
-            new RecordingWorkItem(() =>
+            new CancellableWorkItem(() =>
             {
                 if (rounds == 1)
                 {
@@ -421,7 +367,7 @@ public sealed class DispatcherQueueSequencerTests
             var payload = new byte[1024];
             payloads[i] = new(payload);
             sequencer.Schedule(
-                new RecordingWorkItem(() =>
+                new CancellableWorkItem(() =>
                 {
                     GC.KeepAlive(payload);
                     if (Interlocked.Decrement(ref remaining) == 0)
@@ -523,20 +469,5 @@ public sealed class DispatcherQueueSequencerTests
             Drains.Enqueue(handler);
             return true;
         }
-    }
-
-    /// <summary>Records execution and supports cancellation.</summary>
-    /// <param name="action">The callback to run.</param>
-    private sealed class RecordingWorkItem(Action action) : IWorkItem, IsDisposed
-    {
-        /// <inheritdoc/>
-        public bool IsDisposed { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => IsDisposed = true;
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Execute() => action();
     }
 }

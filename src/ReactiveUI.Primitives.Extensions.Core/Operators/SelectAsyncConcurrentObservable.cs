@@ -4,26 +4,71 @@
 
 using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Extensions.Operators;
 
 /// <summary>Queues asynchronous projections with bounded concurrency and emits results in completion order.</summary>
 /// <typeparam name = "TSource">The type of elements in the source sequence.</typeparam>
 /// <typeparam name = "TResult">The type of the result of the asynchronous operation.</typeparam>
-/// <param name = "source">The source observable.</param>
-/// <param name = "selector">The asynchronous projection function.</param>
-/// <param name = "maxConcurrency">The maximum number of concurrent operations.</param>
 /// <remarks>Selector failure terminates immediately; source completion waits for queued projections to finish.</remarks>
-public sealed class SelectAsyncConcurrentObservable<TSource, TResult>(IObservable<TSource> source, Func<TSource, Task<TResult>> selector, int maxConcurrency) : IObservable<TResult>
+[System.Diagnostics.DebuggerDisplay("SelectAsyncConcurrentObservable<{typeof(TSource).Name,nq},{typeof(TResult).Name,nq}>: MaxConcurrency = {_maxConcurrency}")]
+public sealed class SelectAsyncConcurrentObservable<TSource, TResult> : IObservable<TResult>
 {
+    /// <summary>The source observable.</summary>
+    private readonly IObservable<TSource> _source;
+
+    /// <summary>The asynchronous projection function.</summary>
+    private readonly Func<TSource, Task<TResult>> _selector;
+
+    /// <summary>The maximum number of concurrent operations.</summary>
+    private readonly int _maxConcurrency;
+
+    /// <summary>The most source values that may wait for a free concurrency slot.</summary>
+    private readonly int _maxPending;
+
+    /// <summary>Initializes a new instance of the <see cref="SelectAsyncConcurrentObservable{TSource, TResult}"/> class.</summary>
+    /// <param name = "source">The source observable.</param>
+    /// <param name = "selector">The asynchronous projection function.</param>
+    /// <param name = "maxConcurrency">The maximum number of concurrent operations.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> is zero or negative.</exception>
+    /// <remarks>At most 65,536 source values may wait for a free slot; one more ends the sequence with an error.</remarks>
+    public SelectAsyncConcurrentObservable(IObservable<TSource> source, Func<TSource, Task<TResult>> selector, int maxConcurrency)
+        : this(source, selector, maxConcurrency, PendingLimits.DefaultMaxPending)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SelectAsyncConcurrentObservable{TSource, TResult}"/> class.</summary>
+    /// <param name = "source">The source observable.</param>
+    /// <param name = "selector">The asynchronous projection function.</param>
+    /// <param name = "maxConcurrency">The maximum number of concurrent operations.</param>
+    /// <param name = "maxPending">
+    /// The most source values that may wait for a free slot, or <see langword="null"/> for no limit. One more value ends
+    /// the sequence with an <see cref="InvalidOperationException"/>.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxConcurrency"/> or <paramref name="maxPending"/> is zero or negative.</exception>
+    public SelectAsyncConcurrentObservable(
+        IObservable<TSource> source,
+        Func<TSource, Task<TResult>> selector,
+        int maxConcurrency,
+        int? maxPending)
+    {
+        // A limit below one never starts a projection, so values would queue forever and the sequence never ends.
+        ArgumentOutOfRangeExceptionHelper.ThrowIfNegativeOrZero(maxConcurrency);
+        _source = source;
+        _selector = selector;
+        _maxConcurrency = maxConcurrency;
+        _maxPending = PendingLimits.Resolve(maxPending, nameof(maxPending));
+    }
+
     /// <inheritdoc/>
     public IDisposable Subscribe(IObserver<TResult> observer)
     {
-        InvalidOperationExceptionHelper.ThrowIfNull(source);
-        InvalidOperationExceptionHelper.ThrowIfNull(selector);
+        InvalidOperationExceptionHelper.ThrowIfNull(_source);
+        InvalidOperationExceptionHelper.ThrowIfNull(_selector);
         ArgumentExceptionHelper.ThrowIfNull(observer);
-        SelectAsyncConcurrentSink sink = new(observer, selector, maxConcurrency);
-        sink.Attach(source.Subscribe(sink));
+        SelectAsyncConcurrentSink sink = new(observer, _selector, _maxConcurrency, _maxPending);
+        sink.Attach(_source.Subscribe(sink));
         return sink;
     }
 
@@ -31,8 +76,13 @@ public sealed class SelectAsyncConcurrentObservable<TSource, TResult>(IObservabl
     /// <param name = "downstream">The downstream observer.</param>
     /// <param name = "selector">The asynchronous operation.</param>
     /// <param name = "maxConcurrency">The maximum concurrency.</param>
+    /// <param name = "maxPending">The most source values that may wait for a free slot.</param>
     /// <remarks>The gate only guards the queue and the counters; the selector and the observer run without it held.</remarks>
-    internal sealed class SelectAsyncConcurrentSink(IObserver<TResult> downstream, Func<TSource, Task<TResult>> selector, int maxConcurrency) : IObserver<TSource>, IDisposable
+    internal sealed class SelectAsyncConcurrentSink(
+        IObserver<TResult> downstream,
+        Func<TSource, Task<TResult>> selector,
+        int maxConcurrency,
+        int maxPending) : IObserver<TSource>, IDisposable
     {
         /// <summary>Guards the queue and the counters; never held while the selector or the observer runs.</summary>
         private readonly Lock _gate = new();
@@ -70,6 +120,7 @@ public sealed class SelectAsyncConcurrentObservable<TSource, TResult>(IObservabl
                 }
 
                 _done = true;
+                _queue.Clear();
                 _ = _delivery.PostError(error);
             }
 
@@ -123,6 +174,7 @@ public sealed class SelectAsyncConcurrentObservable<TSource, TResult>(IObservabl
         /// <returns>The processing task, or a completed task when no work starts.</returns>
         internal Task OnNextAsync(TSource value)
         {
+            bool overflowed;
             lock (_gate)
             {
                 if (_done || _disposed)
@@ -130,10 +182,26 @@ public sealed class SelectAsyncConcurrentObservable<TSource, TResult>(IObservabl
                     return Task.CompletedTask;
                 }
 
-                _queue.Enqueue(value);
+                overflowed = _queue.Count >= maxPending;
+                if (overflowed)
+                {
+                    _done = true;
+                    _queue.Clear();
+                    _ = _delivery.PostError(PendingLimits.Overflow(maxPending));
+                }
+                else
+                {
+                    _queue.Enqueue(value);
+                }
             }
 
-            return StartQueued();
+            if (!overflowed)
+            {
+                return StartQueued();
+            }
+
+            Flush();
+            return Task.CompletedTask;
         }
 
         /// <summary>Starts queued values up to the concurrency limit, invoking the selector outside the gate.</summary>

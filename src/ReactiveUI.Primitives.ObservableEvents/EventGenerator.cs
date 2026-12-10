@@ -36,11 +36,11 @@ public sealed class EventGenerator : IIncrementalGenerator
             .WithTrackingName(GeneratorStepNames.InstanceTargets);
 
         var staticTargets = context.SyntaxProvider
-            .CreateSyntaxProvider(
-                StaticTargetExtractor.IsStaticRequestAttribute,
+            .ForAttributeWithMetadataName(
+                Constants.StaticRequestAttributeMetadataName,
+                StaticTargetExtractor.IsAssemblyAttributeTarget,
                 StaticTargetExtractor.Extract)
-            .Where(static target => target is not null)
-            .Select(static (target, _) => target!)
+            .SelectMany(static (targets, _) => targets.AsArray())
             .Collect()
             .SelectMany(static (targets, _) => TargetCollections.Deduplicate(targets))
             .WithTrackingName(GeneratorStepNames.StaticTargets);
@@ -49,13 +49,15 @@ public sealed class EventGenerator : IIncrementalGenerator
         RegisterStaticOutputs(in context, staticTargets, provider);
     }
 
-    /// <summary>Registers activation source without modifying the semantic input compilation.</summary>
+    /// <summary>Adds the activation API before the consumer's code is bound, so the request attribute resolves by metadata name.</summary>
     /// <param name="context">The generator initialization context.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void RegisterActivationOutput(in IncrementalGeneratorInitializationContext context) =>
-        context.RegisterSourceOutput(
-            context.ParseOptionsProvider.Select(static (_, _) => ActivationSource.Text),
-            static (output, source) => output.AddSource(Constants.ActivationHintName, source));
+        context.RegisterPostInitializationOutput(static output =>
+        {
+            output.AddEmbeddedAttributeDefinition();
+            output.AddSource(Constants.ActivationHintName, ActivationSource.Text);
+        });
 
     /// <summary>Registers the wrapper files and the one file carrying every activation overload.</summary>
     /// <param name="context">The generator initialization context.</param>

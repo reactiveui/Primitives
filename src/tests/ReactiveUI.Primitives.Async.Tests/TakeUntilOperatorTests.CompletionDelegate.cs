@@ -182,6 +182,29 @@ public partial class TakeUntilOperatorTests
             .ThrowsExactly<InvalidOperationException>();
     }
 
+    /// <summary>Verifies TakeUntil with a live token forwards a source that completes while it is being subscribed.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenTakeUntilTokenSourceCompletesDuringSubscribe_ThenCompletesOnce()
+    {
+        using CancellationTokenSource cts = new();
+        var completions = 0;
+        TaskCompletionSource<Result> completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var sub = await SignalAsync.Return(1).TakeUntil(cts.Token).SubscribeAsync(
+            static (_, _) => default,
+            null,
+            result =>
+            {
+                completions++;
+                _ = completed.TrySetResult(result);
+                return default;
+            });
+
+        var completionResult = await completed.Task;
+        await Assert.That(completionResult.IsSuccess).IsTrue();
+        await Assert.That(completions).IsEqualTo(1);
+    }
+
     /// <summary>Verifies that TakeUntil with a cancellation token stops emission when the token is canceled during active subscription.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]

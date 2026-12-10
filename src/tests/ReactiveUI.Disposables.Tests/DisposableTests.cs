@@ -37,7 +37,7 @@ public class DisposableTests
     [Test]
     public async Task CancellationDisposableDefaultConstructorCancelsOwnedToken()
     {
-        CancellationDisposable disposable = new();
+        CancellingDisposable disposable = new();
         await Assert.That(disposable.Token.IsCancellationRequested).IsFalse();
         await Assert.That(disposable.IsDisposed).IsFalse();
         disposable.Dispose();

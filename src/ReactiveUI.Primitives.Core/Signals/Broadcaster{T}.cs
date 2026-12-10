@@ -42,7 +42,7 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
     public void Add(IObserver<T> observer)
     {
         var current = Volatile.Read(ref _observers);
-        AddWithRetry(current, observer);
+        AddWithRetry(ref _observers, current, observer);
     }
 
     /// <summary>Removes all observers from the broadcaster.</summary>
@@ -54,7 +54,7 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
     public void Remove(IObserver<T> observer)
     {
         var current = Volatile.Read(ref _observers);
-        RemoveWithRetry(current, observer);
+        RemoveWithRetry(ref _observers, current, observer);
     }
 
     /// <summary>Broadcasts a value to the current observers.</summary>
@@ -62,21 +62,7 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
     public void Next(T value)
     {
         var snapshot = Volatile.Read(ref _observers);
-        if (snapshot is IObserver<T> single)
-        {
-            single.OnNext(value);
-            return;
-        }
-
-        if (snapshot is not IObserver<T>[] many)
-        {
-            return;
-        }
-
-        for (var i = 0; i < many.Length; i++)
-        {
-            many[i].OnNext(value);
-        }
+        ObserverCalls.Deliver<T, ObserverCalls.Next<T>>(snapshot, new(value));
     }
 
     /// <summary>Broadcasts an error to the current observers.</summary>
@@ -84,42 +70,14 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
     public void Error(Exception exception)
     {
         var snapshot = Volatile.Read(ref _observers);
-        if (snapshot is IObserver<T> single)
-        {
-            single.OnError(exception);
-            return;
-        }
-
-        if (snapshot is not IObserver<T>[] many)
-        {
-            return;
-        }
-
-        for (var i = 0; i < many.Length; i++)
-        {
-            many[i].OnError(exception);
-        }
+        ObserverCalls.Deliver<T, ObserverCalls.Error<T>>(snapshot, new(exception));
     }
 
     /// <summary>Broadcasts completion to the current observers.</summary>
     public void Completed()
     {
         var snapshot = Volatile.Read(ref _observers);
-        if (snapshot is IObserver<T> single)
-        {
-            single.OnCompleted();
-            return;
-        }
-
-        if (snapshot is not IObserver<T>[] many)
-        {
-            return;
-        }
-
-        for (var i = 0; i < many.Length; i++)
-        {
-            many[i].OnCompleted();
-        }
+        ObserverCalls.Deliver<T, ObserverCalls.Completed<T>>(snapshot, default);
     }
 
     /// <inheritdoc/>
@@ -195,6 +153,30 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
         !TryComputeRemoval(current, observer, out var next)
         || ReferenceEquals(Interlocked.CompareExchange(ref observers, next, current), current);
 
+    /// <summary>Adds an observer starting from <paramref name="current"/>, rereading the set when another thread changed it first.</summary>
+    /// <param name="observers">The published observer set.</param>
+    /// <param name="current">The observer set the caller last read; a stale value costs one failed attempt.</param>
+    /// <param name="observer">The observer to add.</param>
+    internal static void AddWithRetry(ref object? observers, object? current, IObserver<T> observer)
+    {
+        while (!TryAdd(ref observers, current, observer))
+        {
+            current = Volatile.Read(ref observers);
+        }
+    }
+
+    /// <summary>Removes an observer starting from <paramref name="current"/>, rereading the set when another thread changed it first.</summary>
+    /// <param name="observers">The published observer set.</param>
+    /// <param name="current">The observer set the caller last read; a stale value costs one failed attempt.</param>
+    /// <param name="observer">The observer to remove.</param>
+    internal static void RemoveWithRetry(ref object? observers, object? current, IObserver<T> observer)
+    {
+        while (!TryRemove(ref observers, current, observer))
+        {
+            current = Volatile.Read(ref observers);
+        }
+    }
+
     /// <summary>Computes the observer-set value that results from removing an observer.</summary>
     /// <param name="current">The current observer-set snapshot.</param>
     /// <param name="observer">The observer to remove.</param>
@@ -230,39 +212,5 @@ public struct Broadcaster<T> : IEquatable<Broadcaster<T>>
         Array.Copy(many, index + 1, copy, index, many.Length - index - 1);
         next = copy;
         return true;
-    }
-
-    /// <summary>Retries observer addition until the observed slot is current.</summary>
-    /// <param name="current">The initial observer snapshot.</param>
-    /// <param name="observer">The observer to add.</param>
-    [ExcludeFromCodeCoverage]
-    private void AddWithRetry(object? current, IObserver<T> observer)
-    {
-        while (true)
-        {
-            if (TryAdd(ref _observers, current, observer))
-            {
-                return;
-            }
-
-            current = Volatile.Read(ref _observers);
-        }
-    }
-
-    /// <summary>Retries observer removal until the observed slot is current.</summary>
-    /// <param name="current">The initial observer snapshot.</param>
-    /// <param name="observer">The observer to remove.</param>
-    [ExcludeFromCodeCoverage]
-    private void RemoveWithRetry(object? current, IObserver<T> observer)
-    {
-        while (true)
-        {
-            if (TryRemove(ref _observers, current, observer))
-            {
-                return;
-            }
-
-            current = Volatile.Read(ref _observers);
-        }
     }
 }

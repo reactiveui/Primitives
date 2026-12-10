@@ -67,7 +67,6 @@ public sealed class StartSubscription<TResult> : IAsyncDisposable, ITaskSignalJo
     /// <param name="taskScheduler">The scheduler that starts the function.</param>
     /// <param name="cancellationToken">Cancellation for the scheduled task and notifications.</param>
     /// <returns>The scheduled function and notification operation.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private Task ExecuteOnSchedulerAsync(
         IObserverAsync<TResult> observer,

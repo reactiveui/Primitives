@@ -2,14 +2,18 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using ReactiveUI.Primitives.Advanced;
 using ReactiveUI.Primitives.Extensions.Internal;
+using ReactiveUI.Primitives.Internal;
 
 namespace ReactiveUI.Primitives.Extensions.Operators;
 
 /// <summary>Queues source values and invokes the asynchronous handler one value at a time.</summary>
 /// <typeparam name="T">The type of elements in the source sequence.</typeparam>
 /// <remarks>
-/// Handler failure invokes the error callback and stops processing. Completion waits for queued values; disposal drops them and unsubscribes.
+/// A source error or handler failure invokes the error callback once, drops queued values and stops processing.
+/// Completion waits for queued values; disposal drops them and unsubscribes. Values that arrive while a handler runs
+/// wait in a queue whose size is limited, by default to 65,536; one more value ends processing with an error.
 /// The gate only guards the queue and flags; every handler and callback runs after it is released.
 /// </remarks>
 [System.Diagnostics.DebuggerDisplay("SubscribeAsyncObservable: Queued = {_queue.Count}, Processing = {_isProcessing}, Done = {_done}")]
@@ -21,8 +25,8 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
     /// <summary>Queue of values to process.</summary>
     private readonly Queue<T> _queue = new();
 
-    /// <summary>The subscription to the source sequence.</summary>
-    private readonly IDisposable _subscription;
+    /// <summary>The most values that may wait while a handler runs.</summary>
+    private readonly int _maxPending;
 
     /// <summary>The asynchronous element handler.</summary>
     private readonly Func<T, ValueTask> _onNext;
@@ -36,11 +40,17 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
     /// <summary>Whether an async operation is currently in progress.</summary>
     private bool _isProcessing;
 
-    /// <summary>Whether the source has completed.</summary>
+    /// <summary>Whether the source has finished, by completion or error.</summary>
     private bool _done;
+
+    /// <summary>Whether an error was routed to the error callback; queued values and completion are dropped after it.</summary>
+    private bool _faulted;
 
     /// <summary>Whether the sink has been disposed.</summary>
     private bool _disposed;
+
+    /// <summary>The subscription to the source sequence.</summary>
+    private IDisposable? _subscription;
 
     /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
     /// <param name="source">The source observable.</param>
@@ -79,16 +89,38 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
     /// <param name="onNext">The asynchronous element handler.</param>
     /// <param name="onError">The error handler.</param>
     /// <param name="onCompleted">The completion handler.</param>
+    /// <remarks>At most 65,536 values may wait while a handler runs; one more raises an error.</remarks>
     public SubscribeAsyncObservable(
         IObservable<T> source,
         Func<T, ValueTask> onNext,
         Action<Exception>? onError,
         Action? onCompleted)
+        : this(source, onNext, onError, onCompleted, PendingLimits.DefaultMaxPending)
     {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="SubscribeAsyncObservable{T}"/> class.</summary>
+    /// <param name="source">The source observable.</param>
+    /// <param name="onNext">The asynchronous element handler.</param>
+    /// <param name="onError">The error handler.</param>
+    /// <param name="onCompleted">The completion handler.</param>
+    /// <param name="maxPending">
+    /// The most values that may wait while a handler runs, or <see langword="null"/> for no limit. One more value
+    /// sends an <see cref="InvalidOperationException"/> to the error handler and unsubscribes from the source.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPending"/> is zero or negative.</exception>
+    public SubscribeAsyncObservable(
+        IObservable<T> source,
+        Func<T, ValueTask> onNext,
+        Action<Exception>? onError,
+        Action? onCompleted,
+        int? maxPending)
+    {
+        _maxPending = PendingLimits.Resolve(maxPending, nameof(maxPending));
         _onNext = onNext;
         _onError = onError;
         _onCompleted = onCompleted;
-        _subscription = source.SubscribeCallbacks(OnNext, OnError, OnCompleted);
+        SinkSubscription.Set(ref _subscription, source.SubscribeCallbacks(OnNext, OnError, OnCompleted));
     }
 
     /// <inheritdoc/>
@@ -99,7 +131,7 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
             _disposed = true;
         }
 
-        _subscription.Dispose();
+        SinkSubscription.Dispose(ref _subscription);
     }
 
     /// <summary>Queues a source value and returns the operation started by it.</summary>
@@ -107,6 +139,7 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
     /// <returns>The processing task, or a completed task if no work starts.</returns>
     internal Task OnNextAsync(T value)
     {
+        bool overflowed;
         lock (_gate)
         {
             if (_done || _disposed)
@@ -114,16 +147,33 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
                 return Task.CompletedTask;
             }
 
-            _queue.Enqueue(value);
-            if (_isProcessing)
+            overflowed = _queue.Count >= _maxPending;
+            if (overflowed)
             {
-                return Task.CompletedTask;
+                _done = true;
+                _faulted = true;
+                _queue.Clear();
             }
+            else
+            {
+                _queue.Enqueue(value);
+                if (_isProcessing)
+                {
+                    return Task.CompletedTask;
+                }
 
-            _isProcessing = true;
+                _isProcessing = true;
+            }
         }
 
-        return ProcessNextAsync();
+        if (!overflowed)
+        {
+            return ProcessNextAsync();
+        }
+
+        SinkSubscription.Dispose(ref _subscription);
+        _onError?.Invoke(PendingLimits.Overflow(_maxPending));
+        return Task.CompletedTask;
     }
 
     /// <summary>Queues a source value.</summary>
@@ -143,6 +193,8 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
             }
 
             _done = true;
+            _faulted = true;
+            _queue.Clear();
         }
 
         _onError?.Invoke(error);
@@ -200,10 +252,10 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || _queue.Count == 0)
+            if (_disposed || _faulted || _queue.Count == 0)
             {
                 _isProcessing = false;
-                complete = _done && !_disposed;
+                complete = _done && !_disposed && !_faulted;
                 value = default!;
                 return false;
             }
@@ -214,15 +266,17 @@ public sealed class SubscribeAsyncObservable<T> : IDisposable
         }
     }
 
-    /// <summary>Stops processing after a handler failure and routes the failure to the error callback unless disposed.</summary>
+    /// <summary>Stops processing after a handler failure and routes the failure to the error callback unless disposed or already faulted.</summary>
     /// <param name="error">The handler failure.</param>
     private void FailProcessing(Exception error)
     {
         bool notify;
         lock (_gate)
         {
-            notify = !_disposed;
+            notify = !_disposed && !_faulted;
             _done |= notify;
+            _faulted |= notify;
+            _queue.Clear();
             _isProcessing = false;
         }
 

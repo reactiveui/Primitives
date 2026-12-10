@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Reactive;
+using System.Reactive.Subjects;
+using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Extensions.Operators;
 
@@ -19,6 +21,15 @@ public class ThrottleObservableTests
 
     /// <summary>Tick offset that lands inside the throttle window.</summary>
     private const int HalfWindowTicks = 5;
+
+    /// <summary>Tick advance guaranteed to fire any pending throttle scheduling.</summary>
+    private const int AdvancePastWindowTicks = 200;
+
+    /// <summary>Message used for synthesised source exceptions across the error-propagation tests.</summary>
+    private const string SourceErrorMessage = "source error";
+
+    /// <summary>Sample value 1 used by the predicate-walk tests.</summary>
+    private const int Sample1 = 1;
 
     /// <summary>Verifies stale, duplicate, and disposed throttle callbacks cannot emit.</summary>
     /// <returns>A task representing the asynchronous test operation.</returns>
@@ -49,60 +60,23 @@ public class ThrottleObservableTests
     /// <summary>Verifies that an <c>OnNext</c> arriving after the source has already completed is silently dropped by the throttle sink.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenOnNextAfterCompleted_ThenDropped()
-    {
-        VirtualClock scheduler = new();
-        SyncDirectSource<int> source = new();
-        List<int> values = [];
-        var completed = false;
-        using var sub = source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler)
-            .Subscribe(values.Add, () => completed = true);
-        source.Observer.OnCompleted();
-        scheduler.AdvanceBy(SettleTicks);
-        source.Observer.OnNext(1);
-        scheduler.AdvanceBy(SettleTicks);
-        await Assert.That(completed).IsTrue();
-        await Assert.That(values).IsEmpty();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenOnNextAfterCompleted_ThenDropped() =>
+        LateNotificationAssertions.NextAfterCompletedIsDroppedAsync(static (source, clock) => source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), clock));
 
     /// <summary>Verifies that an <c>OnError</c> arriving after the source has already completed is silently dropped.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenOnErrorAfterCompleted_ThenDropped()
-    {
-        VirtualClock scheduler = new();
-        SyncDirectSource<int> source = new();
-        Exception? caught = null;
-        var completed = false;
-        using var sub = source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler).Subscribe(
-            static _ => { },
-            ex => caught = ex,
-            () => completed = true);
-        source.Observer.OnCompleted();
-        source.Observer.OnError(new InvalidOperationException("late"));
-        await Assert.That(completed).IsTrue();
-        await Assert.That(caught).IsNull();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenOnErrorAfterCompleted_ThenDropped() =>
+        LateNotificationAssertions.ErrorAfterCompletedIsDroppedAsync(static (source, clock) => source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), clock));
 
     /// <summary>Verifies that an <c>OnCompleted</c> arriving after a prior <c>OnError</c> is silently dropped.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]
-    public async Task WhenOnCompletedAfterError_ThenDropped()
-    {
-        VirtualClock scheduler = new();
-        SyncDirectSource<int> source = new();
-        Exception? caught = null;
-        var completed = false;
-        InvalidOperationException expected = new("first");
-        using var sub = source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler).Subscribe(
-            static _ => { },
-            ex => caught = ex,
-            () => completed = true);
-        source.Observer.OnError(expected);
-        source.Observer.OnCompleted();
-        await Assert.That(caught).IsSameReferenceAs(expected);
-        await Assert.That(completed).IsFalse();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task WhenOnCompletedAfterError_ThenDropped() =>
+        LateNotificationAssertions.CompletedAfterErrorIsDroppedAsync(static (source, clock) => source.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), clock));
 
     /// <summary>Verifies a thread-pool sequencer driven by a virtual clock used as a time provider emits the latest value once the throttle window has passed.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
@@ -141,5 +115,74 @@ public class ThrottleObservableTests
         source.Observer.OnNext(1);
         _ = Assert.Throws<InvalidOperationException>(() => scheduler.AdvanceBy(SettleTicks));
         await Assert.That(source.DisposeCount).IsEqualTo(1);
+    }
+
+    /// <summary>Verifies that <c>ThrottleOnScheduler</c> forwards source errors and cancels the pending emission.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenThrottleOnSchedulerSourceErrors_ThenForwardsErrorAndDropsPending()
+    {
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        List<int> results = [];
+        Exception? caught = null;
+        InvalidOperationException expected = new(SourceErrorMessage);
+        using var sub = subject.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler)
+            .Subscribe(results.Add, ex => caught = ex);
+        subject.OnNext(Sample1);
+        subject.OnError(expected);
+        scheduler.AdvanceBy(AdvancePastWindowTicks);
+        await Assert.That(caught).IsSameReferenceAs(expected);
+        await Assert.That(results).IsEmpty();
+    }
+
+    /// <summary>Verifies that completion with a pending value flushes the latest value before completing.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenThrottleOnSchedulerCompletesWithPending_ThenFlushesLatestThenCompletes()
+    {
+        const int Pending = 7;
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        List<int> results = [];
+        var completed = false;
+        using var sub = subject.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler)
+            .Subscribe(results.Add, () => completed = true);
+        subject.OnNext(Pending);
+        subject.OnCompleted();
+        await Assert.That(results).IsCollectionEqualTo([Pending]);
+        await Assert.That(completed).IsTrue();
+    }
+
+    /// <summary>Verifies that completion with no pending value just completes (no flushed value).</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenThrottleOnSchedulerCompletesEmpty_ThenCompletesWithoutValue()
+    {
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        List<int> results = [];
+        var completed = false;
+        using var sub = subject.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler)
+            .Subscribe(results.Add, () => completed = true);
+        subject.OnCompleted();
+        await Assert.That(results).IsEmpty();
+        await Assert.That(completed).IsTrue();
+    }
+
+    /// <summary>Verifies that disposing a throttle subscription stops further deliveries even when a scheduled
+    /// emission was already enqueued.</summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenThrottleOnSchedulerDisposed_ThenScheduledEmissionDropped()
+    {
+        VirtualClock scheduler = new();
+        Subject<int> subject = new();
+        List<int> results = [];
+        var sub = subject.ThrottleOnScheduler(TimeSpan.FromTicks(ThrottleTicks), scheduler).Subscribe(results.Add);
+        subject.OnNext(Sample1);
+        sub.Dispose();
+        scheduler.AdvanceBy(AdvancePastWindowTicks);
+        await Assert.That(results).IsEmpty();
     }
 }

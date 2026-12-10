@@ -198,7 +198,10 @@ public sealed class ProbeCoordinator<T>(IObservable<T> source, TimeSpan period, 
         lock (_gate)
         {
             _timerActive = false;
-            if (_done || !_hasLatest)
+
+            // Only an OnNext that records a value schedules a tick, and only completion or disposal clears the value
+            // before the tick runs. Both also set _done, so a live tick always has a value.
+            if (_done)
             {
                 return EmptyDisposable.Instance;
             }

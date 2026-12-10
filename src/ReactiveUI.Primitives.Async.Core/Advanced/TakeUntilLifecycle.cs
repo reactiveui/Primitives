@@ -27,6 +27,9 @@ public sealed class TakeUntilLifecycle<T> : IAsyncDisposable
     /// <summary>Non-zero once a terminal completion has been claimed.</summary>
     private int _completed;
 
+    /// <summary>Non-zero once disposal has been claimed.</summary>
+    private int _disposed;
+
     /// <summary>Initializes a new instance of the <see cref="TakeUntilLifecycle{T}"/> class.</summary>
     /// <param name="observer">The downstream observer.</param>
     public TakeUntilLifecycle(IObserverAsync<T> observer)
@@ -110,6 +113,13 @@ public sealed class TakeUntilLifecycle<T> : IAsyncDisposable
     /// <returns>A ValueTask representing the asynchronous teardown.</returns>
     public async ValueTask DisposeAsync()
     {
+        // The stop coordinator disposes the lifecycle when the stop signal fires, and the subscriber disposes it
+        // again later; only the first call may touch the cancellation source, which the first call disposes.
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         ExceptionDispatchInfo? failure = null;
         try
         {
@@ -146,7 +156,6 @@ public sealed class TakeUntilLifecycle<T> : IAsyncDisposable
 
     /// <summary>Completes the sequence after the cancellation callback returns.</summary>
     /// <returns>The deferred completion.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private async ValueTask CompleteAfterYieldAsync()
     {
         await Task.Yield();
@@ -156,7 +165,6 @@ public sealed class TakeUntilLifecycle<T> : IAsyncDisposable
     /// <summary>Completes the sequence and disposes upstream resources after the cancellation callback returns.</summary>
     /// <param name="onCompletedAsync">Teardown callback invoked after completion.</param>
     /// <returns>The deferred completion and teardown.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private async ValueTask CompleteAndDisposeAfterYieldAsync(Func<ValueTask> onCompletedAsync)
     {
         await Task.Yield();

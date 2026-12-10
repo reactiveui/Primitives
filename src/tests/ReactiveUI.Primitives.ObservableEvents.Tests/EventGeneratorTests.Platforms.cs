@@ -180,54 +180,33 @@ public sealed partial class EventGeneratorTests
     }
 #endif
 
-    /// <summary>Verifies async events in a consumer referencing the lean async leaf.</summary>
+    /// <summary>Verifies async events in a consumer referencing the lean or the System.Reactive async leaf.</summary>
+    /// <param name="reactive">Whether the consumer references the System.Reactive async leaf rather than the lean one.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
     [RequiresAssemblyFiles]
-    public async Task EventGeneratorSupportsLeanAsyncEvents()
+    public async Task EventGeneratorSupportsAsyncEvents(bool reactive)
     {
-        const string Source = AsyncEventSource + """
+        var leaf = reactive ? "Async.Reactive" : "Async";
+        var source = AsyncEventSource + $$"""
 
             public static class AsyncPackageConsumer
             {
-                public static global::ReactiveUI.Primitives.Async.AsyncContext Context =>
-                    global::ReactiveUI.Primitives.Async.AsyncContext.Default;
+                public static global::ReactiveUI.Primitives.{{leaf}}.AsyncContext Context =>
+                    global::ReactiveUI.Primitives.{{leaf}}.AsyncContext.Default;
             }
             """;
         var result = RunGenerator(
-            Source,
-            ProviderMode.Lean,
-            typeof(LeanAsyncContext).Assembly.Location);
+            source,
+            reactive ? ProviderMode.Reactive : ProviderMode.Lean,
+            (reactive ? typeof(ReactiveAsyncContext) : typeof(LeanAsyncContext)).Assembly.Location);
 
         await Assert.That(result.Diagnostics).IsEmpty();
         await Assert.That(result.Errors).IsEmpty();
-        await Assert.That(result.GeneratedText).Contains("ReactiveUI.Primitives.Signals.Signal.Create");
-        await Assert.That(result.GeneratedText).Contains("Task.CompletedTask");
-        await Assert.That(result.GeneratedText).Contains("ValueTask");
-    }
-
-    /// <summary>Verifies async events in a consumer referencing the System.Reactive async leaf.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    [RequiresAssemblyFiles]
-    public async Task EventGeneratorSupportsReactiveAsyncEvents()
-    {
-        const string Source = AsyncEventSource + """
-
-            public static class AsyncPackageConsumer
-            {
-                public static global::ReactiveUI.Primitives.Async.Reactive.AsyncContext Context =>
-                    global::ReactiveUI.Primitives.Async.Reactive.AsyncContext.Default;
-            }
-            """;
-        var result = RunGenerator(
-            Source,
-            ProviderMode.Reactive,
-            typeof(ReactiveAsyncContext).Assembly.Location);
-
-        await Assert.That(result.Diagnostics).IsEmpty();
-        await Assert.That(result.Errors).IsEmpty();
-        await Assert.That(result.GeneratedText).Contains("ReactiveUI.Primitives.Reactive.Signals.Signal.Create");
+        await Assert.That(result.GeneratedText)
+            .Contains(reactive ? "ReactiveUI.Primitives.Reactive.Signals.Signal.Create" : "ReactiveUI.Primitives.Signals.Signal.Create");
         await Assert.That(result.GeneratedText).Contains("Task.CompletedTask");
         await Assert.That(result.GeneratedText).Contains("ValueTask");
     }

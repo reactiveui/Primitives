@@ -2,7 +2,6 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Disposables.Tests;
@@ -198,16 +197,5 @@ public partial class DisposableSetTests
         await Assert.That(target[TwoItems]).IsSameReferenceAs(second);
         await Assert.That(() => set.CopyTo(null!, 0)).Throws<ArgumentNullException>();
         await Assert.That(() => set.CopyTo(target, -1)).Throws<ArgumentOutOfRangeException>();
-    }
-
-    /// <summary>Counts every disposal invocation.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of disposal invocations.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Dispose() => DisposeCount++;
     }
 }

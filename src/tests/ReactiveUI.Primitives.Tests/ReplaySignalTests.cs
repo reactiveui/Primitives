@@ -123,26 +123,20 @@ public partial class ReplaySignalTests
         await HasObserversImpl(new(TimeSpan.FromSeconds(1), EmptySequencer.Instance));
     }
 
-    /// <summary>Verifies every replay buffer shape drops its observers when the source is disposed first.</summary>
+    /// <summary>Verifies every replay buffer shape drops its observers whichever of the source and subscription is disposed first.</summary>
+    /// <param name="signalFirst">Whether the signal is disposed before the subscription.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
-    public async Task HasObservers_Dispose1()
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task HasObservers_Dispose(bool signalFirst)
     {
-        await HasObservers_Dispose1Impl(new());
-        await HasObservers_Dispose1Impl(new(1));
-        await HasObservers_Dispose1Impl(new(Three));
-        await HasObservers_Dispose1Impl(new(TimeSpan.FromSeconds(1), EmptySequencer.Instance));
-    }
-
-    /// <summary>Verifies every replay buffer shape drops its observers when the subscription is disposed first.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task HasObservers_Dispose2()
-    {
-        await HasObservers_Dispose2Impl(new());
-        await HasObservers_Dispose2Impl(new(1));
-        await HasObservers_Dispose2Impl(new(Three));
-        await HasObservers_Dispose2Impl(new(TimeSpan.FromSeconds(1), EmptySequencer.Instance));
+        await SignalDisposalAssertions.HasObserversFollowsDisposalAsync(new ReplaySignal<int>(), signalFirst);
+        await SignalDisposalAssertions.HasObserversFollowsDisposalAsync(new ReplaySignal<int>(1), signalFirst);
+        await SignalDisposalAssertions.HasObserversFollowsDisposalAsync(new ReplaySignal<int>(Three), signalFirst);
+        await SignalDisposalAssertions.HasObserversFollowsDisposalAsync(
+            new ReplaySignal<int>(TimeSpan.FromSeconds(1), EmptySequencer.Instance),
+            signalFirst);
     }
 
     /// <summary>Verifies every replay buffer shape reports disposal when it has no subscribers.</summary>
@@ -178,24 +172,16 @@ public partial class ReplaySignalTests
         await HasObservers_OnErrorImpl(new(TimeSpan.FromSeconds(1), EmptySequencer.Instance));
     }
 
-    /// <summary>Verifies a replay signal rejects a null error.</summary>
+    /// <summary>Verifies every replay buffer shape rejects a null error and a null observer.</summary>
     [Test]
-    public void OnError_ArgumentChecking()
+    public void NullArgumentsAreRejected()
     {
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>().OnError(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(1).OnError(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(Two).OnError(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(EmptySequencer.Instance).OnError(null!));
-    }
-
-    /// <summary>Verifies a replay signal rejects a null observer.</summary>
-    [Test]
-    public void Subscribe_ArgumentChecking()
-    {
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>().Subscribe(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(1).Subscribe(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(Two).Subscribe(null!));
-        _ = Assert.Throws<ArgumentNullException>(static () => new ReplaySignal<int>(EmptySequencer.Instance).Subscribe(null!));
+        ReplaySignal<int>[] signals = [new(), new(1), new(Two), new(EmptySequencer.Instance)];
+        foreach (var signal in signals)
+        {
+            _ = Assert.Throws<ArgumentNullException>(() => signal.OnError(null!));
+            _ = Assert.Throws<ArgumentNullException>(() => signal.Subscribe(null!));
+        }
     }
 
     /// <summary>Verifies late subscribers receive the buffered values and the first terminal notification.</summary>
@@ -359,42 +345,6 @@ public partial class ReplaySignalTests
     private static void CreateAndDispose(Func<ReplaySignal<int>> factory)
     {
         using var signal = factory();
-    }
-
-    /// <summary>Verifies observer state when the source is disposed before subscription disposal.</summary>
-    /// <param name = "s">Signal to test.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    private static async Task HasObservers_Dispose1Impl(ReplaySignal<int> s)
-    {
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        var d = s.Subscribe(static _ => { });
-        await Assert.That(s.HasObservers).IsTrue();
-        await Assert.That(s.IsDisposed).IsFalse();
-        s.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
-        d.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
-    }
-
-    /// <summary>Verifies observer state when the subscription is disposed before the source.</summary>
-    /// <param name = "s">Signal to test.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    private static async Task HasObservers_Dispose2Impl(ReplaySignal<int> s)
-    {
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        var d = s.Subscribe(static _ => { });
-        await Assert.That(s.HasObservers).IsTrue();
-        await Assert.That(s.IsDisposed).IsFalse();
-        d.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsFalse();
-        s.Dispose();
-        await Assert.That(s.HasObservers).IsFalse();
-        await Assert.That(s.IsDisposed).IsTrue();
     }
 
     /// <summary>Verifies observer state when the source is disposed without subscribers.</summary>

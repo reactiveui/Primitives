@@ -6,11 +6,11 @@ namespace ReactiveUI.Primitives.Disposables;
 
 /// <summary>Holds a disposable that can be assigned once.</summary>
 /// <remarks>Repeated assignment throws InvalidOperationException; an assignment after disposal is disposed immediately.</remarks>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("OnceDisposable: IsDisposed = {IsDisposed}")]
 public sealed class OnceDisposable : IsDisposed
 {
     /// <summary>Sentinel value indicating the object has been disposed.</summary>
-    private static readonly IDisposable DisposedSentinel = new DisposedMarker();
+    private static readonly IDisposable DisposedSentinel = DisposedMarker.Instance;
 
     /// <summary>The current inner disposable.</summary>
     private IDisposable? _current;
@@ -48,22 +48,7 @@ public sealed class OnceDisposable : IsDisposed
         }
     }
 
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
-
     /// <inheritdoc/>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Dispose() => Interlocked.Exchange(ref _current, DisposedSentinel)?.Dispose();
-
-    /// <summary>Disposable marker for disposed instances.</summary>
-    private sealed class DisposedMarker : IDisposable
-    {
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            // Disposing the terminal marker has no effect.
-        }
-    }
 }

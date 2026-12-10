@@ -22,6 +22,9 @@ public sealed class RepeatSourceWitness<T> : IObserver<T>
     /// <summary>Latches to <c>1</c> once this source subscription has terminated.</summary>
     private int _terminated;
 
+    /// <summary>Whether an exception escaped a notification this witness forwarded downstream.</summary>
+    private bool _forwardingThrew;
+
     /// <summary>Initializes a new instance of the <see cref="RepeatSourceWitness{T}"/> class.</summary>
     /// <param name="parent">The owning repeat coordinator.</param>
     /// <param name="generation">The source subscription generation.</param>
@@ -34,6 +37,9 @@ public sealed class RepeatSourceWitness<T> : IObserver<T>
         _generation = generation;
     }
 
+    /// <summary>Gets a value indicating whether an exception escaped a notification this witness forwarded downstream.</summary>
+    internal bool ForwardingThrew => Volatile.Read(ref _forwardingThrew);
+
     /// <inheritdoc/>
     public void OnCompleted()
     {
@@ -42,7 +48,15 @@ public sealed class RepeatSourceWitness<T> : IObserver<T>
             return;
         }
 
-        _parent.OnCompleted(_generation);
+        try
+        {
+            _parent.OnCompleted(_generation);
+        }
+        catch
+        {
+            Volatile.Write(ref _forwardingThrew, true);
+            throw;
+        }
     }
 
     /// <inheritdoc/>
@@ -53,7 +67,15 @@ public sealed class RepeatSourceWitness<T> : IObserver<T>
             return;
         }
 
-        _parent.OnError(_generation, error);
+        try
+        {
+            _parent.OnError(_generation, error);
+        }
+        catch
+        {
+            Volatile.Write(ref _forwardingThrew, true);
+            throw;
+        }
     }
 
     /// <inheritdoc/>
@@ -64,6 +86,14 @@ public sealed class RepeatSourceWitness<T> : IObserver<T>
             return;
         }
 
-        _parent.OnNext(_generation, value);
+        try
+        {
+            _parent.OnNext(_generation, value);
+        }
+        catch
+        {
+            Volatile.Write(ref _forwardingThrew, true);
+            throw;
+        }
     }
 }

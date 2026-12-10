@@ -22,7 +22,6 @@ public static class FireAndForgetHelper
         "ReSharper",
         "AsyncVoidMethod",
         Justification = "There is no caller to hand a Task back to, so failures go to the global handler instead.")]
-    [ExcludeFromCodeCoverage]
     public static async void Run(Func<ValueTask> action) =>
         await RunAsync(action).ConfigureAwait(false);
 

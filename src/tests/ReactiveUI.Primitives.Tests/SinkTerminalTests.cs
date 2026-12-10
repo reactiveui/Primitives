@@ -2,8 +2,8 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
-using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
+using ReactiveUI.Primitives.Disposables;
 
 namespace ReactiveUI.Primitives.Tests;
 
@@ -18,8 +18,8 @@ public class SinkTerminalTests
     [Test]
     public async Task FaultForwardsTheErrorAndDisposesTheSink()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         InvalidOperationException error = new("boom");
         SinkTerminal.Fault(observer, error, sink);
         await Assert.That(observer.Errors[0]).IsSameReferenceAs(error);
@@ -33,8 +33,8 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithValueEmitsThenCompletesAndDisposesTheSink()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         SinkTerminal.Complete(observer, Value, sink);
         await Assert.That(observer.Values.SequenceEqual([Value])).IsTrue();
         await Assert.That(observer.Completed).IsEqualTo(1);
@@ -47,8 +47,8 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithoutValueCompletesAndDisposesTheSink()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         SinkTerminal.Complete(observer, sink);
         await Assert.That(observer.Values.Count).IsEqualTo(0);
         await Assert.That(observer.Completed).IsEqualTo(1);
@@ -60,7 +60,7 @@ public class SinkTerminalTests
     [Test]
     public async Task FaultStillDisposesTheSinkWhenTheObserverThrows()
     {
-        TrackingDisposable sink = new();
+        CountingDisposable sink = new();
         ThrowingObserver<int> observer = new();
         _ = Assert.Throws<InvalidOperationException>(() =>
             SinkTerminal.Fault(observer, new InvalidOperationException("downstream"), sink));
@@ -72,8 +72,8 @@ public class SinkTerminalTests
     [Test]
     public async Task FaultWithLatchForwardsAndSetsTheLatchWhenNotDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         InvalidOperationException error = new("boom");
         var done = false;
         SinkTerminal.Fault(observer, error, sink, ref done);
@@ -87,8 +87,8 @@ public class SinkTerminalTests
     [Test]
     public async Task FaultWithLatchIsNoOpWhenAlreadyDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         var done = true;
         SinkTerminal.Fault(observer, new InvalidOperationException("ignored"), sink, ref done);
         await Assert.That(done).IsTrue();
@@ -101,8 +101,8 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithValueAndLatchEmitsAndSetsTheLatchWhenNotDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         var done = false;
         SinkTerminal.Complete(observer, Value, sink, ref done);
         await Assert.That(done).IsTrue();
@@ -116,8 +116,8 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithValueAndLatchIsNoOpWhenAlreadyDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         var done = true;
         SinkTerminal.Complete(observer, Value, sink, ref done);
         await Assert.That(observer.Values.Count).IsEqualTo(0);
@@ -130,8 +130,8 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithoutValueAndLatchCompletesAndSetsTheLatchWhenNotDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         var done = false;
         SinkTerminal.Complete(observer, sink, ref done);
         await Assert.That(done).IsTrue();
@@ -145,39 +145,12 @@ public class SinkTerminalTests
     [Test]
     public async Task CompleteWithoutValueAndLatchIsNoOpWhenAlreadyDone()
     {
-        Recorder<int> observer = new();
-        TrackingDisposable sink = new();
+        RecordingWitness<int> observer = new();
+        CountingDisposable sink = new();
         var done = true;
         SinkTerminal.Complete(observer, sink, ref done);
         await Assert.That(observer.Completed).IsEqualTo(0);
         await Assert.That(sink.DisposeCount).IsEqualTo(0);
-    }
-
-    /// <summary>An observer that records all values, errors, and completion counts.</summary>
-    /// <typeparam name = "T">The type of the observed values.</typeparam>
-    private sealed class Recorder<T> : IObserver<T>
-    {
-        /// <summary>Gets the recorded values.</summary>
-        public List<T> Values { get; } = [];
-
-        /// <summary>Gets the recorded errors.</summary>
-        public List<Exception> Errors { get; } = [];
-
-        /// <summary>Gets the number of completion callbacks observed.</summary>
-        public int Completed { get; private set; }
-
-        /// <summary>Records a completion callback.</summary>
-        public void OnCompleted() => Completed++;
-
-        /// <summary>Records an error callback.</summary>
-        /// <param name = "error">The error to record.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnError(Exception error) => Errors.Add(error);
-
-        /// <summary>Records a value callback.</summary>
-        /// <param name = "value">The value to record.</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void OnNext(T value) => Values.Add(value);
     }
 
     /// <summary>An observer whose <see cref = "OnError"/> throws when a fault is forwarded to it.</summary>
@@ -199,15 +172,5 @@ public class SinkTerminalTests
         public void OnNext(T value)
         {
         }
-    }
-
-    /// <summary>A disposable that counts how many times it has been disposed.</summary>
-    private sealed class TrackingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref = "Dispose"/> has been called.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
     }
 }

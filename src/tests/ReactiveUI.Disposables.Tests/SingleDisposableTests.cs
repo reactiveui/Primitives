@@ -20,9 +20,9 @@ public class SingleDisposableTests
         var callbacks = 0;
         SingleDisposable empty = new();
         SingleDisposable withAction = new(() => callbacks++);
-        SingleDisposable withDisposable = new(new BooleanDisposable());
+        SingleDisposable withDisposable = new(new FlagDisposable());
         SingleDisposable withBoth = new(new ActionDisposable(() => callbacks++), () => callbacks++);
-        BooleanDisposable late = new();
+        FlagDisposable late = new();
 
         empty.Dispose();
         empty.Create(late);
@@ -30,7 +30,7 @@ public class SingleDisposableTests
         withBoth.Dispose();
         withAction.Dispose();
 
-        await Assert.That(() => withDisposable.Create(new BooleanDisposable())).Throws<InvalidOperationException>();
+        await Assert.That(() => withDisposable.Create(new FlagDisposable())).Throws<InvalidOperationException>();
         await Assert.That(() => withAction.Create(null!)).Throws<ArgumentNullException>();
         await Assert.That(late.IsDisposed).IsTrue();
         await Assert.That(callbacks).IsEqualTo(ActionAndDisposal);
@@ -61,7 +61,7 @@ public class SingleDisposableTests
 
         slot.Dispose();
         slot.Dispose();
-        slot.Create(new BooleanDisposable());
+        slot.Create(new FlagDisposable());
 
         await Assert.That(callbacks).IsEqualTo(1);
     }

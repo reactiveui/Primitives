@@ -133,14 +133,4 @@ public class DisposableSlotHelperTests
         await Assert.That(slot).IsSameReferenceAs(incoming);
         await Assert.That(incoming.DisposeCount).IsEqualTo(0);
     }
-
-    /// <summary>Disposable that records its dispose count.</summary>
-    private sealed class CountingDisposable : IDisposable
-    {
-        /// <summary>Gets the number of times <see cref="Dispose"/> has been invoked.</summary>
-        public int DisposeCount { get; private set; }
-
-        /// <inheritdoc/>
-        public void Dispose() => DisposeCount++;
-    }
 }

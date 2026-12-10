@@ -1,7 +1,7 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ReactiveUI.Primitives.Avalonia.Tests")]
 namespace ReactiveUI.Primitives.Concurrency;
 
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("AvaloniaScheduler")]
 public sealed class AvaloniaScheduler : ReactiveUI.Primitives.Concurrency.ISequencer, ReactiveUI.Primitives.Concurrency.IThreadAffineSequencer
 {
     public AvaloniaScheduler(Avalonia.Threading.Dispatcher dispatcher) { }
@@ -17,5 +17,6 @@ public sealed class AvaloniaScheduler : ReactiveUI.Primitives.Concurrency.ISeque
     public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item) { }
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void Schedule(ReactiveUI.Primitives.Concurrency.IWorkItem item, long dueTimestamp) { }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public static ReactiveUI.Primitives.Concurrency.AvaloniaScheduler For(Avalonia.Threading.Dispatcher dispatcher) { }
 }

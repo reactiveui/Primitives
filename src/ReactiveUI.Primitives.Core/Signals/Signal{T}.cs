@@ -10,7 +10,7 @@ namespace ReactiveUI.Primitives.Signals;
 
 /// <summary>A signal that is both an observer and observable of values.</summary>
 /// <typeparam name="T">The value type.</typeparam>
-[System.Diagnostics.DebuggerDisplay("{DebuggerDisplay,nq}")]
+[System.Diagnostics.DebuggerDisplay("Signal<{typeof(T).Name,nq}>: IsDisposed = {IsDisposed}")]
 public class Signal<T> : ISignal<T>
 {
     /// <summary>The number of slots the subscription array starts with.</summary>
@@ -62,11 +62,6 @@ public class Signal<T> : ISignal<T>
 
     /// <summary>Gets a value indicating whether the signal has been disposed.</summary>
     public virtual bool IsDisposed => Volatile.Read(ref _isDisposed);
-
-    /// <summary>Gets the debugger display text.</summary>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)]
-    private string DebuggerDisplay => ToString() ?? string.Empty;
 
     /// <summary>Detaches every subscription and makes later notifications throw.</summary>
     public void Dispose()

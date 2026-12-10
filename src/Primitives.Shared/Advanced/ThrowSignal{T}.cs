@@ -52,7 +52,6 @@ public sealed class ThrowSignal<T> : IRequireCurrentThread<T>
     private static EmptyDisposable SignalError((IObserver<T> Observer, Exception Error) state)
     {
         state.Observer.OnError(state.Error);
-        state.Observer.OnCompleted();
         return EmptyDisposable.Instance;
     }
 

@@ -25,11 +25,11 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     [ThreadStatic]
     private static DispatcherQueueSequencer? _current;
 
-    /// <summary>Optional callback for enqueueing native drain delegates.</summary>
-    private readonly Func<DispatcherQueuePriority, DispatcherQueueHandler, bool>? _tryEnqueue;
+    /// <summary>Enqueues a callback on the dispatcher queue, or through the test hook.</summary>
+    private readonly Func<DispatcherQueuePriority, DispatcherQueueHandler, bool> _tryEnqueue;
 
-    /// <summary>Optional callback for delayed work.</summary>
-    private readonly Func<Action, TimeSpan, IDisposable>? _scheduleDelayed;
+    /// <summary>Schedules delayed work on a timer, or through the test hook.</summary>
+    private readonly Func<Action, TimeSpan, IDisposable> _scheduleDelayed;
 
     /// <summary>Queues work and coalesces dispatcher queue drains.</summary>
     private CoalescingDispatchState _dispatch;
@@ -57,6 +57,8 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     {
         DispatcherQueue = dispatcherQueue ?? throw new ArgumentNullException(nameof(dispatcherQueue));
         Priority = priority;
+        _tryEnqueue = DispatcherQueue.TryEnqueue;
+        _scheduleDelayed = StartDispatcherTimer;
         _dispatch = new(RunDrain, DefaultScheduler.Instance);
     }
 
@@ -84,7 +86,7 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     /// dispatcher queue before then throws, and nothing is cached, so a later read from the UI thread still binds.
     /// </remarks>
     public static DispatcherQueueSequencer Main =>
-        Volatile.Read(ref _main) ?? BindMain(ref _main, DispatcherQueue.GetForCurrentThread()) ?? throw NoDispatcherQueue();
+        Volatile.Read(ref _main) ?? BindMainOrThrow(ref _main, DispatcherQueue.GetForCurrentThread());
 
     /// <summary>Gets the scheduler for the calling thread's dispatcher queue.</summary>
     /// <exception cref="InvalidOperationException">The calling thread has no dispatcher queue.</exception>
@@ -135,29 +137,26 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     /// <param name="main">The shared main-thread scheduler, or <see langword="null"/> while it is unbound.</param>
     /// <returns>The scheduler for <paramref name="dispatcherQueue"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="dispatcherQueue"/> is <see langword="null"/>.</exception>
-    internal static DispatcherQueueSequencer For(DispatcherQueue dispatcherQueue, DispatcherQueueSequencer? main)
-    {
-        ArgumentExceptionHelper.ThrowIfNull(dispatcherQueue);
-
-        return main is not null && ReferenceEquals(main.DispatcherQueue, dispatcherQueue)
-            ? main
-            : ByDispatcherQueue.GetValue(dispatcherQueue, static owner => new(owner));
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherQueueSequencer For(DispatcherQueue dispatcherQueue, DispatcherQueueSequencer? main) =>
+        SequencerLookup.For(dispatcherQueue, main, main?.DispatcherQueue, ByDispatcherQueue, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread scheduler for a dispatcher queue, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared scheduler.</param>
     /// <param name="dispatcherQueue">The calling thread's dispatcher queue, or <see langword="null"/> when it has none.</param>
     /// <returns>The shared scheduler, or <see langword="null"/> when <paramref name="dispatcherQueue"/> is <see langword="null"/>.</returns>
-    internal static DispatcherQueueSequencer? BindMain(ref DispatcherQueueSequencer? slot, DispatcherQueue? dispatcherQueue)
-    {
-        if (dispatcherQueue is null)
-        {
-            return null;
-        }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherQueueSequencer? BindMain(ref DispatcherQueueSequencer? slot, DispatcherQueue? dispatcherQueue) =>
+        SequencerLookup.BindMain(ref slot, dispatcherQueue, static key => new DispatcherQueueSequencer(key));
 
-        DispatcherQueueSequencer created = new(dispatcherQueue);
-        return Interlocked.CompareExchange(ref slot, created, null) ?? created;
-    }
+    /// <summary>Binds the shared sequencer to <paramref name="dispatcherQueue"/>, or throws when the calling thread has none.</summary>
+    /// <param name="slot">The field that holds the shared sequencer.</param>
+    /// <param name="dispatcherQueue">The calling thread's dispatcher queue, or <see langword="null"/> when it has none.</param>
+    /// <returns>The shared sequencer.</returns>
+    /// <exception cref="InvalidOperationException">Nothing is bound and <paramref name="dispatcherQueue"/> is <see langword="null"/>.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static DispatcherQueueSequencer BindMainOrThrow(ref DispatcherQueueSequencer? slot, DispatcherQueue? dispatcherQueue) =>
+        BindMain(ref slot, dispatcherQueue) ?? throw NoDispatcherQueue();
 
     /// <summary>Creates the error for a thread that has no dispatcher queue.</summary>
     /// <returns>The exception to throw.</returns>
@@ -171,7 +170,7 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     private bool Post(Action drain)
     {
         _handler ??= drain.Invoke;
-        if (_tryEnqueue is null ? TryEnqueue(_handler) : _tryEnqueue(Priority, _handler))
+        if (Enqueue(_handler))
         {
             return true;
         }
@@ -183,32 +182,35 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     /// <param name="work">The callback to run.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private IDisposable ScheduleOnDispatcher(Action work, TimeSpan dueTime) =>
-        _scheduleDelayed is null ? StartDispatcherTimer(work, dueTime) : _scheduleDelayed(work, dueTime);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private IDisposable ScheduleOnDispatcher(Action work, TimeSpan dueTime) => _scheduleDelayed(work, dueTime);
 
     /// <summary>Runs one dispatcher queue batch.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void RunDrain() => _dispatch.RunDrain(new DispatchHost(this));
 
+    /// <summary>Enqueues a callback on the dispatcher queue, through the test hook when one was supplied.</summary>
+    /// <param name="handler">The callback to enqueue.</param>
+    /// <returns>Whether the dispatcher queue accepted the callback.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool Enqueue(DispatcherQueueHandler handler) => _tryEnqueue(Priority, handler);
+
     /// <summary>Schedules cancellable delayed work that runs on the dispatcher thread.</summary>
     /// <param name="work">The callback to run.</param>
     /// <param name="dueTime">The requested delay.</param>
     /// <returns>The timer cancellation handle.</returns>
+    /// <remarks>
+    /// Excluded from coverage: this hands work to a real WinUI dispatcher queue, which needs a live message loop on a UI thread.
+    /// A test on a real loop depends on that loop's timing and fails at random on a busy CI machine. The logic around
+    /// this call is covered through the test hook.
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private DelayedWorkTimer StartDispatcherTimer(Action work, TimeSpan dueTime)
     {
-        DelayedWorkTimer delayed = new(this, work);
+        var delayed = DelayedWorkTimer.Create(this, work);
         delayed.Start(dueTime);
         return delayed;
     }
-
-    /// <summary>Attempts a native dispatcher queue post.</summary>
-    /// <param name="handler">The callback to enqueue.</param>
-    /// <returns>Whether the dispatcher accepted the callback.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryEnqueue(DispatcherQueueHandler handler) => DispatcherQueue.TryEnqueue(Priority, handler);
 
     /// <summary>Reaches this scheduler's dispatcher queue for its dispatch state.</summary>
     /// <param name="Owner">The scheduler.</param>
@@ -224,56 +226,78 @@ public sealed class DispatcherQueueSequencer : LocalScheduler, IThreadAffineSequ
     }
 
     /// <summary>Waits on a thread pool timer, then posts delayed work to the dispatcher queue unless it was disposed first.</summary>
-    /// <param name="owner">The scheduler whose dispatcher queue runs the work.</param>
-    /// <param name="work">The work to run.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private sealed class DelayedWorkTimer(DispatcherQueueSequencer owner, Action work) : IDisposable
+    internal sealed class DelayedWorkTimer : IDisposable
     {
-        /// <summary>The work to run, or <see langword="null"/> once it has run or been disposed.</summary>
-        private Action? _work = work;
+        /// <summary>The scheduler whose dispatcher queue runs the work.</summary>
+        private readonly DispatcherQueueSequencer _owner;
 
-        /// <summary>The timer that waits for the due time, or <see langword="null"/> before it starts.</summary>
-        private Timer? _timer;
+        /// <summary>The timer that waits for the due time.</summary>
+        private readonly Timer _timer;
+
+        /// <summary>The work to run, or <see langword="null"/> once it has run or been disposed.</summary>
+        private Action? _work;
+
+        /// <summary>Initializes a new instance of the <see cref="DelayedWorkTimer"/> class.</summary>
+        /// <param name="owner">The scheduler whose dispatcher queue runs the work.</param>
+        /// <param name="work">The work to run.</param>
+        /// <param name="timer">The disarmed timer that waits for the due time.</param>
+        private DelayedWorkTimer(DispatcherQueueSequencer owner, Action work, Timer timer)
+        {
+            _owner = owner;
+            _work = work;
+            _timer = timer;
+        }
 
         /// <inheritdoc/>
         public void Dispose()
         {
             Volatile.Write(ref _work, null);
-            ReleaseTimer();
+            _timer.Dispose();
         }
 
-        /// <summary>Starts waiting to post the work.</summary>
-        /// <param name="dueTime">The time to wait.</param>
-        internal void Start(TimeSpan dueTime)
+        /// <summary>Creates a delayed work timer whose timer is not yet armed.</summary>
+        /// <param name="owner">The scheduler whose dispatcher queue runs the work.</param>
+        /// <param name="work">The work to run.</param>
+        /// <returns>The delayed work timer; call <see cref="Start"/> to arm it.</returns>
+        internal static DelayedWorkTimer Create(DispatcherQueueSequencer owner, Action work)
         {
             // Not a DispatcherQueueTimer: adding or removing its Tick handler takes the one process-wide lock CsWinRT
             // uses for every WinRT event. The UI thread pumps messages while it waits for that lock, and a nested tick
             // that needs the same lock then deadlocks the thread.
-            // Created disarmed and stored before it is armed, so the callback always sees the timer it must release.
-            Timer timer = new(static state => ((DelayedWorkTimer)state!).OnElapsed(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            Volatile.Write(ref _timer, timer);
-            _ = timer.Change(dueTime, Timeout.InfiniteTimeSpan);
+            // Created disarmed, so the box holds the finished object before the callback can run.
+            StrongBox<DelayedWorkTimer?> box = new();
+            Timer timer = new(static state => ((StrongBox<DelayedWorkTimer?>)state!).Value!.OnElapsed(), box, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            box.Value = new(owner, work, timer);
+            return box.Value;
         }
 
+        /// <summary>Starts waiting to post the work.</summary>
+        /// <param name="dueTime">The time to wait.</param>
+        /// <remarks>
+        /// Excluded from coverage: this arms a real thread-pool timer. A test has to wait for it to fire with a time limit,
+        /// which fails at random on a busy CI machine. What the timer does when it fires is covered through <see cref="OnElapsed"/>.
+        /// </remarks>
+        [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void Start(TimeSpan dueTime) => _ = _timer.Change(dueTime, Timeout.InfiniteTimeSpan);
+
         /// <summary>Releases the timer and posts the work to the dispatcher queue, unless it was already disposed.</summary>
-        private void OnElapsed()
+        /// <remarks>Internal so a test can run the timer callback after disposal, which a real timer only does in a race.</remarks>
+        internal void OnElapsed()
         {
-            ReleaseTimer();
+            _timer.Dispose();
             if (Volatile.Read(ref _work) is null)
             {
                 return;
             }
 
             // A queue that has shut down rejects the post, and its thread can no longer run the work.
-            _ = owner.DispatcherQueue.TryEnqueue(owner.Priority, Run);
+            _ = _owner.Enqueue(Run);
         }
 
-        /// <summary>Disposes the timer once it has started.</summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void ReleaseTimer() => Volatile.Read(ref _timer)?.Dispose();
-
         /// <summary>Runs the work once, unless it was disposed after the post.</summary>
+        /// <remarks>Internal so a test can run the posted work after disposal, which only happens in a race.</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void Run() => Interlocked.Exchange(ref _work, null)?.Invoke();
+        internal void Run() => Interlocked.Exchange(ref _work, null)?.Invoke();
     }
 }

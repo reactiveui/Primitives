@@ -203,23 +203,8 @@ public sealed class ObserverAsyncDisposeTests
     [Test]
     public async Task WhenChainedWitnessSelfDisposesOnForeignThread_ThenUpstreamDisposesWithoutDeadlock()
     {
-        StrongBox<bool> rootDisposed = new();
         ThreadHoppingSelfDisposingObserver downstream = new();
-        ForwardingTestWitness upstream = new(downstream);
-
-        downstream.LinkUpstreamCancellation(upstream.InternalDisposedToken);
-        await upstream.AssignSourceSubscriptionAsync(DisposableAsync.Create(rootDisposed, static state =>
-        {
-            state.Value = true;
-            return default;
-        }));
-        await downstream.AssignSourceSubscriptionAsync(upstream);
-
-        await upstream.OnNextAsync(EmittedValue, CancellationToken.None);
-
-        await Assert.That(downstream.HasDisposed).IsTrue();
-        await Assert.That(upstream.HasDisposed).IsTrue();
-        await Assert.That(rootDisposed.Value).IsTrue();
+        await AssertChainTearsDownAsync(downstream, new ForwardingTestWitness(downstream));
     }
 
     /// <summary>Verifies that completing a downstream witness across a thread hop tears down the upstream witness without deadlocking.</summary>
@@ -227,23 +212,8 @@ public sealed class ObserverAsyncDisposeTests
     [Test]
     public async Task WhenChainedWitnessCompletesOnForeignThread_ThenUpstreamDisposesWithoutDeadlock()
     {
-        StrongBox<bool> rootDisposed = new();
         ThreadHoppingCompletionObserver downstream = new();
-        CompletingOnNextTestWitness upstream = new(downstream);
-
-        downstream.LinkUpstreamCancellation(upstream.InternalDisposedToken);
-        await upstream.AssignSourceSubscriptionAsync(DisposableAsync.Create(rootDisposed, static state =>
-        {
-            state.Value = true;
-            return default;
-        }));
-        await downstream.AssignSourceSubscriptionAsync(upstream);
-
-        await upstream.OnNextAsync(EmittedValue, CancellationToken.None);
-
-        await Assert.That(downstream.HasDisposed).IsTrue();
-        await Assert.That(upstream.HasDisposed).IsTrue();
-        await Assert.That(rootDisposed.Value).IsTrue();
+        await AssertChainTearsDownAsync(downstream, new CompletingOnNextTestWitness(downstream));
     }
 
     /// <summary>Verifies stop coordinators propagate notification disposal to upstream witness subscriptions after thread switches.</summary>
@@ -307,6 +277,28 @@ public sealed class ObserverAsyncDisposeTests
         await debounceSignal.OnNextAsync(EmittedValue, CancellationToken.None);
         var debounceValue = await debounceFirst;
         await Assert.That(debounceValue).IsEqualTo(EmittedValue);
+    }
+
+    /// <summary>Links a downstream witness to an upstream one, sends a value, and checks the whole chain and its root subscription were disposed.</summary>
+    /// <param name="downstream">The downstream witness, which reacts to the value on another thread.</param>
+    /// <param name="upstream">The upstream witness that forwards to <paramref name="downstream"/>.</param>
+    /// <returns>A task representing the asynchronous check.</returns>
+    private static async Task AssertChainTearsDownAsync(IWitnessAsync<int> downstream, IWitnessAsync<int> upstream)
+    {
+        StrongBox<bool> rootDisposed = new();
+        downstream.LinkUpstreamCancellation(upstream.InternalDisposedToken);
+        await upstream.AssignSourceSubscriptionAsync(DisposableAsync.Create(rootDisposed, static state =>
+        {
+            state.Value = true;
+            return default;
+        }));
+        await downstream.AssignSourceSubscriptionAsync(upstream);
+
+        await upstream.OnNextAsync(EmittedValue, CancellationToken.None);
+
+        await Assert.That(downstream.HasDisposed).IsTrue();
+        await Assert.That(upstream.HasDisposed).IsTrue();
+        await Assert.That(rootDisposed.Value).IsTrue();
     }
 
     /// <summary>Evaluates stop match on a thread-pool worker.</summary>

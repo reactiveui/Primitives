@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Holds the generated table of arity-based operators for the ReactiveUI.Primitives test projects. The table lives
+       in its own assembly because TUnit's source generator cannot see what another generator writes. -->
+  <PropertyGroup>
+    <TargetFrameworks>$(TestTargetFrameworks)</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <PackageDescription>Test-only table of the ReactiveUI.Primitives arity-based operators.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ReactiveUI.Primitives\ReactiveUI.Primitives.csproj"/>
+    <ProjectReference Include="..\..\ReactiveUI.Primitives.Async\ReactiveUI.Primitives.Async.csproj"/>
+    <ProjectReference Include="..\ReactiveUI.Primitives.ArityOperators.Generator\ReactiveUI.Primitives.ArityOperators.Generator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"/>
+  </ItemGroup>
+
+</Project>

@@ -43,12 +43,7 @@ public sealed class FlatMapSignal<TSource, TResult> : IObservable<TResult>
         ArgumentExceptionHelper.ThrowIfNull(source);
         ArgumentExceptionHelper.ThrowIfNull(selector);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new FlatMapSignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(source, selector, static (s, a) => new FlatMapSignal<TSource, TResult>(s, a));
     }
 
     /// <summary>Creates a chaining flat-map sequence for <c>Bind</c> with empty/never short-circuiting.</summary>
@@ -61,12 +56,7 @@ public sealed class FlatMapSignal<TSource, TResult> : IObservable<TResult>
         ArgumentExceptionHelper.ThrowIfNull(selector);
         ArgumentExceptionHelper.ThrowIfNull(source);
 
-        return source switch
-        {
-            ImmutableEmptySignal<TSource> => ImmutableEmptySignal<TResult>.Instance,
-            ImmutableNeverSignal<TSource> => ImmutableNeverSignal<TResult>.Instance,
-            _ => new FlatMapSignal<TSource, TResult>(source, selector),
-        };
+        return EmptyOrNever.Map(source, selector, static (s, a) => new FlatMapSignal<TSource, TResult>(s, a));
     }
 
     /// <inheritdoc/>

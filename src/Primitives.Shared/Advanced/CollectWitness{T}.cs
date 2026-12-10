@@ -132,11 +132,11 @@ public sealed class CollectWitness<T> : IObserver<T>, IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void SetSubscription(IDisposable subscription) => Disposables.Add(subscription);
 
-    /// <summary>Flushes the current window when it holds buffered values.</summary>
+    /// <summary>Flushes the current window unless the observer stopped while the flush was already running.</summary>
     private void Flush()
     {
         var batch = TakeScheduledBatch();
-        if (batch is not { Length: > 0 })
+        if (batch is null)
         {
             return;
         }
@@ -194,13 +194,18 @@ public sealed class CollectWitness<T> : IObserver<T>, IDisposable
     }
 
     /// <summary>Returns and clears values from a scheduled flush.</summary>
-    /// <returns>The values to emit, or <see langword="null"/> when there is no batch.</returns>
+    /// <returns>The values to emit, or <see langword="null"/> when the observer has stopped.</returns>
+    /// <remarks>
+    /// A flush is scheduled only by the value that opens a window, and only this method or completion empties the
+    /// window, so a running flush always finds values unless the observer stopped. It can stop while the flush runs:
+    /// the timer may fire before the terminal call disposes it.
+    /// </remarks>
     private T[]? TakeScheduledBatch()
     {
         lock (_gate)
         {
             _flushScheduled = false;
-            return Values.Count == 0 || _stopped ? null : TakeValues();
+            return _stopped ? null : TakeValues();
         }
     }
 

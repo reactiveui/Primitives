@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for full license information.
 
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 
 namespace ReactiveUI.Primitives.Advanced;
 
@@ -39,9 +38,9 @@ public sealed class BlockingValueWitness<T>(ManualResetEventSlim done) : IObserv
             },
             completed.Set);
 
-        WaitForCompletion(completed);
+        completed.Wait();
 
-        return error is null ? values : Rethrow(error, values);
+        return error is null ? values : CapturedFailure.Rethrow(error, values);
     }
 
     /// <inheritdoc/>
@@ -60,23 +59,4 @@ public sealed class BlockingValueWitness<T>(ManualResetEventSlim done) : IObserv
             "Completion and error are distinct IObserver<T> channels that deliberately share one action: "
             + "releasing the gate.")]
     public void OnCompleted() => done.Set();
-
-    /// <summary>Rethrows <paramref name="error"/> with its original stack, typed by <paramref name="fallback"/> so a value-returning caller can return the call.</summary>
-    /// <typeparam name="TResult">The caller's return type.</typeparam>
-    /// <param name="error">The failure to rethrow.</param>
-    /// <param name="fallback">The value the caller would otherwise return; never returned.</param>
-    /// <returns>Never returns; the return after the throw is unreachable.</returns>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static TResult Rethrow<TResult>(Exception error, TResult fallback)
-    {
-        ExceptionDispatchInfo.Capture(error).Throw();
-        return fallback;
-    }
-
-    /// <summary>Blocks until the source signals completion.</summary>
-    /// <param name="completed">The source's completion signal.</param>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void WaitForCompletion(ManualResetEventSlim completed) => completed.Wait();
 }

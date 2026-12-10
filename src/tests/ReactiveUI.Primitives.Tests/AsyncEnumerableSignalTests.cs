@@ -71,6 +71,29 @@ public sealed class AsyncEnumerableSignalTests
         await Assert.That(observer.Errors).IsEmpty();
     }
 
+    /// <summary>
+    /// Verifies disposal ignores an enumerator that rejects being disposed while its <c>MoveNextAsync</c> is still
+    /// running, and the pump still drains without reaching the observer.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task DisposeIgnoresAnEnumeratorThatRejectsDisposalDuringMoveNext()
+    {
+        NeverCompletingAsyncEnumerable source = new(rejectsDisposal: true);
+        RecordingWitness<int> observer = new();
+        AsyncEnumerableSignal<int>.Subscription subscription = new(observer, source, CancellationToken.None);
+        var pump = subscription.PumpAsync();
+        await source.MoveNextEntered.Task;
+        subscription.Dispose();
+        await source.Disposed.Task;
+        await pump;
+
+        await Assert.That(source.DisposeCount).IsEqualTo(1);
+        await Assert.That(observer.Values).IsEmpty();
+        await Assert.That(observer.Completed).IsEqualTo(0);
+        await Assert.That(observer.Errors).IsEmpty();
+    }
+
     /// <summary>A failure raised after disposal escapes the pump instead of reaching the observer.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -208,7 +231,11 @@ public sealed class AsyncEnumerableSignalTests
     }
 
     /// <summary>An async enumerable whose <c>MoveNextAsync</c> never completes and ignores cancellation.</summary>
-    private sealed class NeverCompletingAsyncEnumerable : IAsyncEnumerable<int>, IAsyncEnumerator<int>
+    /// <param name="rejectsDisposal">
+    /// Whether disposal throws <see cref="NotSupportedException"/>, as a compiler-generated iterator does when it is
+    /// disposed while a <c>MoveNextAsync</c> is still running.
+    /// </param>
+    private sealed class NeverCompletingAsyncEnumerable(bool rejectsDisposal = false) : IAsyncEnumerable<int>, IAsyncEnumerator<int>
     {
         /// <summary>The task that never completes, modelling a non-cooperative source.</summary>
         private readonly TaskCompletionSource<bool> _never =
@@ -248,7 +275,7 @@ public sealed class AsyncEnumerableSignalTests
 
             // Release the parked MoveNextAsync so the pump task can drain without leaking.
             _ = _never.TrySetResult(false);
-            return default;
+            return rejectsDisposal ? throw new NotSupportedException("Disposed during MoveNextAsync.") : default;
         }
     }
 

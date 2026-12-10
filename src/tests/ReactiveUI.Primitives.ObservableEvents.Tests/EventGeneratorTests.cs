@@ -686,7 +686,8 @@ public sealed partial class EventGeneratorTests
         var result = RunGenerator(Source, ProviderMode.Lean);
 
         await Assert.That(result.Errors).IsEmpty();
-        await Assert.That(result.GeneratedHintNames.Length).IsEqualTo(1);
+
+        await Assert.That(result.GeneratedHintNames.Length).IsEqualTo(PostInitializationFileCount);
         await Assert.That(result.GeneratedHintNames).Contains(ActivationHintName);
     }
 

@@ -62,8 +62,6 @@ public static partial class SignalAsyncExtensions
             IObservableAsync<T5> src5,
             IObservableAsync<T6> src6,
             Func<T1, T2, T3, T4, T5, T6, TResult> selector) =>
-            new SyncLatest6Signal<T1, T2, T3, T4, T5, T6, TResult>(
-                new(src1, src2, src3, src4, src5, src6),
-                selector);
+            src1.SyncLatest(src2, src3, src4, src5, src6, selector);
     }
 }
