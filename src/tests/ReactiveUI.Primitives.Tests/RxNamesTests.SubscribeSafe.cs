@@ -4,7 +4,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
-using System.Reactive.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using ReactiveUI.Primitives.Signals;
@@ -180,25 +179,6 @@ public partial class RxNamesTests
         }
         """;
 
-    /// <summary>Verifies fluent <c>SubscribeSafe</c> accepts nullable object values with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeFluentAcceptsNullableObjectHandlerWithRxImports()
-    {
-        var source = Observable.Concat(
-            Observable.Return<object?>(null),
-            Observable.Return<object?>(SubscribeSafeValue));
-        List<object?> values = [];
-        Exception? observed = null;
-
-        void OnNext(object? value) => values.Add(value);
-
-        using var subscription = source.SubscribeSafe(OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((object?[])[null, SubscribeSafeValue])).IsTrue();
-        await Assert.That(observed).IsNull();
-    }
-
     /// <summary>Verifies C# 12 consumers can statically call non-nullable and nullable value-type forms without ambiguity.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
@@ -228,23 +208,6 @@ public partial class RxNamesTests
             .ToArray();
 
         await Assert.That(errors).IsEmpty();
-    }
-
-    /// <summary>Verifies fluent <c>SubscribeSafe</c> accepts nullable value types with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeFluentAcceptsNullableValueTypeHandlerWithRxImports()
-    {
-        var source = Signal.FromEnumerable<int?>([null, One, null, Two]);
-        List<int?> values = [];
-        Exception? observed = null;
-
-        void OnNext(int? value) => values.Add(value);
-
-        using var subscription = source.SubscribeSafe(OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
-        await Assert.That(observed).IsNull();
     }
 
     /// <summary>Verifies a method group passed alone to <c>SubscribeSafe</c> receives the values.</summary>

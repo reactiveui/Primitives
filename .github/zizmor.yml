@@ -1,0 +1,10 @@
+# zizmor settings for this repository's workflows.
+rules:
+  # Every workflow pins reactiveui/actions-common to a full commit hash. That repository publishes no tags, so the
+  # hash cannot point at one. Renovate moves the pin to the newest commit on its main branch.
+  stale-action-refs:
+    ignore:
+      - ci-build.yml
+      - lock.yml
+      - release.yml
+      - scorecard.yml

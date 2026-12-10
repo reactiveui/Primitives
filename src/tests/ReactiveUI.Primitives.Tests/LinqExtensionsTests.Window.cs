@@ -2,8 +2,8 @@
 // ReactiveUI and Contributors licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using ReactiveUI.Primitives.Advanced;
-using ReactiveUI.Primitives.Concurrency;
 using ReactiveUI.Primitives.Signals;
 
 namespace ReactiveUI.Primitives.Tests;
@@ -122,24 +122,18 @@ public partial class LinqExtensionsTests
     /// <summary>A null source, argument or non-positive size is rejected by every <c>Window</c> overload.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Window_InvalidArguments_Throw()
-    {
-        var source = Signal.None<string>();
-        VirtualClock clock = new();
-        var span = Ms(SpanMilliseconds);
-
-        await Assert.That(static () => ((IObservable<string>)null!).Window(WindowSize)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window(0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window(WindowSize, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window(TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window(span, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window(span, TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window(span, span, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window(span, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window(span, WindowSize, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window(span, 0, clock)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Window((IObservable<string>)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window((Func<IObservable<string>>)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Window(source, (Func<string, IObservable<string>>)null!)).ThrowsExactly<ArgumentNullException>();
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task Window_InvalidArguments_Throw() =>
+        AssertWindowingRejectsInvalidArguments(new(
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window,
+            LinqExtensions.Window));
 }

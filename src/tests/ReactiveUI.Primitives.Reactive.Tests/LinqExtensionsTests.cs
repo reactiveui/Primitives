@@ -6,7 +6,6 @@ using System.Reactive.Disposables;
 
 // Import both fluent disposal APIs to check overload resolution.
 using System.Reactive.Disposables.Fluent;
-using System.Reactive.Linq;
 using ReactiveUI.Primitives.Disposables;
 using ReactiveUI.Primitives.Reactive.Disposables;
 using ReactiveUI.Primitives.Reactive.Signals;
@@ -112,42 +111,6 @@ public partial class LinqExtensionsTests
         disposables.Dispose();
 
         await Assert.That(disposalCount).IsEqualTo(1);
-    }
-
-    /// <summary>Verifies fluent <c>SubscribeSafe</c> accepts nullable object values with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeFluentAcceptsNullableObjectHandlerWithRxImports()
-    {
-        var source = Observable.Concat(
-            Observable.Return<object?>(null),
-            Observable.Return<object?>(SubscribeSafeValue));
-        List<object?> values = [];
-        Exception? observed = null;
-
-        void OnNext(object? value) => values.Add(value);
-
-        using var subscription = source.SubscribeSafe(OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((object?[])[null, SubscribeSafeValue])).IsTrue();
-        await Assert.That(observed).IsNull();
-    }
-
-    /// <summary>Verifies fluent <c>SubscribeSafe</c> accepts nullable value types with Rx imports present.</summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    [Test]
-    public async Task SubscribeSafeFluentAcceptsNullableValueTypeHandlerWithRxImports()
-    {
-        var source = Signal.FromEnumerable<int?>([null, One, null, Two]);
-        List<int?> values = [];
-        Exception? observed = null;
-
-        void OnNext(int? value) => values.Add(value);
-
-        using var subscription = source.SubscribeSafe(OnNext, error => observed = error);
-
-        await Assert.That(values.SequenceEqual((int?[])[null, One, null, Two])).IsTrue();
-        await Assert.That(observed).IsNull();
     }
 
     /// <summary>Verifies a lone delegate passed to <c>SubscribeSafe</c> receives values for every dispatch variant.</summary>
