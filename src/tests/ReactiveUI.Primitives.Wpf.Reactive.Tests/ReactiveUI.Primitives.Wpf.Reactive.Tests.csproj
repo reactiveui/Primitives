@@ -29,6 +29,7 @@
       <ItemGroup>
         <ProjectReference Include="..\..\ReactiveUI.Primitives.Wpf.Reactive\ReactiveUI.Primitives.Wpf.Reactive.csproj"/>
         <Compile Include="DispatcherSequencerTests.cs"/>
+        <Compile Include="..\Shared\DispatcherSequencerTests.cs" Link="Shared\DispatcherSequencerTests.cs"/>
         <Compile Include="..\Shared\WpfDispatcherThreads.cs" Link="Shared\WpfDispatcherThreads.cs"/>
         <Compile Remove="CrossPlatformPlaceholderTests.cs"/>
       </ItemGroup>

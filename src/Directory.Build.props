@@ -183,6 +183,12 @@
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Reactive'))">
     <DefineConstants>$(DefineConstants);REACTIVE_SHIM</DefineConstants>
   </PropertyGroup>
+
+  <!-- Test files in tests/Shared that both flavours compile use REACTIVE_TESTS to pick the System.Reactive flavour's
+       namespaces, the same way REACTIVE_SHIM does for the shared production source. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Reactive.Tests'))">
+    <DefineConstants>$(DefineConstants);REACTIVE_TESTS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('Reactive'))">
     <Using Include="System.Reactive.Unit" Alias="RxVoid"/>
     <Using Include="System.Reactive.Concurrency.IScheduler" Alias="ISequencer"/>

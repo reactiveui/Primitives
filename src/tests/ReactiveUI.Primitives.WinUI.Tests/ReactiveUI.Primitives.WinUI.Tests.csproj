@@ -30,6 +30,7 @@
       <ItemGroup>
         <ProjectReference Include="..\..\ReactiveUI.Primitives.WinUI\ReactiveUI.Primitives.WinUI.csproj"/>
         <Compile Include="DispatcherQueueSequencerTests.cs"/>
+        <Compile Include="..\Shared\DispatcherQueueSequencerTests.cs" Link="Shared\DispatcherQueueSequencerTests.cs"/>
         <Compile Include="..\Shared\CancellableWorkItem.cs" Link="Shared\CancellableWorkItem.cs"/>
         <Compile Remove="CrossPlatformPlaceholderTests.cs"/>
       </ItemGroup>

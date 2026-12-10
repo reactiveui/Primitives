@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="System.Reactive"/>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Avalonia.Reactive\ReactiveUI.Primitives.Avalonia.Reactive.csproj"/>
+    <Compile Include="..\Shared\AvaloniaSchedulerTests.cs" Link="Shared\AvaloniaSchedulerTests.cs"/>
   </ItemGroup>
 
 </Project>

@@ -147,25 +147,43 @@ public partial class LinqExtensionsTests
     /// <summary>A null source, argument or non-positive size is rejected by every <c>Slice</c> overload.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
-    public async Task Slice_InvalidArguments_Throw()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Task Slice_InvalidArguments_Throw() =>
+        AssertWindowingRejectsInvalidArguments(new(
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice,
+            LinqExtensions.Slice));
+
+    /// <summary>Checks that each windowing overload rejects a null source, a null argument or a non-positive size.</summary>
+    /// <param name="overloads">The overloads of the operator under test.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    private static async Task AssertWindowingRejectsInvalidArguments(WindowingOverloads overloads)
     {
         var source = Signal.None<string>();
         VirtualClock clock = new();
         var span = Ms(SpanMilliseconds);
 
-        await Assert.That(static () => ((IObservable<string>)null!).Slice(WindowSize)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice(0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice(WindowSize, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice(TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice(span, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice(span, TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice(span, span, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice(span, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice(span, WindowSize, (ISequencer)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice(span, 0, clock)).ThrowsExactly<ArgumentOutOfRangeException>();
-        await Assert.That(() => source.Slice((IObservable<string>)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice((Func<IObservable<string>>)null!)).ThrowsExactly<ArgumentNullException>();
-        await Assert.That(() => source.Slice(source, (Func<string, IObservable<string>>)null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.ByCount(null!, WindowSize)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.ByCount(source, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.ByCountAndSkip(source, WindowSize, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.BySpan(source, TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.BySpanOn(source, span, null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.BySpanAndShift(source, span, TimeSpan.Zero)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.BySpanAndShiftOn(source, span, span, null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.BySpanOrCount(source, span, 0)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.BySpanOrCountOn(source, span, WindowSize, null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.BySpanOrCountOn(source, span, 0, clock)).ThrowsExactly<ArgumentOutOfRangeException>();
+        await Assert.That(() => overloads.ByBoundaries(source, null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.ByClosing(source, null!)).ThrowsExactly<ArgumentNullException>();
+        await Assert.That(() => overloads.ByOpeningAndClosing(source, source, null!)).ThrowsExactly<ArgumentNullException>();
     }
 
     /// <summary>Creates a duration in milliseconds.</summary>

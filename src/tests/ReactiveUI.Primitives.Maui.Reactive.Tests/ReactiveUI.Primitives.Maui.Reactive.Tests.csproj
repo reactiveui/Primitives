@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\ReactiveUI.Primitives.Maui.Reactive\ReactiveUI.Primitives.Maui.Reactive.csproj"/>
+    <Compile Include="..\Shared\MauiDispatcherSequencerTests.cs" Link="Shared\MauiDispatcherSequencerTests.cs"/>
   </ItemGroup>
 
 </Project>
