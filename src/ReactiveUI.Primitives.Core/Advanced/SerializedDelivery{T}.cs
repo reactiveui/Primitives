@@ -260,7 +260,7 @@ public record struct SerializedDelivery<T>
     /// <summary>Drops the queued values and keeps a terminal notification that is already queued.</summary>
     /// <remarks>It never waits, so a value already taken for delivery on another thread can still arrive after it returns.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void DropQueuedValues() => _pending.ClearItems();
+    internal void DropQueuedValues() => _pending.Close();
 
     /// <summary>Delivers a value like <see cref="OnNext{TDrain}"/>, refusing it when <paramref name="maxPending"/> values are already queued.</summary>
     /// <typeparam name="TDrain">The drain type.</typeparam>
@@ -331,7 +331,8 @@ public record struct SerializedDelivery<T>
     {
         try
         {
-            if (!_pending.IsTerminated)
+            // A closed delivery was disposed; a producer that raced past the disposed check must not deliver.
+            if (!_pending.IsTerminated && !_pending.IsClosed)
             {
                 observer.OnNext(value);
             }

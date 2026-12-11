@@ -281,6 +281,34 @@ public class FilteringOperatorTests
         await Assert.That(await forwarded.Task).IsEqualTo(ThirdElement);
     }
 
+    /// <summary>
+    /// Verifies that when the async predicate is still running as the value arrives and then returns true, the value
+    /// is skipped. The gate forces the operator's slow path, as in the test above.
+    /// </summary>
+    /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
+    [Test]
+    public async Task WhenSkipWhileAsyncPredicateFinishesLaterWithTrue_ThenTheValueIsSkipped()
+    {
+        var signal = Signal.Create<int>();
+        TaskCompletionSource<bool> verdict = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<int> forwarded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var subscription = await signal.Values
+            .SkipWhile((_, _) => new ValueTask<bool>(verdict.Task))
+            .SubscribeAsync(
+                (value, _) =>
+                {
+                    IgnoredResult.Of(forwarded.TrySetResult(value));
+                    return default;
+                },
+                null);
+
+        var delivery = signal.OnNextAsync(ThirdElement, CancellationToken.None);
+        IgnoredResult.Of(verdict.TrySetResult(true));
+        await delivery;
+
+        await Assert.That(forwarded.Task.IsCompleted).IsFalse();
+    }
+
     /// <summary>Tests SkipWhile always true emits nothing.</summary>
     /// <returns>A <see cref = "Task"/> representing the asynchronous test operation.</returns>
     [Test]

@@ -2230,7 +2230,7 @@ conveniences that take an action, with or without a delay.
 | `Sequencer.Immediate` | Runs the work right away on the calling thread. Also available as `ImmediateSequencer.Instance`. `new ImmediateSequencer(timeProvider)` waits through a `TimeProvider`. |
 | `Sequencer.Default` | The default choice for background work. It is `TaskPoolSequencer.Default`. |
 | `TaskPoolSequencer` | Runs work through a `TaskFactory`. Use `TaskPoolSequencer.Instance`, or pass your own factory. `new TaskPoolSequencer(factory, timeProvider)` takes its time from a `TimeProvider`. |
-| `ThreadPoolSequencer` | Runs work on the thread pool. Use `ThreadPoolSequencer.Instance`. `new ThreadPoolSequencer(timeProvider)` takes its time and delay timer from a `TimeProvider`. |
+| `ThreadPoolSequencer` | Runs work on the thread pool. Use `ThreadPoolSequencer.Instance`. `new ThreadPoolSequencer(timeProvider)` takes its time and delay timer from a `TimeProvider`. Work runs under the execution context of the code that scheduled it, so its `AsyncLocal` values apply. `new ThreadPoolSequencer(timeProvider, flowExecutionContext: false)` turns that off. |
 | `SynchronizationContextSequencer` | Posts work to a `SynchronizationContext`. Use `SynchronizationContextSequencer.Current`, or pass a context. `new SynchronizationContextSequencer(context, timeProvider)` takes its time from a `TimeProvider`. |
 | `WasmSequencer` | Runs work on a browser's single-threaded event loop. Use `WasmSequencer.Default`. `new WasmSequencer(timeProvider)` takes its time and timers from a `TimeProvider`. |
 | `VirtualClock` | Controls time in a test, using `DateTimeOffset` and `TimeSpan`. You advance the clock, so nothing sleeps. It is also a `TimeProvider`. |
@@ -2507,6 +2507,10 @@ parameter gives that parameter. A conventional `(object sender, TEventArgs args)
 Any other multi-parameter delegate gives a named tuple. Delegates that return `void`, `Task`, or `ValueTask` all work.
 An unsupported signature reports `RXOE003`. A missing provider reports `RXOE001`. An empty request reports `RXOE002`.
 
+The generator only writes code against provider types from the assemblies that ship them: `ReactiveUI.Primitives`,
+`ReactiveUI.Disposables`, `ReactiveUI.Primitives.Reactive`, or `System.Reactive`. A type with the same name from any
+other reference, or two types with the same name, counts as a missing provider and reports `RXOE001`.
+
 ## Source-generator bridge behavior
 
 R3 and R3Async bridge generation is opt-in. Install the standalone analyzer package:
@@ -2541,6 +2545,10 @@ The generator emits bridge extension methods only when your project already refe
   `ReactiveUI.Primitives.Async.IObservableAsync<T>`.
 - The R3Async bridge checks for `R3Async.AsyncObservable<T>`, `R3Async.AsyncObserver<T>`, `R3Async.Result`, and
   `ReactiveUI.Primitives.Async.IObservableAsync<T>`.
+
+The generator also checks that those types have every member the bridge calls or overrides, with the same signature.
+Any reference can declare types under the R3 names. When the types are missing a member or declare it differently, the
+generator skips that bridge and reports one `RXR3001` warning. Your build still succeeds without the bridge.
 
 Generated code lands in the `ReactiveUI.Primitives.R3Bridge` namespace.
 

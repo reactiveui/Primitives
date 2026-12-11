@@ -293,10 +293,10 @@ public partial class SequencerTests
         CancellableWorkItem first = new();
         CancellableWorkItem second = new();
 
-        ThreadPoolSequencer.TimedWorkItem item = new(first, DueTimestamp);
-        ThreadPoolSequencer.TimedWorkItem same = new(first, DueTimestamp);
-        ThreadPoolSequencer.TimedWorkItem otherItem = new(second, DueTimestamp);
-        ThreadPoolSequencer.TimedWorkItem otherDueTimestamp = new(first, DueTimestamp + One);
+        ThreadPoolSequencer.TimedWorkItem item = new(first, DueTimestamp, null);
+        ThreadPoolSequencer.TimedWorkItem same = new(first, DueTimestamp, null);
+        ThreadPoolSequencer.TimedWorkItem otherItem = new(second, DueTimestamp, null);
+        ThreadPoolSequencer.TimedWorkItem otherDueTimestamp = new(first, DueTimestamp + One, null);
 
         await Assert.That(item.Equals(same)).IsTrue();
         await Assert.That(item.GetHashCode()).IsEqualTo(same.GetHashCode());
