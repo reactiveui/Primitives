@@ -60,6 +60,18 @@ internal static class Constants
     /// <summary>The System.Reactive disposable factory host.</summary>
     internal const string ReactiveDisposableMetadataName = "System.Reactive.Disposables.Disposable";
 
+    /// <summary>The assembly that ships the lean signal factory and void payload.</summary>
+    internal const string LeanAssemblyName = "ReactiveUI.Primitives";
+
+    /// <summary>The assembly that ships the shared disposable scope.</summary>
+    internal const string DisposablesAssemblyName = "ReactiveUI.Disposables";
+
+    /// <summary>The assembly that ships the reactive-flavoured signal factory.</summary>
+    internal const string ReactiveAssemblyName = "ReactiveUI.Primitives.Reactive";
+
+    /// <summary>The assembly that ships the System.Reactive types.</summary>
+    internal const string SystemReactiveAssemblyName = "System.Reactive";
+
     /// <summary>The task type an event delegate may return.</summary>
     internal const string TaskMetadataName = "System.Threading.Tasks.Task";
 

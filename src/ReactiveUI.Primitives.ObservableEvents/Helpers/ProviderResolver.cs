@@ -12,32 +12,28 @@ internal static class ProviderResolver
 {
     /// <summary>Selects a fully referenced provider, preferring Primitives over System.Reactive.</summary>
     /// <param name="compilation">The consumer compilation.</param>
-    /// <returns>The selected provider, or <see cref="ObservableProvider.None"/> when none is referenced.</returns>
+    /// <returns>
+    /// The selected provider, or <see cref="ObservableProvider.None"/> when none is referenced from the assembly that ships it.
+    /// </returns>
     internal static ObservableProvider Resolve(Compilation compilation)
     {
-        if (HasTypes(
-            compilation,
-            Constants.LeanSignalMetadataName,
-            Constants.ScopeMetadataName,
-            Constants.RxVoidMetadataName))
+        if (HasType(compilation, Constants.LeanSignalMetadataName, Constants.LeanAssemblyName)
+            && HasType(compilation, Constants.ScopeMetadataName, Constants.DisposablesAssemblyName)
+            && HasType(compilation, Constants.RxVoidMetadataName, Constants.LeanAssemblyName))
         {
             return ObservableProvider.Lean;
         }
 
-        if (HasTypes(
-            compilation,
-            Constants.ReactiveSignalMetadataName,
-            Constants.ScopeMetadataName,
-            Constants.ReactiveUnitMetadataName))
+        if (HasType(compilation, Constants.ReactiveSignalMetadataName, Constants.ReactiveAssemblyName)
+            && HasType(compilation, Constants.ScopeMetadataName, Constants.DisposablesAssemblyName)
+            && HasType(compilation, Constants.ReactiveUnitMetadataName, Constants.SystemReactiveAssemblyName))
         {
             return ObservableProvider.Reactive;
         }
 
-        return HasTypes(
-            compilation,
-            Constants.ReactiveObservableMetadataName,
-            Constants.ReactiveDisposableMetadataName,
-            Constants.ReactiveUnitMetadataName)
+        return HasType(compilation, Constants.ReactiveObservableMetadataName, Constants.SystemReactiveAssemblyName)
+            && HasType(compilation, Constants.ReactiveDisposableMetadataName, Constants.SystemReactiveAssemblyName)
+            && HasType(compilation, Constants.ReactiveUnitMetadataName, Constants.SystemReactiveAssemblyName)
             ? ObservableProvider.SystemReactive
             : ObservableProvider.None;
     }
@@ -64,14 +60,19 @@ internal static class ProviderResolver
     internal static string VoidPayloadType(ObservableProvider provider) =>
         provider == ObservableProvider.Lean ? Constants.RxVoidType : Constants.ReactiveUnitType;
 
-    /// <summary>Determines whether every named type is visible to a consumer.</summary>
+    /// <summary>Determines whether a named type resolves to exactly one declaration, shipped by the expected assembly.</summary>
     /// <param name="compilation">The consumer compilation.</param>
-    /// <param name="first">The first required metadata name.</param>
-    /// <param name="second">The second required metadata name.</param>
-    /// <param name="third">The third required metadata name.</param>
-    /// <returns><see langword="true"/> when all three types resolve.</returns>
-    private static bool HasTypes(Compilation compilation, string first, string second, string third) =>
-        compilation.GetTypeByMetadataName(first) is not null
-        && compilation.GetTypeByMetadataName(second) is not null
-        && compilation.GetTypeByMetadataName(third) is not null;
+    /// <param name="metadataName">The required metadata name.</param>
+    /// <param name="assemblyName">The assembly that ships the type.</param>
+    /// <returns><see langword="true"/> when the only type with that name comes from <paramref name="assemblyName"/>.</returns>
+    /// <remarks>
+    /// A type of the same name from any other reference is not trusted: the generated code would call into it. Two
+    /// matches would also make the generated <c>global::</c> name ambiguous, so they count as missing too.
+    /// </remarks>
+    private static bool HasType(Compilation compilation, string metadataName, string assemblyName)
+    {
+        var matches = compilation.GetTypesByMetadataName(metadataName);
+        return matches.Length == 1
+            && string.Equals(matches[0].ContainingAssembly.Name, assemblyName, StringComparison.Ordinal);
+    }
 }
