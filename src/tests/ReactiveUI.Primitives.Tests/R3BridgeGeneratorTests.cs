@@ -14,7 +14,7 @@ using ReactiveUI.Primitives.Signals;
 namespace ReactiveUI.Primitives.Tests;
 
 /// <summary>Verifies the R3 bridge source generator.</summary>
-public class R3BridgeGeneratorTests
+public partial class R3BridgeGeneratorTests
 {
     /// <summary>Generated R3 bridge type marker.</summary>
     private const string R3BridgeName = "R3SignalBridge";
@@ -31,8 +31,11 @@ public class R3BridgeGeneratorTests
     /// <summary>Compiler diagnostic raised when a source type conflicts with an imported type.</summary>
     private const string ConflictingTypeDiagnosticId = "CS0436";
 
-    /// <summary>The smoke source compiled against the fake R3 shapes to prove the emitted bridge binds.</summary>
-    private const string R3SmokeSource = """
+    /// <summary>The diagnostic reported when R3-named types lack members the bridge uses.</summary>
+    private const string IncompatibleLibraryDiagnosticId = "RXR3001";
+
+    /// <summary>Stand-in R3 types with every member the bridge uses.</summary>
+    private const string R3ShapeSource = """
         using System;
         using ReactiveUI.Primitives;
         using ReactiveUI.Primitives.Concurrency;
@@ -90,6 +93,10 @@ public class R3BridgeGeneratorTests
             }
         }
 
+        """;
+
+    /// <summary>The smoke source compiled against the fake R3 shapes to prove the emitted bridge binds.</summary>
+    private const string R3SmokeSource = R3ShapeSource + """
         public static class BridgeSmoke
         {
             public static void Use(R3.Observable<int> r3)
@@ -155,7 +162,7 @@ public class R3BridgeGeneratorTests
         await Assert.That(LegacyGeneratedMarkerTypeExists(consumerRun.GeneratedSources)).IsFalse();
     }
 
-    /// <summary>Verifies the generator skips bridge sources when required R3 shapes are incomplete.</summary>
+    /// <summary>Verifies the generator skips bridge sources and reports one warning when required R3 shapes are incomplete.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
     [RequiresAssemblyFiles]
@@ -170,7 +177,7 @@ public class R3BridgeGeneratorTests
                               }
                               """;
         var (diagnostics, generatedSources) = RunGenerators(Source, true);
-        await Assert.That(diagnostics.Length).IsEqualTo(0);
+        await Assert.That(diagnostics.Select(static diagnostic => diagnostic.Id).SequenceEqual([IncompatibleLibraryDiagnosticId])).IsTrue();
         await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3BridgeName)).IsFalse();
         await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3AsyncBridgeName)).IsFalse();
     }

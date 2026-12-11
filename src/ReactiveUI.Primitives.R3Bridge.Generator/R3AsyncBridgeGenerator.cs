@@ -141,16 +141,23 @@ public sealed class R3AsyncBridgeGenerator : IIncrementalGenerator
         // The bridge type is internal; embedding hides it from assemblies granted InternalsVisibleTo.
         context.RegisterPostInitializationOutput(static output => output.AddEmbeddedAttributeDefinition());
 
-        // Reduced to a bool so a compilation edit re-emits the bridge only when the answer changes.
-        var available = context.CompilationProvider.Select(static (compilation, _) =>
-            compilation.GetTypeByMetadataName("R3Async.AsyncObservable`1") is not null
-            && compilation.GetTypeByMetadataName("R3Async.AsyncObserver`1") is not null
-            && compilation.GetTypeByMetadataName("R3Async.Result") is not null
-            && compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is not null);
+        // Reduced to small values so a compilation edit re-emits the bridge only when the answer changes.
+        var r3Async = context.CompilationProvider.Select(static (compilation, _) => R3BridgeShapes.CheckR3Async(compilation));
+        var hasAsync = context.CompilationProvider.Select(static (compilation, _) =>
+            compilation.GetTypeByMetadataName(R3BridgeShapes.PrimitivesAsyncObservableName) is not null);
 
-        context.RegisterSourceOutput(available, static (output, isAvailable) =>
+        context.RegisterSourceOutput(r3Async.Combine(hasAsync), static (output, available) =>
         {
-            if (isAvailable)
+            if (available.Left == BridgeLibrary.Incompatible)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(
+                    R3BridgeShapes.IncompatibleLibrary,
+                    Location.None,
+                    R3BridgeShapes.R3AsyncLibraryName));
+                return;
+            }
+
+            if (available.Left == BridgeLibrary.Compatible && available.Right)
             {
                 output.AddSource("R3AsyncObservableBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
             }

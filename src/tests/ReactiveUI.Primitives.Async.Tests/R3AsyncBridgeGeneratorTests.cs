@@ -133,9 +133,7 @@ public sealed class R3AsyncBridgeGeneratorTests
                                                      public ValueTask<IAsyncDisposable> SubscribeAsync(AsyncObserver<T> observer, CancellationToken cancellationToken) =>
                                                          SubscribeAsyncCore(observer, cancellationToken);
 
-                                                     protected abstract ValueTask<IAsyncDisposable> SubscribeAsyncCore(
-                                                         AsyncObserver<T> observer,
-                                                         CancellationToken cancellationToken);
+                                                     protected abstract ValueTask<IAsyncDisposable> SubscribeAsyncCore(AsyncObserver<T> observer, CancellationToken cancellationToken);
                                                  }
                                              }
 
@@ -200,6 +198,56 @@ public sealed class R3AsyncBridgeGeneratorTests
         await Assert.That(diagnostics.Length).IsEqualTo(0);
         await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3AsyncBridgeName)).IsFalse();
         await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3AsyncObservableBridgeName)).IsFalse();
+    }
+
+    /// <summary>
+    /// Verifies a look-alike R3Async with a member the bridge cannot use skips only the R3Async bridge and reports one
+    /// warning, leaving the R3 bridges and the consumer's build intact.
+    /// </summary>
+    /// <param name="original">Text in the working R3Async shapes to replace.</param>
+    /// <param name="malformed">The malformed replacement.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    [RequiresAssemblyFiles]
+    [Arguments(
+        "protected abstract ValueTask OnCompletedAsyncCore(Result result);",
+        "protected abstract ValueTask OnCompletedAsyncCore(Result result);\n protected abstract ValueTask OnExtraAsyncCore();")]
+    [Arguments("public ValueTask DisposeAsync() => default;", "public void DisposeAsync() { }\n ValueTask IAsyncDisposable.DisposeAsync() => default;")]
+    [Arguments("public ValueTask DisposeAsync() => default;", "public ValueTask DisposeAsync() => default;\n public AsyncObserver(int seed) { }")]
+    [Arguments("public ValueTask<IAsyncDisposable> SubscribeAsync(", "public AsyncObservable(int seed) { }\n public ValueTask<IAsyncDisposable> SubscribeAsync(")]
+    [Arguments("public bool IsFailure => Exception != null;", "public int IsFailure => Exception != null ? 1 : 0;")]
+    [Arguments(
+        "protected abstract ValueTask<IAsyncDisposable> SubscribeAsyncCore(",
+        "protected abstract void OnExtraCore();\n protected abstract ValueTask<IAsyncDisposable> SubscribeAsyncCore(")]
+    [Arguments(
+        "protected abstract ValueTask<IAsyncDisposable> SubscribeAsyncCore(AsyncObserver<T> observer, CancellationToken cancellationToken);",
+        "protected ValueTask<IAsyncDisposable> SubscribeAsyncCore(AsyncObserver<T> observer, CancellationToken cancellationToken) => default;")]
+    [Arguments("public ValueTask<IAsyncDisposable> SubscribeAsync(", "public ValueTask<IAsyncDisposable> WatchAsync(")]
+    [Arguments("public abstract class AsyncObservable<T>", "public interface AsyncObservable<T>")]
+    [Arguments(
+        "protected abstract ValueTask OnNextAsyncCore(T value, CancellationToken cancellationToken);",
+        "protected ValueTask OnNextAsyncCore(T value, CancellationToken cancellationToken) => default;")]
+    [Arguments(
+        "protected abstract ValueTask OnErrorResumeAsyncCore(Exception error, CancellationToken cancellationToken);",
+        "protected ValueTask OnErrorResumeAsyncCore(Exception error, CancellationToken cancellationToken) => default;")]
+    [Arguments("protected abstract ValueTask OnCompletedAsyncCore(Result result);", "protected ValueTask OnCompletedAsyncCore(Result result) => default;")]
+    [Arguments("public ValueTask OnNextAsync(", "public ValueTask OnItemAsync(")]
+    [Arguments("public ValueTask OnErrorResumeAsync(", "public ValueTask OnFaultAsync(")]
+    [Arguments("public ValueTask OnCompletedAsync(", "public ValueTask OnDoneAsync(")]
+    public async Task R3AsyncBridgeGeneratorSkipsMalformedR3AsyncLookAlikes(string original, string malformed)
+    {
+        // The R3 stand-in shares some member text with R3Async, so only the R3Async part is edited.
+        var split = BridgeShapeSource.IndexOf("namespace R3Async", StringComparison.Ordinal);
+        var r3Async = BridgeShapeSource[split..];
+        var edited = r3Async.Replace(original, malformed, StringComparison.Ordinal);
+        await Assert.That(edited).IsNotEqualTo(r3Async);
+        var shapes = BridgeShapeSource[..split] + edited;
+
+        var (diagnostics, generatedSources) = RunGenerators(BaseSmokeUsings + AsyncBridgeSmokeUsings + shapes, true);
+
+        await Assert.That(diagnostics.Select(static diagnostic => diagnostic.Id).SequenceEqual(["RXR3001"])).IsTrue();
+        await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3AsyncObservableBridgeName)).IsFalse();
+        await Assert.That(GeneratedBridgeTypeExists(generatedSources, R3AsyncBridgeName)).IsTrue();
     }
 
     /// <summary>Checks whether generated source contains the named bridge type rather than a marker attribute substring.</summary>

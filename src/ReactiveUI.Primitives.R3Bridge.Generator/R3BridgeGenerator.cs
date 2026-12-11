@@ -305,33 +305,31 @@ public sealed class R3BridgeGenerator : IIncrementalGenerator
                 SourceText.From(MarkerSource, Encoding.UTF8));
         });
 
-        // Reduced to a bool so a compilation edit re-emits the bridge only when the answer changes.
-        var hasR3 = context.CompilationProvider.Select(static (compilation, _) => HasR3ObservableShapes(compilation));
+        // Reduced to small values so a compilation edit re-emits the bridge only when the answer changes.
+        var r3 = context.CompilationProvider.Select(static (compilation, _) => R3BridgeShapes.CheckR3(compilation));
         var hasAsync = context.CompilationProvider.Select(static (compilation, _) =>
-            compilation.GetTypeByMetadataName("ReactiveUI.Primitives.Async.IObservableAsync`1") is not null);
+            compilation.GetTypeByMetadataName(R3BridgeShapes.PrimitivesAsyncObservableName) is not null);
 
-        context.RegisterSourceOutput(hasR3, static (output, available) =>
+        context.RegisterSourceOutput(r3, static (output, library) =>
         {
-            if (available)
+            if (library == BridgeLibrary.Incompatible)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(R3BridgeShapes.IncompatibleLibrary, Location.None, R3BridgeShapes.R3LibraryName));
+                return;
+            }
+
+            if (library == BridgeLibrary.Compatible)
             {
                 output.AddSource("R3SignalBridge.g.cs", SourceText.From(BridgeSource, Encoding.UTF8));
             }
         });
 
-        context.RegisterSourceOutput(hasR3.Combine(hasAsync), static (output, available) =>
+        context.RegisterSourceOutput(r3.Combine(hasAsync), static (output, available) =>
         {
-            if (available.Left && available.Right)
+            if (available.Left == BridgeLibrary.Compatible && available.Right)
             {
                 output.AddSource("R3AsyncBridge.g.cs", SourceText.From(AsyncBridgeSource, Encoding.UTF8));
             }
         });
     }
-
-    /// <summary>Checks whether the consumer compilation exposes the R3 shapes used by generated adapters.</summary>
-    /// <param name="compilation">Consumer compilation inspected by the generator.</param>
-    /// <returns><see langword="true"/> when the required R3 observable, observer, and result shapes exist.</returns>
-    private static bool HasR3ObservableShapes(Compilation compilation) =>
-        compilation.GetTypeByMetadataName("R3.Observable`1") is not null
-        && compilation.GetTypeByMetadataName("R3.Observer`1") is not null
-        && compilation.GetTypeByMetadataName("R3.Result") is not null;
 }
