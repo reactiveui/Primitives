@@ -18,6 +18,9 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <summary>Cached queue callback for immediate work.</summary>
     private static readonly WaitCallback ImmediateCallback = static state => ExecuteQueued((IWorkItem)state!);
 
+    /// <summary>Cached callback that runs delayed work under the execution context its caller scheduled it from.</summary>
+    private static readonly ContextCallback DelayedCallback = static state => ExecuteQueued((IWorkItem)state!);
+
     /// <summary>Guards access to delayed work.</summary>
     private readonly Lock _gate = new();
 
@@ -36,6 +39,9 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <summary>Updates the delay timer.</summary>
     private readonly Action<TimeSpan> _changeTimer;
 
+    /// <summary>Whether work runs under the execution context of the caller that scheduled it.</summary>
+    private readonly bool _flowExecutionContext;
+
     /// <summary>Single timer owned by the sequencer for all delayed work, created when the first delayed item arrives.</summary>
     private ITimer? _timer;
 
@@ -45,14 +51,28 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class that reads time and arms its delay timer through a <see cref="TimeProvider"/>.</summary>
     /// <param name="timeProvider">The provider supplying the current time, timestamps and the delay timer.</param>
     /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
+    /// <remarks>Work runs under the execution context of the caller that scheduled it.</remarks>
     public ThreadPoolSequencer(TimeProvider timeProvider)
-        : this(new SequencerClock(timeProvider), null)
+        : this(new SequencerClock(timeProvider), null, flowExecutionContext: true)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class that reads time and arms its delay timer through a <see cref="TimeProvider"/>.</summary>
+    /// <param name="timeProvider">The provider supplying the current time, timestamps and the delay timer.</param>
+    /// <param name="flowExecutionContext">
+    /// <see langword="true"/> to run work under the execution context of the caller that scheduled it, so its
+    /// <c>AsyncLocal</c> values and impersonated identity apply; <see langword="false"/> to run work without the caller's
+    /// context, which skips capturing and restoring it for each item.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
+    public ThreadPoolSequencer(TimeProvider timeProvider, bool flowExecutionContext)
+        : this(new SequencerClock(timeProvider), null, flowExecutionContext)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class; callers use <see cref="Instance"/>.</summary>
     internal ThreadPoolSequencer()
-        : this(SequencerClock.Default, null)
+        : this(SequencerClock.Default, null, flowExecutionContext: true)
     {
     }
 
@@ -60,14 +80,14 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
     /// <param name="timeProvider">The provider supplying the current time, timestamps and the delay timer.</param>
     /// <param name="queueImmediate">Queues an immediate callback.</param>
     internal ThreadPoolSequencer(TimeProvider timeProvider, Action<WaitCallback, object> queueImmediate)
-        : this(new SequencerClock(timeProvider), queueImmediate)
+        : this(new SequencerClock(timeProvider), queueImmediate, flowExecutionContext: true)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class that shares an existing clock.</summary>
     /// <param name="clock">The clock supplying time and the delay timer.</param>
     internal ThreadPoolSequencer(SequencerClock clock)
-        : this(clock, null)
+        : this(clock, null, flowExecutionContext: true)
     {
     }
 
@@ -84,18 +104,19 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
         _timestamp = timestamp;
         _queueImmediate = queueImmediate;
         _changeTimer = changeTimer;
+        _flowExecutionContext = true;
     }
 
     /// <summary>Initializes a new instance of the <see cref="ThreadPoolSequencer"/> class.</summary>
     /// <param name="clock">The clock supplying time and the delay timer.</param>
     /// <param name="queueImmediate">Queues an immediate callback, or <see langword="null"/> to queue on the thread pool.</param>
-    internal ThreadPoolSequencer(SequencerClock clock, Action<WaitCallback, object>? queueImmediate)
+    /// <param name="flowExecutionContext">Whether work runs under the execution context of the caller that scheduled it.</param>
+    internal ThreadPoolSequencer(SequencerClock clock, Action<WaitCallback, object>? queueImmediate, bool flowExecutionContext)
     {
         _clock = clock;
         _timestamp = clock.GetTimestamp;
-
-        // One conversion site, so the compiler's cached delegate is created by the first sequencer and reused after.
-        _queueImmediate = queueImmediate ?? QueueOnThreadPool;
+        _flowExecutionContext = flowExecutionContext;
+        _queueImmediate = queueImmediate ?? SelectQueue(flowExecutionContext);
         _changeTimer = ChangeTimer;
     }
 
@@ -139,7 +160,9 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
         {
             ObjectDisposedExceptionHelper.ThrowIf(IsDisposed, this);
 
-            _queue.Enqueue(new(item, dueTimestamp));
+            // Each item keeps the context of the caller that scheduled it. The shared timer that fires it is created
+            // without any caller's context, so one caller's values never reach another caller's work.
+            _queue.Enqueue(new(item, dueTimestamp, _flowExecutionContext ? ExecutionContext.Capture() : null));
             ArmTimerNoLock();
         }
     }
@@ -175,16 +198,50 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
                 }
             }
 
-            ExecuteQueued(next.Item);
+            ExecuteDelayed(next);
         }
     }
 
-    /// <summary>Queues the runtime callback on the thread pool.</summary>
+    /// <summary>Queues the runtime callback on the thread pool under the calling thread's execution context.</summary>
+    /// <param name="callback">The callback to queue.</param>
+    /// <param name="state">The callback state.</param>
+    /// <remarks>
+    /// The caller's context flows so <c>AsyncLocal</c> values and an impersonated identity reach the work, as they do
+    /// for any other thread-pool work item.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void QueueOnThreadPool(WaitCallback callback, object state) =>
+        _ = ThreadPool.QueueUserWorkItem(callback, state);
+
+    /// <summary>Queues the runtime callback on the thread pool without the calling thread's execution context.</summary>
     /// <param name="callback">The callback to queue.</param>
     /// <param name="state">The callback state.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void QueueOnThreadPool(WaitCallback callback, object state) =>
-        ThreadPool.UnsafeQueueUserWorkItem(callback, state);
+    private static void QueueOnThreadPoolWithoutContext(WaitCallback callback, object state) =>
+        _ = ThreadPool.UnsafeQueueUserWorkItem(callback, state);
+
+    /// <summary>Picks how immediate work is queued on the thread pool.</summary>
+    /// <param name="flowExecutionContext">Whether the caller's execution context flows to the work.</param>
+    /// <returns>The queueing callback.</returns>
+    /// <remarks>Each method group converts at one site, so the compiler caches one delegate for each and every sequencer reuses it.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Action<WaitCallback, object> SelectQueue(bool flowExecutionContext) =>
+        flowExecutionContext ? QueueOnThreadPool : QueueOnThreadPoolWithoutContext;
+
+    /// <summary>Runs delayed work under the execution context of the caller that scheduled it.</summary>
+    /// <param name="item">The due work item.</param>
+    /// <remarks>A caller that suppressed flow when it scheduled has no captured context, so its work runs without one.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void ExecuteDelayed(TimedWorkItem item)
+    {
+        if (item.Context is null)
+        {
+            ExecuteQueued(item.Item);
+            return;
+        }
+
+        ExecutionContext.Run(item.Context, DelayedCallback, item.Item);
+    }
 
     /// <summary>Executes the work item unless it has been cancelled.</summary>
     /// <param name="item">Work item to execute.</param>
@@ -278,10 +335,12 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
         /// <summary>Initializes a new instance of the <see cref="TimedWorkItem"/> struct.</summary>
         /// <param name="item">The scheduled item.</param>
         /// <param name="dueTimestamp">Absolute monotonic due timestamp.</param>
-        public TimedWorkItem(IWorkItem item, long dueTimestamp)
+        /// <param name="context">The scheduling caller's execution context, or <see langword="null"/> when its flow was suppressed.</param>
+        public TimedWorkItem(IWorkItem item, long dueTimestamp, ExecutionContext? context)
         {
             Item = item;
             DueTimestamp = dueTimestamp;
+            Context = context;
         }
 
         /// <summary>Gets the scheduled item.</summary>
@@ -289,6 +348,9 @@ public sealed class ThreadPoolSequencer : ISequencer, IDisposable
 
         /// <summary>Gets the monotonic due timestamp.</summary>
         internal long DueTimestamp { get; }
+
+        /// <summary>Gets the scheduling caller's execution context, or <see langword="null"/> when its flow was suppressed.</summary>
+        internal ExecutionContext? Context { get; }
 
         /// <inheritdoc/>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

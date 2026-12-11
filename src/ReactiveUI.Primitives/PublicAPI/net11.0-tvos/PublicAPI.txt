@@ -2985,6 +2985,7 @@ namespace ReactiveUI.Primitives.Concurrency
     public sealed class ThreadPoolSequencer : ReactiveUI.Primitives.Concurrency.ISequencer, System.IDisposable
     {
         public ThreadPoolSequencer(System.TimeProvider timeProvider) { }
+        public ThreadPoolSequencer(System.TimeProvider timeProvider, bool flowExecutionContext) { }
         public static readonly ReactiveUI.Primitives.Concurrency.ThreadPoolSequencer Instance;
         public System.DateTimeOffset Now { get; }
         public long Timestamp { get; }

@@ -31,6 +31,86 @@ public class ThreadPoolSequencerTests
     /// <summary>How long a test waits for work queued on the thread pool before failing.</summary>
     private static readonly TimeSpan HandOffTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>A value each caller sets before scheduling, read back inside the work.</summary>
+    private static readonly AsyncLocal<string?> CallerValue = new();
+
+    /// <summary>Immediate work runs with the <c>AsyncLocal</c> values of the caller that scheduled it.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task ImmediateWorkRunsUnderTheCallersContext()
+    {
+        using ThreadPoolSequencer sequencer = new(TimeProvider.System);
+        TaskCompletionSource<string?> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CallerValue.Value = First;
+
+        using var scheduled = sequencer.Schedule(seen, static state => state.SetResult(CallerValue.Value));
+
+        await Assert.That(await seen.Task.WaitAsync(HandOffTimeout)).IsEqualTo(First);
+    }
+
+    /// <summary>
+    /// Each delayed item runs with the <c>AsyncLocal</c> values of the caller that scheduled it, not those of another
+    /// caller or of the thread that fires the timer.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DelayedWorkRunsUnderTheContextOfTheCallerThatScheduledIt()
+    {
+        VirtualClock clock = new();
+        var sequencer = InlineThreadPool.Create(clock);
+        List<string?> seen = [];
+
+        CallerValue.Value = First;
+        using var first = sequencer.Schedule(seen, OneSecond, static state => state.Add(CallerValue.Value));
+        CallerValue.Value = Second;
+        using var second = sequencer.Schedule(seen, TwoSeconds, static state => state.Add(CallerValue.Value));
+        CallerValue.Value = null;
+        clock.AdvanceBy(TwoSeconds);
+
+        await Assert.That(seen.SequenceEqual([First, Second])).IsTrue();
+    }
+
+    /// <summary>A sequencer built without context flow runs immediate and delayed work without the caller's values.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task SequencerWithoutContextFlowRunsWorkWithoutTheCallersValues()
+    {
+        VirtualClock clock = new();
+        using ThreadPoolSequencer sequencer = new(clock, flowExecutionContext: false);
+        TaskCompletionSource<string?> immediate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<string?> delayed = [];
+
+        CallerValue.Value = First;
+        using var scheduledNow = sequencer.Schedule(immediate, static state => state.SetResult(CallerValue.Value));
+        using var scheduledLater = sequencer.Schedule(delayed, OneSecond, static state => state.Add(CallerValue.Value));
+        CallerValue.Value = null;
+        clock.AdvanceBy(OneSecond);
+
+        await Assert.That(await immediate.Task.WaitAsync(HandOffTimeout)).IsNull();
+        await Assert.That(delayed.SequenceEqual([(string?)null])).IsTrue();
+    }
+
+    /// <summary>Delayed work scheduled while flow is suppressed does not carry the scheduling caller's values.</summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    public async Task DelayedWorkScheduledWithFlowSuppressedDoesNotCarryTheCallersValues()
+    {
+        VirtualClock clock = new();
+        var sequencer = InlineThreadPool.Create(clock);
+        List<string?> seen = [];
+
+        CallerValue.Value = First;
+        using (ExecutionContext.SuppressFlow())
+        {
+            _ = sequencer.Schedule(seen, OneSecond, static state => state.Add(CallerValue.Value));
+        }
+
+        CallerValue.Value = null;
+        clock.AdvanceBy(OneSecond);
+
+        await Assert.That(seen.SequenceEqual([(string?)null])).IsTrue();
+    }
+
     /// <summary>A sequencer rejects a missing provider.</summary>
     /// <returns>A task representing the asynchronous test.</returns>
     [Test]
