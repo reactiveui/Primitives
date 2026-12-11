@@ -42,6 +42,9 @@ internal record struct PendingNotifications<TItem>
     /// <summary>One of <see cref="NoTerminal"/>, <see cref="TerminalRequested"/> or <see cref="TerminalTaken"/>.</summary>
     private int _terminal;
 
+    /// <summary>Whether <see cref="Close"/> has run, after which new items and terminal requests are refused.</summary>
+    private bool _closed;
+
     /// <summary>Initializes a new instance of the <see cref="PendingNotifications{TItem}"/> struct.</summary>
     public PendingNotifications() => _gate = new(enableThreadOwnerTracking: false);
 
@@ -59,6 +62,13 @@ internal record struct PendingNotifications<TItem>
         get => _terminal == TerminalTaken;
     }
 
+    /// <summary>Gets a value indicating whether <see cref="Close"/> has run.</summary>
+    internal readonly bool IsClosed
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _closed;
+    }
+
     /// <summary>Queues an item unless a terminal notification has been requested.</summary>
     /// <param name="item">The item to queue.</param>
     /// <returns><see langword="true"/> when the item was queued.</returns>
@@ -68,7 +78,7 @@ internal record struct PendingNotifications<TItem>
         _gate.Enter(ref taken);
         try
         {
-            if (Volatile.Read(ref _terminal) != NoTerminal)
+            if (_closed || Volatile.Read(ref _terminal) != NoTerminal)
             {
                 return false;
             }
@@ -93,7 +103,7 @@ internal record struct PendingNotifications<TItem>
         _gate.Enter(ref taken);
         try
         {
-            if (Volatile.Read(ref _terminal) != NoTerminal)
+            if (_closed || Volatile.Read(ref _terminal) != NoTerminal)
             {
                 return PendingEnqueue.Refused;
             }
@@ -113,7 +123,7 @@ internal record struct PendingNotifications<TItem>
         }
     }
 
-    /// <summary>Requests the terminal notification; only the first request counts.</summary>
+    /// <summary>Requests the terminal notification; only the first request before <see cref="Close"/> counts.</summary>
     /// <param name="error">The error to deliver, or <see langword="null"/> to complete.</param>
     /// <returns><see langword="true"/> when this was the first request.</returns>
     internal bool TryRequestTerminal(Exception? error)
@@ -122,7 +132,7 @@ internal record struct PendingNotifications<TItem>
         _gate.Enter(ref taken);
         try
         {
-            if (Interlocked.CompareExchange(ref _terminal, TerminalRequested, NoTerminal) != NoTerminal)
+            if (_closed || Interlocked.CompareExchange(ref _terminal, TerminalRequested, NoTerminal) != NoTerminal)
             {
                 return false;
             }
@@ -153,13 +163,21 @@ internal record struct PendingNotifications<TItem>
         }
     }
 
-    /// <summary>Drops the queued items and keeps any requested terminal notification.</summary>
-    internal void ClearItems()
+    /// <summary>
+    /// Drops the queued items and refuses every later item and terminal request. A terminal notification requested
+    /// before this still runs.
+    /// </summary>
+    /// <remarks>
+    /// The refusal is checked under the same lock as the enqueue, so a producer that raced past its caller's own
+    /// disposed check cannot leave an item queued after the queue was cleared.
+    /// </remarks>
+    internal void Close()
     {
         var taken = false;
         _gate.Enter(ref taken);
         try
         {
+            _closed = true;
             _items = null;
             Volatile.Write(ref _count, 0);
         }

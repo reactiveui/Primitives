@@ -253,6 +253,50 @@ public sealed class SerializedDeliveryTests
         await Assert.That(owner.IsTerminated).IsTrue();
     }
 
+    /// <summary>
+    /// A value from a producer that raced past its owner's disposed check is neither queued nor delivered once the
+    /// queued values are dropped, whether the delivery is idle or busy. A terminal request after the drop is refused.
+    /// </summary>
+    /// <param name="busy">Whether the value arrives while another value is being delivered.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ValueAfterDroppingQueuedValuesIsNeitherQueuedNorDelivered(bool busy)
+    {
+        List<int> delivered = [];
+        DeliveryOwner? owner = null;
+        bool? handled = null;
+        CallbackRecordingWitness<int> downstream = new(value =>
+        {
+            delivered.Add(value);
+            if (busy)
+            {
+                owner!.DropQueuedValues();
+                handled = owner.TryOnNext(Second);
+            }
+        });
+        owner = new(downstream, reentrant: false);
+
+        if (busy)
+        {
+            owner.OnNext(1);
+        }
+        else
+        {
+            owner.DropQueuedValues();
+            handled = owner.TryOnNext(Second);
+        }
+
+        owner.Flush();
+
+        await Assert.That(handled).IsTrue();
+        await Assert.That(delivered.SequenceEqual(busy ? (int[])[1] : [])).IsTrue();
+        await Assert.That(owner.Post(Second)).IsFalse();
+        await Assert.That(owner.PostCompleted()).IsFalse();
+        await Assert.That(downstream.Completions).IsEqualTo(0);
+    }
+
     /// <summary>An owner embedding the delivery, as an operator would.</summary>
     /// <param name="observer">The downstream observer.</param>
     /// <param name="reentrant">Whether nested values are delivered inside.</param>
@@ -301,6 +345,16 @@ public sealed class SerializedDeliveryTests
         /// <summary>Delivers queued notifications.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Flush() => _delivery.Flush(new OwnerDrain(this));
+
+        /// <summary>Delivers a value, or queues it up to a limit while another value is being delivered.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns><see langword="false"/> when the queue is full.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool TryOnNext(int value) => _delivery.TryOnNext(observer, value, new OwnerDrain(this), Second);
+
+        /// <summary>Drops the queued values and refuses later ones, as disposal does.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void DropQueuedValues() => _delivery.DropQueuedValues();
 
         /// <summary>Stops delivery.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
