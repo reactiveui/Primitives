@@ -8,6 +8,7 @@
       "benchmarks\\ReactiveUI.Primitives.ObservableEvents.Benchmarks\\ReactiveUI.Primitives.ObservableEvents.Benchmarks.csproj",
       "benchmarks\\ReactiveUI.Primitives.Avalonia.Benchmarks\\ReactiveUI.Primitives.Avalonia.Benchmarks.csproj",
       "benchmarks\\ReactiveUI.Primitives.Blazor.Benchmarks\\ReactiveUI.Primitives.Blazor.Benchmarks.csproj",
+      "benchmarks\\ReactiveUI.Primitives.WindowsDesktop.Benchmarks\\ReactiveUI.Primitives.WindowsDesktop.Benchmarks.csproj",
       "ReactiveUI.Primitives.Avalonia\\ReactiveUI.Primitives.Avalonia.csproj",
       "ReactiveUI.Primitives.Async\\ReactiveUI.Primitives.Async.csproj",
       "ReactiveUI.Primitives.Blazor\\ReactiveUI.Primitives.Blazor.csproj",
