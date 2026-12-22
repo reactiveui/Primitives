@@ -63,6 +63,82 @@ public sealed class SignalCollectTests
         await Assert.That(batches[1].SequenceEqual([First])).IsTrue();
     }
 
+    /// <summary>A source that ends while a window's batch is being delivered cannot overtake that batch or lose values.</summary>
+    /// <param name="fails">Whether the source ends with an error, which abandons the open window.</param>
+    /// <param name="cancellationToken">Stops the test.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task BufferDeliversInOrderWhenTheSourceEndsDuringADelivery(bool fails, CancellationToken cancellationToken)
+    {
+        const int First = 1;
+        const int Second = 2;
+        ManualSequencer sequencer = new();
+        IObserver<int>? source = null;
+        List<string> events = [];
+        TaskCompletionSource<bool> delivering = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim release = new();
+        using var subscription = new ScriptedObservable<int>(observer => source = observer)
+            .Buffer(CollectWindow, sequencer)
+            .Subscribe(
+                batch =>
+                {
+                    if (delivering.TrySetResult(true))
+                    {
+                        release.Wait(cancellationToken);
+                    }
+
+                    events.Add(string.Join(",", batch));
+                },
+                _ => events.Add("error"),
+                () => events.Add("completed"));
+        source!.OnNext(First);
+
+        var window = Task.Run(sequencer.RunPending, cancellationToken);
+        _ = await delivering.Task;
+        source.OnNext(Second);
+        if (fails)
+        {
+            source.OnError(new InvalidOperationException());
+        }
+        else
+        {
+            source.OnCompleted();
+        }
+
+        var eventsDuringDelivery = events.Count;
+        release.Set();
+        await window;
+
+        await Assert.That(eventsDuringDelivery).IsEqualTo(0);
+        await Assert.That(string.Join(" ", events)).IsEqualTo(fails ? "1 error" : "1 2 completed");
+    }
+
+    /// <summary>Disposing the subscription drops the open window and ignores everything the source sends afterwards.</summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    [Test]
+    public async Task BufferDropsTheOpenWindowWhenDisposed()
+    {
+        const int First = 1;
+        ManualSequencer sequencer = new();
+        IObserver<int>? source = null;
+        RecordingWitness<IList<int>> observer = new();
+        var subscription = new ScriptedObservable<int>(target => source = target)
+            .Buffer(CollectWindow, sequencer)
+            .Subscribe(observer);
+        source!.OnNext(First);
+
+        subscription.Dispose();
+        sequencer.RunPending();
+        source.OnNext(First);
+        source.OnCompleted();
+        source.OnError(new InvalidOperationException());
+
+        await Assert.That(observer.Values.Count).IsEqualTo(0);
+        await Assert.That(observer.Completed).IsEqualTo(0);
+    }
+
     /// <summary>Completion with an empty time window completes without emitting a batch.</summary>
     /// <returns>A task representing the asynchronous operation.</returns>
     [Test]
