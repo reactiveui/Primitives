@@ -98,7 +98,8 @@ public sealed class ControlSequencer : ISequencer, IThreadAffineSequencer
     /// <exception cref="ArgumentNullException"><paramref name="control"/> is <see langword="null"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ControlSequencer For(Control control, ControlSequencer? main) =>
-        SequencerLookup.For(control, main, main?.Control, ByControl, static owner => new(owner));
+        SequencerLookup.MainFor(control, main, main?.Control)
+            ?? ByControl.GetValue(control, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread sequencer for a hidden control on the calling thread, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared sequencer.</param>

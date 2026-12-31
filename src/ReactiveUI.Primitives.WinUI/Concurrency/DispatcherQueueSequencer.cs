@@ -133,7 +133,8 @@ public sealed class DispatcherQueueSequencer : ISequencer, IThreadAffineSequence
     /// <exception cref="ArgumentNullException"><paramref name="dispatcherQueue"/> is <see langword="null"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static DispatcherQueueSequencer For(DispatcherQueue dispatcherQueue, DispatcherQueueSequencer? main) =>
-        SequencerLookup.For(dispatcherQueue, main, main?.DispatcherQueue, ByDispatcherQueue, static owner => new(owner));
+        SequencerLookup.MainFor(dispatcherQueue, main, main?.DispatcherQueue)
+            ?? ByDispatcherQueue.GetValue(dispatcherQueue, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread sequencer for a dispatcher queue, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared sequencer.</param>
