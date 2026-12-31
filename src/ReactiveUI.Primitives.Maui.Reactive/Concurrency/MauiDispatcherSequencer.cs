@@ -93,7 +93,8 @@ public sealed class MauiDispatcherSequencer : LocalScheduler, IThreadAffineSeque
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static MauiDispatcherSequencer For(IDispatcher dispatcher, MauiDispatcherSequencer? main) =>
-        SequencerLookup.For(dispatcher, main, main?.Dispatcher, ByDispatcher, static owner => new(owner));
+        SequencerLookup.MainFor(dispatcher, main, main?.Dispatcher)
+            ?? ByDispatcher.GetValue(dispatcher, static owner => new(owner));
 
     /// <summary>Caches the shared main-thread scheduler for the application's dispatcher, keeping the first one bound.</summary>
     /// <param name="slot">The field that holds the shared scheduler.</param>

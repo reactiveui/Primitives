@@ -83,7 +83,8 @@ public sealed class AvaloniaScheduler : LocalScheduler, IThreadAffineSequencer
     /// <exception cref="ArgumentNullException"><paramref name="dispatcher"/> is <see langword="null"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static AvaloniaScheduler For(Dispatcher dispatcher) =>
-        SequencerLookup.For(dispatcher, Instance, Instance.Dispatcher, ByDispatcher, static owner => new(owner));
+        SequencerLookup.MainFor(dispatcher, Instance, Instance.Dispatcher)
+            ?? ByDispatcher.GetValue(dispatcher, static owner => new(owner));
 
     /// <summary>Returns whether the calling thread owns <see cref="Dispatcher"/>.</summary>
     /// <returns><see langword="true"/> when the calling thread may run work for this scheduler inline.</returns>
